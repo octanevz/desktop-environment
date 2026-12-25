@@ -132,7 +132,7 @@ step "Install the agent skills"
 log "Installing the skills for Claude Code, Codex and OpenCode..."
 SKILL_AGENTS=(claude-code codex opencode)
 SKILL_SOURCES=(
-    "stablyai/orca computer-use orca-cli orchestration"
+    "stablyai/orca orca-computer-use orca-cli orchestration"
     "vercel-labs/skills find-skills"
 )
 
@@ -140,6 +140,17 @@ AGENT_ARGS=()
 for agent in "${SKILL_AGENTS[@]}"; do
     AGENT_ARGS+=(-a "$agent")
 done
+
+# Orca renamed computer-use to orca-computer-use, and neither "skills add" nor
+# "skills update" follows a rename: the old copy would stay behind, frozen,
+# next to the new one. Only a copy the skills CLI recorded as Orca's is
+# removed.
+SKILL_LOCK="$HOME/.agents/.skill-lock.json"
+if [ -f "$SKILL_LOCK" ] &&
+    [ "$(jq -r '.skills["computer-use"].source // empty' "$SKILL_LOCK")" = "stablyai/orca" ]; then
+    log "Removing the computer-use skill, which Orca renamed to orca-computer-use..."
+    npx -y skills remove -g -y -s computer-use
+fi
 
 for source in "${SKILL_SOURCES[@]}"; do
     read -r repo skills <<< "$source"

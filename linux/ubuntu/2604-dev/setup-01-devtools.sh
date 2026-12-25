@@ -4,7 +4,7 @@ set -euo pipefail
 # =============================================================================
 # This script performs the following tasks:
 # - Installs Docker Engine and Containerd
-# - Installs Neovim
+# - Installs Neovim and the tree-sitter CLI
 # - Installs lazygit, lazydocker and dive
 # - Installs yq (the Go one) and its Zsh completion
 # - Installs Google Chrome
@@ -12,14 +12,14 @@ set -euo pipefail
 # - Installs Orca ADE
 # - Installs JetBrains Toolbox
 # - Installs GitHub CLI
-# - Installs Node.js 24 using nvm
+# - Installs Node.js 26 using nvm
 # - Installs npm packages (Codex CLI, OpenCode, markdown-tree-parser,
 #   Prettier, markdownlint-cli2, the Pyright and TypeScript language
 #   servers)
 # - Installs uv (Python packages, projects and interpreters) and Ruff, the
 #   Python linter and formatter, with their Zsh completions
-# - Installs .NET 10 LTS with Microsoft's dotnet-install.sh and the csharp-ls
-#   language server
+# - Installs the latest .NET LTS SDK and the latest .NET SDK with Microsoft's
+#   dotnet-install.sh, and the csharp-ls language server
 # - Installs Claude Code
 # - Installs herdr and its Zsh completion
 # - Registers update-sys and update-all aliases in .zshrc
@@ -37,7 +37,7 @@ setup_invalidate
 
 # Every download below lands in TMP_DIR. Each is removed as soon as it is
 # installed rather than left to the exit cleanup: this script ends in a
-# reboot, which never runs that, and the Orca .deb alone is ~164 MB.
+# reboot, which never runs that, and the Orca .deb alone is over 250 MB.
 tmp_dir
 
 # The script runs from /. Some of the tools below take settings from the
@@ -145,6 +145,35 @@ log "Linked nvim into ~/.local/bin."
 nvim --version | head -1
 
 # -----------------------------------------------------------------------------
+# Install the tree-sitter CLI
+# -----------------------------------------------------------------------------
+# nvim-treesitter compiles its parsers with it and asks for 0.26.1 or later,
+# while the archive's tree-sitter-cli stays at 0.25 for the life of the
+# release. LazyVim would fetch its own copy, but only when there is no
+# tree-sitter on PATH at all, so an old one is never replaced. Installed from
+# its GitHub releases, which carry the bare binary gzipped; update-all.sh
+# refreshes it.
+step "Install the tree-sitter CLI"
+log "Installing the tree-sitter CLI..."
+
+# Installed by an earlier version of setup-00-packages.sh. Tested on the
+# install status, since a bare dpkg-query -W also answers for a package that
+# was removed but not purged.
+if dpkg-query -W -f='${Status}' tree-sitter-cli 2> /dev/null | grep -q '^install ok installed'; then
+    log "  Removing the archive tree-sitter-cli in favour of the upstream one..."
+    sudo apt remove -y tree-sitter-cli
+    sudo apt autoremove -y
+fi
+
+TREE_SITTER_VERSION="$(github_latest tree-sitter/tree-sitter)"
+curl -fsSL -o "$TMP_DIR/tree-sitter.gz" "https://github.com/tree-sitter/tree-sitter/releases/download/v${TREE_SITTER_VERSION}/tree-sitter-linux-x64.gz"
+gunzip -f "$TMP_DIR/tree-sitter.gz"
+sudo install -m 0755 "$TMP_DIR/tree-sitter" /usr/local/bin/tree-sitter
+rm -f "$TMP_DIR/tree-sitter"
+
+/usr/local/bin/tree-sitter --version
+
+# -----------------------------------------------------------------------------
 # Install lazygit
 # -----------------------------------------------------------------------------
 # Installed from its GitHub releases rather than the archive, whose version
@@ -152,7 +181,7 @@ nvim --version | head -1
 step "Install lazygit"
 log "Installing lazygit..."
 
-LAZYGIT_VERSION="$(curl -fsSL https://api.github.com/repos/jesseduffield/lazygit/releases/latest | grep -Po '"tag_name": *"v\K[^"]*')"
+LAZYGIT_VERSION="$(github_latest jesseduffield/lazygit)"
 curl -fsSL -o "$TMP_DIR/lazygit.tar.gz" "https://github.com/jesseduffield/lazygit/releases/download/v${LAZYGIT_VERSION}/lazygit_${LAZYGIT_VERSION}_Linux_x86_64.tar.gz"
 tar -C "$TMP_DIR" -xzf "$TMP_DIR/lazygit.tar.gz" lazygit
 sudo install -m 0755 "$TMP_DIR/lazygit" /usr/local/bin/lazygit
@@ -169,7 +198,7 @@ lazygit --version
 step "Install lazydocker"
 log "Installing lazydocker..."
 
-LAZYDOCKER_VERSION="$(curl -fsSL https://api.github.com/repos/jesseduffield/lazydocker/releases/latest | grep -Po '"tag_name": *"v\K[^"]*')"
+LAZYDOCKER_VERSION="$(github_latest jesseduffield/lazydocker)"
 curl -fsSL -o "$TMP_DIR/lazydocker.tar.gz" "https://github.com/jesseduffield/lazydocker/releases/download/v${LAZYDOCKER_VERSION}/lazydocker_${LAZYDOCKER_VERSION}_Linux_x86_64.tar.gz"
 tar -C "$TMP_DIR" -xzf "$TMP_DIR/lazydocker.tar.gz" lazydocker
 sudo install -m 0755 "$TMP_DIR/lazydocker" /usr/local/bin/lazydocker
@@ -191,7 +220,7 @@ lazydocker --version | head -1
 step "Install dive"
 log "Installing dive..."
 
-DIVE_VERSION="$(curl -fsSL https://api.github.com/repos/wagoodman/dive/releases/latest | grep -Po '"tag_name": *"v\K[^"]*')"
+DIVE_VERSION="$(github_latest wagoodman/dive)"
 curl -fsSL -o "$TMP_DIR/dive.tar.gz" "https://github.com/wagoodman/dive/releases/download/v${DIVE_VERSION}/dive_${DIVE_VERSION}_linux_amd64.tar.gz"
 tar -C "$TMP_DIR" -xzf "$TMP_DIR/dive.tar.gz" dive
 sudo install -m 0755 "$TMP_DIR/dive" /usr/local/bin/dive
@@ -224,7 +253,7 @@ if dpkg-query -W -f='${Status}' yq 2> /dev/null | grep -q '^install ok installed
     sudo apt autoremove -y
 fi
 
-YQ_VERSION="$(curl -fsSL https://api.github.com/repos/mikefarah/yq/releases/latest | grep -Po '"tag_name": *"v\K[^"]*')"
+YQ_VERSION="$(github_latest mikefarah/yq)"
 curl -fsSL -o "$TMP_DIR/yq" "https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_linux_amd64"
 sudo install -m 0755 "$TMP_DIR/yq" /usr/local/bin/yq
 rm -f "$TMP_DIR/yq"
@@ -296,16 +325,10 @@ sudo apt install -y code
 # -----------------------------------------------------------------------------
 # Install Orca ADE
 # -----------------------------------------------------------------------------
-# Orca ADE ships as a .deb attached to its GitHub releases, not from an apt
-# repository, and its CLI has no update command, so update-all does not touch
-# it. It does not need to: the app self-updates through electron-updater from
-# the same GitHub releases (Check for Updates / Restart to Update), installing
-# the new .deb with dpkg. This section only seeds the initial install - and,
-# because a self-update goes through dpkg too, the version check below sees
-# whatever the app updated itself to.
-#
-# The releases carry no stable "latest" download URL either, so the newest
-# amd64 .deb is resolved through the GitHub API.
+# Installed from the .deb on its GitHub releases by common.sh's install_orca,
+# which update-all.sh calls as well. The app also updates itself from the same
+# releases (Check for Updates / Restart to Update), installing the new .deb
+# with dpkg, so either way the version install_orca compares is the real one.
 #
 # Dependencies are left to apt (the .deb is installed by path, not with dpkg).
 # Verified against Ubuntu 26.04 (resolute): the package's libgtk-3-0 and
@@ -315,31 +338,7 @@ sudo apt install -y code
 # libayatana-indicator3-7, libxdo3, xdotool, xvfb, xclip - are all present,
 # some from universe, which setup-00-packages.sh enables.
 step "Install Orca ADE"
-log "Installing Orca ADE..."
-
-ORCA_ASSET_URL="$(curl -fsSL https://api.github.com/repos/stablyai/orca/releases/latest |
-    grep -Po '"browser_download_url": *"\K[^"]+/orca-ide_[^"/]+_amd64\.deb(?=")' |
-    head -1)"
-
-if [ -z "$ORCA_ASSET_URL" ]; then
-    echo "No orca-ide_*_amd64.deb asset found in the latest stablyai/orca release." >&2
-    exit 1
-fi
-
-ORCA_DEB="${ORCA_ASSET_URL##*/}"
-ORCA_VERSION="${ORCA_DEB#orca-ide_}"
-ORCA_VERSION="${ORCA_VERSION%_amd64.deb}"
-
-# Skip the ~164 MB download when the installed version is already the latest.
-if dpkg-query -W -f='${Version}' orca-ide 2> /dev/null | grep -qx "$ORCA_VERSION"; then
-    log "Orca ADE $ORCA_VERSION is already installed. Skipping."
-else
-    log "Installing Orca ADE $ORCA_VERSION..."
-    curl -fsSL -o "$TMP_DIR/$ORCA_DEB" "$ORCA_ASSET_URL"
-    # Installed by path so apt pulls in the dependencies itself.
-    sudo apt install -y "$TMP_DIR/$ORCA_DEB"
-    rm -f "$TMP_DIR/$ORCA_DEB"
-fi
+install_orca
 
 # The package installs to /opt/Orca and puts its CLI at
 # /opt/Orca/resources/bin/orca-ide. Link it into ~/.local/bin, which
@@ -398,9 +397,9 @@ sudo apt install -y gh
 gh --version
 
 # -----------------------------------------------------------------------------
-# Install Node.js 24 using nvm
+# Install Node.js using nvm
 # -----------------------------------------------------------------------------
-step "Install Node.js 24 using nvm"
+step "Install Node.js $NODE_MAJOR using nvm"
 log "Installing Node.js..."
 
 # The installer defaults to $XDG_CONFIG_HOME/nvm when that variable is set
@@ -412,7 +411,7 @@ export NVM_DIR="$HOME/.nvm"
 mkdir -p "$NVM_DIR"
 
 # Download and install nvm
-curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.4/install.sh | bash
+install_nvm
 
 # in lieu of restarting the shell
 # shellcheck disable=SC1091 # created by the nvm installer just above
@@ -421,12 +420,12 @@ curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.4/install.sh | bas
 # Download and install Node.js. The first install on a machine becomes nvm's
 # default on its own; a re-run over an nvm that already has an older default
 # does not move it, and the next shell would then start on the old version
-# and miss the packages installed under 24 below - so the default is set
-# explicitly either way. To the exact version rather than a floating "24":
-# update-all.sh moves it when it installs a newer 24.x, and only once the
+# and miss the packages installed under 26 below - so the default is set
+# explicitly either way. To the exact version rather than a floating "26":
+# update-all.sh moves it when it installs a newer one, and only once the
 # global packages have been carried over - see there.
-nvm install 24
-nvm alias default "$(nvm version 24)"
+nvm install "$NODE_MAJOR"
+nvm alias default "$(nvm version "$NODE_MAJOR")"
 
 # Verify the Node.js version
 node -v
@@ -442,9 +441,11 @@ log "Node.js installation completed successfully!"
 # Codex CLI and OpenCode are the two coding agents next to Claude Code, which
 # has its own installer below. pyright and typescript-language-server (with
 # typescript) are the servers the pyright-lsp and typescript-lsp Claude Code
-# plugins from setup-agents.sh expect to find on PATH.
+# plugins from setup-agents.sh expect to find on PATH. TypeScript is held at
+# the major version common.sh names - see there.
 step "Install npm packages"
 log "Installing the npm packages..."
+allow_npm_scripts
 npm install -g \
     @openai/codex \
     opencode-ai \
@@ -453,7 +454,7 @@ npm install -g \
     markdownlint-cli2 \
     pyright \
     typescript-language-server \
-    typescript
+    "$TYPESCRIPT_PACKAGE"
 
 # -----------------------------------------------------------------------------
 # Install uv
@@ -532,19 +533,19 @@ chmod 644 "$ZSH_COMPLETIONS/_ruff"
 ruff --version
 
 # -----------------------------------------------------------------------------
-# Install .NET 10 LTS and csharp-ls
+# Install the .NET SDKs and csharp-ls
 # -----------------------------------------------------------------------------
 # Installed with Microsoft's dotnet-install.sh rather than the archive's
 # dotnet-sdk-10.0: Ubuntu tracks the 1xx SDK feature band, while the script
 # resolves the newest band of the channel (currently 4xx), so the latest
 # tooling is available the day Microsoft publishes it. The price is that apt
 # knows nothing about it - update-all.sh re-runs the same install to keep up.
+# Which versions, and why two, is in common.sh.
 #
 # Everything lands under ~/.dotnet, which is why DOTNET_ROOT and the PATH
 # entries below are needed. libicu and libssl, which the runtime needs, come
 # from setup-00-packages.sh.
-step "Install .NET 10 LTS and csharp-ls"
-DOTNET_CHANNEL="10.0"
+step "Install the .NET SDKs and csharp-ls"
 
 # An archive SDK from an earlier version of this script is removed: it is
 # redundant next to the user-local one, and would shadow it in every shell
@@ -557,15 +558,7 @@ if dpkg-query -W -f='${Status}' dotnet-sdk-10.0 2> /dev/null | grep -q '^install
     sudo apt autoremove -y
 fi
 
-# --install-dir names ~/.dotnet outright, although it is the installer's
-# default: the installer takes an inherited DOTNET_INSTALL_DIR over that
-# default, and one exported for some project would send the SDK there while
-# DOTNET_ROOT and the PATH entries below name ~/.dotnet - "dotnet --version"
-# would then find no SDK. update-all.sh pins it the same way, since it
-# prunes that tree.
-log "Installing .NET $DOTNET_CHANNEL LTS..."
-curl -fsSL https://dot.net/v1/dotnet-install.sh |
-    bash /dev/stdin --channel "$DOTNET_CHANNEL" --install-dir "$HOME/.dotnet"
+install_dotnet
 
 # ~/.dotnet goes FIRST on PATH, not last as Microsoft's instructions have
 # it: an apt dotnet-host or dotnet-runtime-10.0 - pulled in for some other
@@ -589,7 +582,7 @@ fi
 export DOTNET_ROOT="$HOME/.dotnet"
 export PATH="$DOTNET_ROOT:$PATH"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
-dotnet --version
+dotnet --list-sdks
 
 # csharp-ls is the server the csharp-lsp Claude Code plugin expects. Global
 # tools land in ~/.dotnet/tools, which nothing else puts on PATH.

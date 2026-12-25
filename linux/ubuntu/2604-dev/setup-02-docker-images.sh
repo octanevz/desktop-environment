@@ -3,9 +3,18 @@ set -euo pipefail
 
 # =============================================================================
 # This script performs the following tasks:
-# - Pulls the Docker images listed below, so that the first "docker run" of
-#   each does not start with a download
-# - Removes the previous version of each image the pull replaced
+# - Asks once whether to pull the Docker images listed below, so that the
+#   first "docker run" of one does not start with a large download
+# - Removes the previous version of each image a pull replaced
+#
+# The answer covers all of them and defaults to no: they are large, and
+# "docker run" fetches a missing one anyway. A no completes the script like a
+# yes does; run it again with --force to change your mind, or to update the
+# images already here.
+#
+# Set PULL_DOCKER_IMAGES=1 to pull them without being asked, or
+# PULL_DOCKER_IMAGES=0 not to. With no terminal to ask on and the variable
+# unset, nothing is pulled.
 #
 # Run this AFTER setup-01-devtools.sh, which installs Docker and adds you to
 # the docker group - the group only takes effect at the login after it.
@@ -14,25 +23,45 @@ set -euo pipefail
 # -----------------------------------------------------------------------------
 # Configuration
 # -----------------------------------------------------------------------------
+# Each entry is an image and its approximate download size, listed above the
+# question; unpacked, an image takes several times that on disk. The sizes
+# date from December 2026 and are only there for orientation.
+#
 # All of these are floating tags, so pulling again months later fetches a
 # different image. Note that the -trixie suffix is the image's own base
 # distribution, not the host's.
 #
-# ubuntu:26.04 is the image setup-03-alacritty.sh compiles in. That script
-# would pull it on its own the first time it runs, so having it here only
-# moves the download to a predictable moment - and re-running this script
-# with --force refreshes it, which "docker run" never does once the tag is
-# present locally.
+# ubuntu:26.04 is the image setup-03-alacritty.sh compiles in. After a no,
+# that script's "docker run" pulls it if it is missing.
 DOCKER_IMAGES=(
-    postgres:18-trixie
-    quay.io/jupyter/scipy-notebook:latest
-    quay.io/jupyter/pytorch-notebook:latest
-    ubuntu:26.04
+    "ubuntu:26.04|40 MB"
+    "postgres:18-trixie|170 MB"
+    "quay.io/jupyter/scipy-notebook:latest|1.4 GB"
+    "quay.io/jupyter/pytorch-notebook:latest|1.6 GB"
 )
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
+
+# -----------------------------------------------------------------------------
+# Ask whether to pull the images
+# -----------------------------------------------------------------------------
+# Asked before anything else, so that the downloads run unattended after the
+# answer. update-all.sh asks on its own and runs this script with the answer.
+step "Pull the Docker images"
+echo "Images and approximate download sizes:"
+for entry in "${DOCKER_IMAGES[@]}"; do
+    printf '  %-42s %s\n' "${entry%%|*}" "${entry##*|}"
+done
+ask_docker_images "Pull or update all of them?"
+
+if [ "$PULL_DOCKER_IMAGES" = "0" ]; then
+    log "Not pulling any images."
+    log "Run this script again with --force to pull them later."
+    setup_end
+    exit 0
+fi
 
 # -----------------------------------------------------------------------------
 # Check the prerequisites
@@ -41,7 +70,6 @@ setup_begin "$@"
 # daemon that cannot be reached - the docker group not in effect yet, most
 # likely - is reported with the fix, rather than as the raw error of the
 # first pull. Above setup_invalidate, since it leaves the machine untouched.
-step "Install the required Docker images"
 log "Checking the prerequisites..."
 if ! command -v docker > /dev/null 2>&1; then
     echo "Docker is not installed. Run setup-01-devtools.sh first." >&2
@@ -60,7 +88,7 @@ fi
 setup_invalidate
 
 # -----------------------------------------------------------------------------
-# Install the required Docker images
+# Pull the images
 # -----------------------------------------------------------------------------
 # Pulling a moved tag does not remove what it replaces: the tag is repointed at
 # the new image and the old one is left behind untagged, keeping whichever
@@ -69,7 +97,8 @@ setup_invalidate
 # "docker image prune" would also delete unrelated untagged images that have
 # nothing to do with this script.
 log "Pulling the images..."
-for image in "${DOCKER_IMAGES[@]}"; do
+for entry in "${DOCKER_IMAGES[@]}"; do
+    image="${entry%%|*}"
     OLD_ID="$(docker image inspect --format '{{.Id}}' "$image" 2> /dev/null || true)"
 
     docker pull "$image"
@@ -104,6 +133,6 @@ for image in "${DOCKER_IMAGES[@]}"; do
     fi
 done
 
-log "Docker images are up to date."
+log "The Docker images are up to date."
 
 setup_end

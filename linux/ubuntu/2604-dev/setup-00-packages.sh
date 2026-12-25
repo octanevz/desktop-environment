@@ -13,8 +13,8 @@ set -euo pipefail
 # - Sets up zoxide as the z directory jumper
 # - Binds the fzf key bindings and points them at fd and bat
 # - Hooks direnv into the shell
-# - Installs the LazyVim prerequisites (ripgrep, fd, fzf, tree-sitter, the
-#   Nerd Font symbols and friends)
+# - Installs the LazyVim prerequisites (ripgrep, fd, fzf, the Nerd Font
+#   symbols and friends)
 # - Installs MesloLGM Nerd Font Mono, the terminal font
 # - Shims fdfind as fd and batcat as bat in ~/.local/bin
 # - Installs Tmux Plugin Manager
@@ -148,7 +148,6 @@ sudo apt install -y \
     tealdeer \
     tmux \
     tree \
-    tree-sitter-cli \
     ubuntu-drivers-common \
     unzip \
     uuid-runtime \

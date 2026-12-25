@@ -18,9 +18,9 @@ set -euo pipefail
 # Run this AFTER setup-00-packages.sh, which installs the LazyVim
 # prerequisites (git, curl, unzip, ripgrep, fd, fzf, a C compiler, python3,
 # the clipboard tools and a Nerd Font), and setup-01-devtools.sh, which
-# installs Neovim itself, lazygit for LazyVim's lazygit integration and
-# Node.js for the Copilot language server; this script verifies they are
-# there.
+# installs Neovim itself, the tree-sitter CLI that compiles the parsers,
+# lazygit for LazyVim's lazygit integration and Node.js for the Copilot
+# language server; this script verifies they are there.
 #
 # Everything is left at LazyVim defaults apart from the extras, spelllang and
 # the two lazy.nvim settings for a slow link. The extras are a plugin
@@ -60,10 +60,10 @@ setup_begin "$@"
 # -----------------------------------------------------------------------------
 # Verify the prerequisites
 # -----------------------------------------------------------------------------
-# All of these come from setup-00-packages.sh except nvim, lazygit and node,
-# which setup-01-devtools.sh installs (node is needed by the Copilot language
-# server). As in setup-03-alacritty.sh, the script reports what is missing
-# and stops.
+# All of these come from setup-00-packages.sh except nvim, tree-sitter,
+# lazygit and node, which setup-01-devtools.sh installs (node is needed by the
+# Copilot language server). As in setup-03-alacritty.sh, the script reports
+# what is missing and stops.
 step "Install LazyVim"
 REQUIRED_COMMANDS=(
     cc
@@ -75,6 +75,7 @@ REQUIRED_COMMANDS=(
     nvim
     python3
     rg
+    tree-sitter
     unzip
 )
 
@@ -99,9 +100,9 @@ fi
 
 if [ "${#MISSING_COMMANDS[@]}" -gt 0 ]; then
     echo "Missing LazyVim prerequisites: ${MISSING_COMMANDS[*]}" >&2
-    echo "They are installed by setup-00-packages.sh (nvim, lazygit and node" >&2
-    echo "by setup-01-devtools.sh) - run those first, then re-run this" >&2
-    echo "script." >&2
+    echo "They are installed by setup-00-packages.sh (nvim, tree-sitter," >&2
+    echo "lazygit and node by setup-01-devtools.sh) - run those first, then" >&2
+    echo "re-run this script." >&2
     exit 1
 fi
 

@@ -10,6 +10,11 @@
 #   which is removed when the script exits
 # - SETUP_DIR, the directory the scripts live in, and ZSH_COMPLETIONS, the
 #   directory the generated Zsh completions go to
+# - NODE_MAJOR and TYPESCRIPT_PACKAGE, the versions setup-01-devtools.sh
+#   installs and update-all.sh keeps current
+# - github_latest: prints the version of a repository's latest release
+# - install_nvm, allow_npm_scripts, install_dotnet and install_orca: the steps
+#   those same two scripts share
 # - setup_begin: parses the arguments, then stops the script when a
 #   lower-numbered script has not completed yet, or when the script itself
 #   has already completed
@@ -47,6 +52,23 @@ SETUP_NAME="$(basename "$0" .sh)"
 # compinit only registers what is on fpath when it runs.
 # shellcheck disable=SC2034 # used by the scripts that source this file
 ZSH_COMPLETIONS="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/completions"
+
+# The versions setup-01-devtools.sh installs and update-all.sh updates within.
+# Kept here so that the two cannot disagree.
+#
+# NODE_MAJOR is the current Node.js LTS line. Raising it is all a move to the
+# next one takes: update-all.sh installs it and carries the global packages
+# over.
+#
+# TypeScript stays on 6: typescript-language-server drives the tsserver.js
+# that TypeScript 7, the native port, no longer ships, and refuses to start
+# without it. Its README asks for typescript@6 for the same reason.
+#
+# .NET is not here: install_dotnet looks up which versions are current.
+# shellcheck disable=SC2034 # used by the scripts that source this file
+NODE_MAJOR=26
+# shellcheck disable=SC2034 # used by the scripts that source this file
+TYPESCRIPT_PACKAGE="typescript@6"
 
 # Set by sudo_keepalive and tmp_dir; the trap below reads them.
 SUDO_KEEPALIVE_PID=""
@@ -142,6 +164,33 @@ sudo_keepalive() {
     SUDO_KEEPALIVE_PID=$!
 }
 
+# Asks the question it is given and sets PULL_DOCKER_IMAGES to 1 for a yes
+# and 0 for anything else, end of input included. Set to either beforehand,
+# the variable is the answer and nothing is asked; with no terminal to ask
+# on, the answer is no. setup-02-docker-images.sh and update-all.sh ask
+# through this, so that the answer means the same in both.
+ask_docker_images() {
+    local answer=""
+    case "${PULL_DOCKER_IMAGES:-}" in
+        0 | 1) return ;;
+        "") ;;
+        *)
+            echo "PULL_DOCKER_IMAGES must be 0 or 1, not '$PULL_DOCKER_IMAGES'." >&2
+            exit 1
+            ;;
+    esac
+    if [ -t 0 ]; then
+        read -r -p "$1 [y/N] " answer || {
+            echo
+            answer=""
+        }
+    fi
+    case "$answer" in
+        [yY] | [yY][eE][sS]) PULL_DOCKER_IMAGES=1 ;;
+        *) PULL_DOCKER_IMAGES=0 ;;
+    esac
+}
+
 # Call before the first download. Creates TMP_DIR, a private directory under
 # mktemp's rules, so that downloads never land on fixed names in /tmp that
 # another user or an earlier run could have left there; the EXIT trap above
@@ -150,6 +199,121 @@ tmp_dir() {
     if [ -z "$TMP_DIR" ]; then
         TMP_DIR="$(mktemp -d)"
     fi
+}
+
+# Prints the version of a GitHub repository's latest release, without the
+# leading "v" of its tag. Called with owner/name. Read from where the
+# releases/latest page redirects to rather than from the GitHub API, which
+# refuses an address after 60 anonymous requests in an hour - and one refusal
+# would end the script that asked.
+github_latest() {
+    local url
+    url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")"
+    if [[ "$url" != */releases/tag/* ]]; then
+        echo "Could not find the latest release of $1 (got $url)." >&2
+        return 1
+    fi
+    url="${url##*/}"
+    printf '%s\n' "${url#v}"
+}
+
+# Installs the latest nvm release into NVM_DIR, or moves the one there to it;
+# the caller sets NVM_DIR and sources nvm.sh afterwards. The installer also
+# adds the lines that load nvm to the shell profile unless they are there
+# already; PROFILE=/dev/null keeps it from touching one. An nvm that is loaded
+# and current is left alone.
+install_nvm() {
+    local version
+    version="$(github_latest nvm-sh/nvm)"
+    if command -v nvm > /dev/null 2>&1 && [ "$(nvm --version)" = "$version" ]; then
+        log "nvm $version is up to date."
+        return
+    fi
+    log "Installing nvm $version..."
+    curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/v$version/install.sh" | bash
+}
+
+# Allows OpenCode's install script, in ~/.npmrc. npm 12 - which update-all.sh
+# moves to, as "npm update -g" covers npm itself - runs no package's install
+# script unless it is allowed by name, and without its own, which puts the
+# platform binary in place, OpenCode does not start. None of the other global
+# packages has one.
+allow_npm_scripts() {
+    npm config set allow-scripts=opencode-ai --location=user
+}
+
+# Prints the .NET versions to install, newest first, one per line: the latest
+# release and the latest LTS release - 11.0 and 10.0 at the time of writing, a
+# single line whenever the latest release is itself the LTS one. Read from
+# Microsoft's release index, so a new .NET is picked up without an edit here.
+# Previews and versions out of support do not count.
+dotnet_channels() {
+    local index channels
+    index="$(curl -fsSL https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)"
+    channels="$(jq -r '
+        [."releases-index"[] | select(."support-phase" == "active" or ."support-phase" == "maintenance")]
+        | sort_by(."channel-version" | tonumber) | reverse
+        | [first, first(.[] | select(."release-type" == "lts"))]
+        | map(."channel-version") | unique_by(tonumber) | reverse[]' <<< "$index")"
+    if [ -z "$channels" ]; then
+        echo "Could not read the current .NET versions from Microsoft's release index." >&2
+        return 1
+    fi
+    printf '%s\n' "$channels"
+}
+
+# Installs the newest SDK of the latest .NET and of the latest LTS one into
+# ~/.dotnet with Microsoft's dotnet-install.sh; a version already there is a
+# no-op. The LTS is what projects target; the latest is there because tools
+# move to it early - csharp-ls needs the 11 SDK from 0.29 on - and it builds
+# projects for the LTS as well. A version that is no longer either of the two
+# stays installed, for the projects that still target it, but gets no more
+# updates from here.
+#
+# --install-dir names ~/.dotnet outright, although it is the installer's
+# default: the installer takes an inherited DOTNET_INSTALL_DIR over that
+# default, and one exported for some project would send the SDK there while
+# DOTNET_ROOT and the PATH entries name ~/.dotnet.
+#
+# The versions share one "dotnet" executable, which each install would
+# overwrite with its own. It has to be the newest one's, so that version goes
+# first and the other leaves the existing executable alone.
+install_dotnet() {
+    local channel channels installer
+    local -a extra=()
+    channels="$(dotnet_channels)"
+    installer="$(curl -fsSL https://dot.net/v1/dotnet-install.sh)"
+    for channel in $channels; do
+        log "Installing the newest .NET $channel SDK..."
+        bash -s -- --channel "$channel" --install-dir "$HOME/.dotnet" "${extra[@]}" <<< "$installer"
+        extra=(--skip-non-versioned-files)
+    done
+}
+
+# Installs the latest Orca ADE release, or upgrades to it. Orca ships as a
+# .deb attached to its GitHub releases, not from an apt repository.
+#
+# An installed version that is the latest or newer - Orca also updates itself,
+# and has a release-candidate channel - is left alone, which saves a download
+# of over 250 MB.
+install_orca() {
+    local latest deb installed
+    latest="$(github_latest stablyai/orca)"
+    deb="orca-ide_${latest}_amd64.deb"
+    # Empty when the package is removed but not purged.
+    installed="$(dpkg-query -W -f='${db:Status-Status} ${Version}' orca-ide 2> /dev/null | sed -n 's/^installed //p' || true)"
+
+    if [ -n "$installed" ] && dpkg --compare-versions "$installed" ge "$latest"; then
+        log "Orca ADE $installed is up to date."
+        return
+    fi
+
+    log "Installing Orca ADE $latest${installed:+ over $installed}..."
+    tmp_dir
+    curl -fsSL -o "$TMP_DIR/$deb" "https://github.com/stablyai/orca/releases/download/v$latest/$deb"
+    # Installed by path so apt pulls in the dependencies itself.
+    sudo apt install -y "$TMP_DIR/$deb"
+    rm -f "$TMP_DIR/$deb"
 }
 
 # Call at the top of a numbered script with the script's arguments. The only

@@ -3,26 +3,43 @@ set -euo pipefail
 
 # =============================================================================
 # This script performs the following tasks:
+# - Asks whether to update the Docker images as well
 # - Runs update-sys.sh (apt packages and snaps)
-# - Updates the .NET SDK and prunes the older SDKs and runtimes
-# - Updates Node.js 24, carrying the global packages over to the new version
+# - Updates the latest .NET LTS SDK and the latest .NET SDK, and prunes the
+#   older SDKs and runtimes
+# - Updates nvm and Node.js 26, carrying the global packages over to the new
+#   version
 # - Updates the global npm packages
 # - Updates uv and the uv tools (Ruff)
 # - Updates csharp-ls
-# - Updates Claude Code
+# - Updates Claude Code and its plugins
 # - Updates the agent skills
-# - Updates herdr
+# - Updates herdr and Orca ADE
 # - Updates the Oh My Zsh custom plugins, Tmux Plugin Manager and the tmux
 #   plugins, and the Alacritty themes - the git clones the setup scripts make
-# - Updates lazygit, lazydocker, dive and yq
+# - Updates the LazyVim plugins
+# - Updates lazygit, lazydocker, dive, yq and the tree-sitter CLI
 # - Regenerates the Zsh completions of yq, uv, uvx, Ruff and herdr, so they
 #   never lag the version just installed
+# - Pulls the Docker images of setup-02-docker-images.sh, if the answer was yes
+#
+# Set PULL_DOCKER_IMAGES=1 or 0 to answer the Docker question beforehand. With
+# no terminal to ask on and the variable unset, the images are left alone.
+#
+# Not updated here: Neovim (setup-01-devtools.sh --force moves it), Alacritty
+# (setup-03-alacritty.sh), the Nerd Fonts, and what updates itself - JetBrains
+# Toolbox, Oh My Zsh and the GNOME extensions.
 #
 # Registered as the update-all alias by setup-01-devtools.sh.
 # =============================================================================
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+
+# Asked before anything else, the sudo password included, so that the rest
+# runs unattended. The images are pulled at the very end.
+ask_docker_images "Update the Docker images too (can be several GB)?"
+
 sudo_keepalive
 
 # -----------------------------------------------------------------------------
@@ -135,21 +152,16 @@ step "Update the system packages"
 "$SETUP_DIR/update-sys.sh"
 
 # -----------------------------------------------------------------------------
-# Update the .NET SDK
+# Update the .NET SDKs
 # -----------------------------------------------------------------------------
-# setup-01-devtools.sh installs the SDK with dotnet-install.sh into ~/.dotnet,
-# outside apt, so the same call is repeated here. It resolves the newest SDK
-# of the channel and is a no-op when that version is already installed.
-# --install-dir pins the tree, as setup-01-devtools.sh does: the installer
-# would take an inherited DOTNET_INSTALL_DIR over its default, and the
-# pruning below works on DOTNET_ROOT - the two must be the same directory.
-step "Update the .NET SDK"
-DOTNET_CHANNEL="10.0"
-
-log "Updating the .NET SDK..."
-curl -fsSL https://dot.net/v1/dotnet-install.sh |
-    bash /dev/stdin --channel "$DOTNET_CHANNEL" --install-dir "$DOTNET_ROOT"
-dotnet --version
+# setup-01-devtools.sh installs the SDKs with dotnet-install.sh into ~/.dotnet,
+# outside apt, so the same call - common.sh's install_dotnet - is repeated
+# here. It resolves the latest .NET and the latest LTS one, so a new release
+# is installed as soon as it is out, and is a no-op for an SDK that is already
+# there.
+step "Update the .NET SDKs"
+install_dotnet
+dotnet --list-sdks
 
 # The installer adds the new version next to the old ones and never removes
 # anything, so every versioned directory under ~/.dotnet is pruned: the SDKs,
@@ -189,19 +201,20 @@ for dir in "$DOTNET_ROOT"/shared/*/ "$DOTNET_ROOT"/packs/*/; do
 done
 
 # -----------------------------------------------------------------------------
-# Update Node.js
+# Update nvm and Node.js
 # -----------------------------------------------------------------------------
-# setup-01-devtools.sh installs Node.js 24 with nvm, which apt knows nothing
-# about, so the same install is repeated here: "nvm install 24" resolves the
-# newest 24.x and is a no-op when that is already there. A new version starts
+# setup-01-devtools.sh installs Node.js with nvm, which apt knows nothing
+# about, so the same install is repeated here: "nvm install" with the major
+# version common.sh names resolves the newest release of it and is a no-op
+# when that is already there. A new version starts
 # with an empty global package tree, so when one arrives the packages are
 # carried over from the version that was the default and the default is
 # moved. All of it before the npm step below, which then updates the packages
 # under the new version.
 #
 # The default alias is set to the exact version, as setup-01-devtools.sh sets
-# it, never to a floating "24": that would resolve to the newest installed
-# 24.x the moment the install lands, so a carry-over that failed halfway
+# it, never to a floating "26": that would resolve to the newest installed
+# 26.x the moment the install lands, so a carry-over that failed halfway
 # would find "before" and "after" equal on the next run and never be
 # retried. With the exact version, the alias moves only once the packages
 # have moved. A machine set up by an earlier version of setup-01-devtools.sh
@@ -213,7 +226,15 @@ done
 # directory on PATH - nvm puts the exact version there - and deleting it
 # would leave node, npm and the global tools failing in all of them until
 # they are restarted. The command to remove it is printed instead.
-step "Update Node.js"
+#
+# nvm itself goes first. It has no update command; its installer is what moves
+# an existing copy to a newer release. PROFILE=/dev/null, because the lines
+# that load nvm are in .zshrc already.
+step "Update nvm and Node.js"
+
+PROFILE=/dev/null install_nvm
+# shellcheck disable=SC1091 # created by the nvm installer
+\. "$NVM_DIR/nvm.sh"
 
 # The names of the global packages of one Node.js version, sorted, one per
 # line - npm's own list, which is what nvm reinstall-packages copies. --json
@@ -232,8 +253,8 @@ global_packages() {
 log "Updating Node.js..."
 NODE_BEFORE="$(nvm version default)"
 nvm alias default "$NODE_BEFORE" > /dev/null
-nvm install 24
-NODE_AFTER="$(nvm version 24)"
+nvm install "$NODE_MAJOR"
+NODE_AFTER="$(nvm version "$NODE_MAJOR")"
 if [ "$NODE_BEFORE" != "$NODE_AFTER" ]; then
     nvm reinstall-packages "$NODE_BEFORE"
     # nvm reports the carry-over as done whatever npm said: its exit status
@@ -247,6 +268,10 @@ if [ "$NODE_BEFORE" != "$NODE_AFTER" ]; then
     # Each list in its own assignment, so that set -e stops the script when
     # npm cannot produce one. The old version's list can never be empty - npm
     # itself is a global package - so an empty one is a failure too.
+    #
+    # corepack does not count as missing: it is bundled with Node.js rather
+    # than installed, nvm never carries it over, and Node.js 25 and later no
+    # longer ship it - so a move there from 24 would never pass the check.
     PACKAGES_BEFORE="$(global_packages "$NODE_BEFORE")"
     PACKAGES_AFTER="$(global_packages "$NODE_AFTER")"
     if [ -z "$PACKAGES_BEFORE" ]; then
@@ -255,7 +280,7 @@ if [ "$NODE_BEFORE" != "$NODE_AFTER" ]; then
         echo "$NODE_BEFORE." >&2
         exit 1
     fi
-    MISSING_PACKAGES="$(LC_ALL=C comm -23 <(printf '%s\n' "$PACKAGES_BEFORE") <(printf '%s\n' "$PACKAGES_AFTER"))"
+    MISSING_PACKAGES="$(LC_ALL=C comm -23 <(printf '%s\n' "$PACKAGES_BEFORE") <(printf '%s\n' "$PACKAGES_AFTER" corepack | LC_ALL=C sort -u))"
     if [ -n "$MISSING_PACKAGES" ]; then
         echo "Not every global package made it to Node.js $NODE_AFTER:" >&2
         while IFS= read -r name; do
@@ -277,10 +302,17 @@ node -v
 # Update the global npm packages
 # -----------------------------------------------------------------------------
 # Codex CLI, the language servers and the rest of what setup-01-devtools.sh
-# installs with npm.
+# installs with npm. "npm update -g" takes every package to its latest version
+# whatever range it was installed with, and would move TypeScript past the
+# major version it is held at - see common.sh. So everything else is updated by
+# name, and TypeScript on its own within that version.
 step "Update the global npm packages"
 log "Updating the global npm packages..."
-npm update -g
+allow_npm_scripts
+NPM_PACKAGES="$(npm ls -g --depth=0 --json | jq -r '.dependencies // {} | keys[] | select(. != "typescript")')"
+readarray -t npm_packages <<< "$NPM_PACKAGES"
+npm update -g "${npm_packages[@]}"
+npm install -g "$TYPESCRIPT_PACKAGE"
 
 # -----------------------------------------------------------------------------
 # Update uv
@@ -312,11 +344,38 @@ log "Updating csharp-ls..."
 dotnet tool update --global csharp-ls
 
 # -----------------------------------------------------------------------------
-# Update Claude Code
+# Update Claude Code and its plugins
 # -----------------------------------------------------------------------------
-step "Update Claude Code"
+# Claude Code refreshes the plugins of the official marketplace by itself, in
+# the background of a session, but not those of any other - codex-debate from
+# the octanevz one, here. So every marketplace is refreshed and every plugin
+# updated. "claude plugin marketplace update" alone only refreshes the
+# listings, and there is no command that updates all plugins at once.
+#
+# "claude plugin list" also shows plugins that are built in, come with Orca or
+# are synced from claude.ai, which "claude plugin update" cannot update, so
+# only the ones from a configured marketplace are taken. A plugin that fails
+# is reported rather than ending the script.
+step "Update Claude Code and its plugins"
 log "Updating Claude Code..."
 claude update
+
+log "Updating the Claude Code plugins..."
+CLAUDE_MARKETPLACES="$(claude plugin marketplace list --json | jq -c '[.[].name]')"
+if [ "$CLAUDE_MARKETPLACES" = "[]" ]; then
+    log "  No plugin marketplace is configured - setup-agents.sh adds them."
+else
+    claude plugin marketplace update
+    CLAUDE_PLUGINS="$(claude plugin list --json |
+        jq -r --argjson known "$CLAUDE_MARKETPLACES" \
+            '.[] | select(.scope == "user") | .id | select((split("@") | last) as $from | $known | index($from))')"
+    while IFS= read -r plugin; do
+        [ -n "$plugin" ] || continue
+        # Its own stdin, or it would read the rest of the list.
+        claude plugin update "$plugin" < /dev/null ||
+            log "  Could not update $plugin."
+    done <<< "$CLAUDE_PLUGINS"
+fi
 
 # -----------------------------------------------------------------------------
 # Update the agent skills
@@ -337,6 +396,21 @@ step "Update herdr"
 log "Updating herdr..."
 herdr update
 write_completion herdr herdr completion zsh
+
+# -----------------------------------------------------------------------------
+# Update Orca ADE
+# -----------------------------------------------------------------------------
+# The app offers its own updates, but only while it runs. This installs the
+# same .deb from the same releases. A running Orca keeps the old version until
+# it is restarted. Skipped when Orca has been removed, which install_orca
+# would otherwise take for a first install.
+step "Update Orca ADE"
+if dpkg-query -W -f='${Status}' orca-ide 2> /dev/null | grep -q '^install ok installed'; then
+    install_orca
+    log "If Orca is running, restart it to use a version just installed."
+else
+    log "Orca ADE is not installed - setup-01-devtools.sh installs it."
+fi
 
 # -----------------------------------------------------------------------------
 # Update the Oh My Zsh custom plugins
@@ -374,6 +448,36 @@ step "Update the Alacritty themes"
 pull_clone "The Alacritty themes" "$HOME/.config/alacritty/themes/alacritty-theme"
 
 # -----------------------------------------------------------------------------
+# Update the LazyVim plugins
+# -----------------------------------------------------------------------------
+# lazy.nvim checks for plugin updates on its own but only applies them on
+# :Lazy update, whose headless form this is. The lock file, which records the
+# commit of every plugin, is copied first: should an update break something,
+# put the copy back over ~/.config/nvim/lazy-lock.json and run :Lazy restore.
+# A failure is reported rather than ending the script, as in
+# setup-04-lazyvim.sh. Only a LazyVim configuration is touched, and Neovim
+# itself is not.
+step "Update the LazyVim plugins"
+NVIM_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
+if [ -f "$NVIM_CONFIG/lazyvim.json" ]; then
+    if [ -f "$NVIM_CONFIG/lazy-lock.json" ]; then
+        mkdir -p "$STATE_DIR/lazyvim"
+        cp "$NVIM_CONFIG/lazy-lock.json" "$STATE_DIR/lazyvim/lazy-lock.json.previous"
+        log "Saved the previous plugin versions -> $STATE_DIR/lazyvim/lazy-lock.json.previous"
+    fi
+    log "Updating the LazyVim plugins..."
+    tmp_dir
+    if "$HOME/.local/bin/nvim" --headless "+Lazy! update" +qa > "$TMP_DIR/lazy.log" 2>&1; then
+        log "The LazyVim plugins are up to date."
+    else
+        cat "$TMP_DIR/lazy.log"
+        log "The plugin update failed - start nvim and run :Lazy update by hand."
+    fi
+else
+    log "LazyVim is not installed - setup-04-lazyvim.sh installs it."
+fi
+
+# -----------------------------------------------------------------------------
 # Update lazygit
 # -----------------------------------------------------------------------------
 # setup-01-devtools.sh installs it from its GitHub releases: it has no
@@ -384,8 +488,7 @@ pull_clone "The Alacritty themes" "$HOME/.config/alacritty/themes/alacritty-them
 # ", version=" field because "lazygit --version" also prints "git version=".
 step "Update lazygit"
 tmp_dir
-LAZYGIT_LATEST="$(curl -fsSL https://api.github.com/repos/jesseduffield/lazygit/releases/latest |
-    grep -Po '"tag_name": *"v\K[^"]*')"
+LAZYGIT_LATEST="$(github_latest jesseduffield/lazygit)"
 LAZYGIT_INSTALLED="$(lazygit --version | grep -Po ', version=\K[^,]*')"
 
 if [ "$LAZYGIT_INSTALLED" = "$LAZYGIT_LATEST" ]; then
@@ -405,8 +508,7 @@ fi
 # same way as lazygit above. "lazydocker --version" prints "Version: x.y.z"
 # on its first line.
 step "Update lazydocker"
-LAZYDOCKER_LATEST="$(curl -fsSL https://api.github.com/repos/jesseduffield/lazydocker/releases/latest |
-    grep -Po '"tag_name": *"v\K[^"]*')"
+LAZYDOCKER_LATEST="$(github_latest jesseduffield/lazydocker)"
 LAZYDOCKER_INSTALLED="$(lazydocker --version | grep -Po '^Version: \K.*')"
 
 if [ "$LAZYDOCKER_INSTALLED" = "$LAZYDOCKER_LATEST" ]; then
@@ -425,8 +527,7 @@ fi
 # Installed by setup-01-devtools.sh from its GitHub releases, and updated the
 # same way as the two above. "dive --version" prints "dive 0.13.1".
 step "Update dive"
-DIVE_LATEST="$(curl -fsSL https://api.github.com/repos/wagoodman/dive/releases/latest |
-    grep -Po '"tag_name": *"v\K[^"]*')"
+DIVE_LATEST="$(github_latest wagoodman/dive)"
 DIVE_INSTALLED="$(dive --version | grep -Po '^dive \K.*')"
 
 if [ "$DIVE_INSTALLED" = "$DIVE_LATEST" ]; then
@@ -446,8 +547,7 @@ fi
 # same way as the three above. "yq --version" prints the project URL before
 # the version, hence the anchored match rather than a bare field.
 step "Update yq"
-YQ_LATEST="$(curl -fsSL https://api.github.com/repos/mikefarah/yq/releases/latest |
-    grep -Po '"tag_name": *"v\K[^"]*')"
+YQ_LATEST="$(github_latest mikefarah/yq)"
 YQ_INSTALLED="$(yq --version | grep -Po 'version v\K.*')"
 
 if [ "$YQ_INSTALLED" = "$YQ_LATEST" ]; then
@@ -460,4 +560,38 @@ else
 fi
 write_completion yq yq shell-completion zsh
 
-log "Everything is up to date."
+# -----------------------------------------------------------------------------
+# Update the tree-sitter CLI
+# -----------------------------------------------------------------------------
+# Installed by setup-01-devtools.sh from its GitHub releases, and updated the
+# same way as the four above. "tree-sitter --version" prints the commit after
+# the version. Asked by its full path: a machine set up before that script
+# installed it has the older one from the archive, or none, and gets this one.
+step "Update the tree-sitter CLI"
+TREE_SITTER_LATEST="$(github_latest tree-sitter/tree-sitter)"
+TREE_SITTER_INSTALLED="$(/usr/local/bin/tree-sitter --version 2> /dev/null | awk '{ print $2 }' || true)"
+
+if [ "$TREE_SITTER_INSTALLED" = "$TREE_SITTER_LATEST" ]; then
+    log "tree-sitter $TREE_SITTER_INSTALLED is up to date."
+else
+    log "Updating tree-sitter ${TREE_SITTER_INSTALLED:-(not installed)} -> $TREE_SITTER_LATEST..."
+    curl -fsSL -o "$TMP_DIR/tree-sitter.gz" "https://github.com/tree-sitter/tree-sitter/releases/download/v${TREE_SITTER_LATEST}/tree-sitter-linux-x64.gz"
+    gunzip -f "$TMP_DIR/tree-sitter.gz"
+    sudo install -m 0755 "$TMP_DIR/tree-sitter" /usr/local/bin/tree-sitter
+    /usr/local/bin/tree-sitter --version
+fi
+
+# -----------------------------------------------------------------------------
+# Update the Docker images
+# -----------------------------------------------------------------------------
+# Done by running setup-02-docker-images.sh, which holds the list of images and
+# removes the versions the pulls replace. A yes also pulls the images that are
+# not here yet. Last, so that a failed download holds nothing else up.
+step "Update the Docker images"
+if [ "$PULL_DOCKER_IMAGES" = "1" ]; then
+    PULL_DOCKER_IMAGES=1 "$SETUP_DIR/setup-02-docker-images.sh" --force
+    log "Everything is up to date."
+else
+    log "Left alone - answer yes at the start to update them."
+    log "Everything else is up to date."
+fi
