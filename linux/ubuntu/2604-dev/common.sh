@@ -1,0 +1,384 @@
+#!/bin/bash
+
+# =============================================================================
+# Sourced by the numbered setup scripts - not run on its own. It provides:
+# - log: prints a green status line
+# - step: prints a colour-ruled header that opens a step of the script
+# - sudo_keepalive: asks for the sudo password once, up front, and keeps the
+#   sudo timestamp fresh until the script exits
+# - tmp_dir: creates the script's scratch directory for downloads, TMP_DIR,
+#   which is removed when the script exits
+# - SETUP_DIR, the directory the scripts live in, and ZSH_COMPLETIONS, the
+#   directory the generated Zsh completions go to
+# - NODE_MAJOR and TYPESCRIPT_PACKAGE, the versions setup-01-devtools.sh
+#   installs and update-all.sh keeps current
+# - github_latest: prints the version of a repository's latest release
+# - install_nvm, allow_npm_scripts, install_dotnet and install_orca: the steps
+#   those same two scripts share
+# - setup_begin: parses the arguments, then stops the script when a
+#   lower-numbered script has not completed yet, or when the script itself
+#   has already completed
+# - setup_invalidate: drops the script's completion marker at the point it
+#   starts changing the machine, so an interrupted run is not taken for the
+#   completed one it replaced
+# - setup_end: records the script's completion
+#
+# Completion is recorded as one file per script under STATE_DIR, named after
+# the script and holding the completion time. A script whose file exists
+# exits at once; pass --force (or FORCE=1) to run it again, or delete the
+# file. A numbered script also requires the file of every lower-numbered
+# script, so the sequence is run in order and no step is skipped. The
+# backups of desktop settings - the dconf keys and the dock - live under
+# STATE_DIR too, each kind in its own subdirectory; a file or directory
+# that is replaced is backed up next to itself as <name>.bak-<timestamp>.
+#
+# The scripts that are meant to run repeatedly - setup-agents.sh,
+# update-sys.sh and update-all.sh - source this file for log, step,
+# sudo_keepalive, tmp_dir and the directories, and never call setup_begin,
+# setup_invalidate or setup_end, so they carry no marker and run every time.
+#
+# Sourcing this file sets the EXIT trap that ends the sudo loop and removes
+# TMP_DIR; no script sets an EXIT trap of its own, which would replace it.
+# =============================================================================
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/desktop-environment"
+SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SETUP_NAME="$(basename "$0" .sh)"
+
+# Where the generated Zsh completions go (setup-01-devtools.sh, setup-03-
+# alacritty.sh and update-all.sh write them): Oh My Zsh's custom/completions
+# directory, which oh-my-zsh.sh puts on fpath BEFORE it runs compinit - a
+# directory appended to fpath from the end of .zshrc would be too late, since
+# compinit only registers what is on fpath when it runs.
+# shellcheck disable=SC2034 # used by the scripts that source this file
+ZSH_COMPLETIONS="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/completions"
+
+# The versions setup-01-devtools.sh installs and update-all.sh updates within.
+# Kept here so that the two cannot disagree.
+#
+# NODE_MAJOR is the current Node.js LTS line. Raising it is all a move to the
+# next one takes: update-all.sh installs it and carries the global packages
+# over.
+#
+# TypeScript stays on 6: typescript-language-server drives the tsserver.js
+# that TypeScript 7, the native port, no longer ships, and refuses to start
+# without it. Its README asks for typescript@6 for the same reason.
+#
+# .NET is not here: install_dotnet looks up which versions are current.
+# shellcheck disable=SC2034 # used by the scripts that source this file
+NODE_MAJOR=26
+# shellcheck disable=SC2034 # used by the scripts that source this file
+TYPESCRIPT_PACKAGE="typescript@6"
+
+# Set by sudo_keepalive and tmp_dir; the trap below reads them.
+SUDO_KEEPALIVE_PID=""
+TMP_DIR=""
+
+# mktemp puts TMP_DIR under TMPDIR when that is set. A relative TMPDIR is
+# made absolute here, against the directory the script was started in:
+# setup-01-devtools.sh and update-all.sh change to / before their tools run,
+# and a relative path would be resolved against that instead. Exported, so
+# the tools they run read TMPDIR the same way. -m, because a TMPDIR that
+# does not exist is mktemp's error to report, not this line's.
+if [ -n "${TMPDIR:-}" ]; then
+    TMPDIR="$(realpath -m -- "$TMPDIR")"
+    export TMPDIR
+fi
+
+# The trap's kill fails when the loop has already ended, and under set -e a
+# failing command in an EXIT trap would replace the script's exit status
+# with 1 - hence the || true. A script that ends in exec (the reboots, the
+# log-out) never runs the trap: the loop then ends on its own, and TMP_DIR
+# is left to /tmp, which Ubuntu clears at boot.
+common_cleanup() {
+    if [ -n "$SUDO_KEEPALIVE_PID" ]; then
+        kill "$SUDO_KEEPALIVE_PID" 2> /dev/null || true
+    fi
+    if [ -n "$TMP_DIR" ]; then
+        rm -rf "$TMP_DIR"
+    fi
+}
+trap common_cleanup EXIT
+
+# printf, not echo -e: echo -e interprets backslashes in what it is given, so
+# a path containing one - or the output of printf '%q' - would be printed
+# wrong, and a command line printed for the user to copy would be wrong with
+# it. No caller passes an escape sequence of its own.
+log() {
+    printf '\033[32m%s\033[0m\n' "$1"
+}
+
+# A header for each step of a script: a blank line, a rule of "/" in gradient
+# colours, the title in bold white let into a second such rule, the rule
+# again, a blank line. The rule is 79 characters, the width the comment rules
+# in the scripts have.
+step() {
+    # A 256-colour gradient from orange through yellow and green to cyan,
+    # stretched once over the width of the rule.
+    local colors=(208 214 220 226 190 154 118 82 46 47 48 49 50 51)
+    local i seg rule="" tail=""
+    for ((i = 0; i < 79; i++)); do
+        printf -v seg '\033[38;5;%sm/' "${colors[i * ${#colors[@]} / 79]}"
+        rule+="$seg"
+        # The title line is the rule with the title in bold white let into
+        # it: "// ", the title, a space, then slashes to the right edge in
+        # the colours those columns have in the rule.
+        if [ "$i" -ge $((${#1} + 4)) ]; then
+            tail+="$seg"
+        fi
+    done
+    printf '\n%s\033[0m\n' "$rule"
+    printf '\033[38;5;%sm// \033[1;37m%s\033[0m %s\033[0m\n' \
+        "${colors[0]}" "$1" "$tail"
+    printf '%s\033[0m\n\n' "$rule"
+}
+
+# Call at the top of a script that uses sudo, after setup_begin, so that the
+# password is asked once, at the start, rather than at the first sudo call -
+# which may come minutes into a long download or build, with nobody watching
+# the terminal. A background loop refreshes the sudo timestamp every minute
+# for as long as the script runs, so it cannot expire (15 minutes by default)
+# partway through and ask again. The loop is killed by the EXIT trap above
+# and also watches the script's PID, in case the trap never runs (a script
+# that ends in exec, or is killed); -n makes sure it never prompts on its
+# own.
+#
+# When the timestamp is already valid - update-all.sh calls update-sys.sh,
+# and both call this - "sudo -n -v" succeeds and the message is skipped. It
+# is -v, not a NOPASSWD-able command like true, that is tested: only -v
+# proves the authentication itself is cached.
+#
+# The loop's output goes to /dev/null so that the sleep it may leave behind
+# for up to a minute holds no pipe open when the script's output is piped.
+sudo_keepalive() {
+    if ! sudo -n -v 2> /dev/null; then
+        log "Some steps need root - enter your password once for sudo."
+        sudo -v
+    fi
+    (
+        while kill -0 "$$" 2> /dev/null; do
+            sudo -n -v || exit
+            sleep 60
+        done
+    ) > /dev/null 2>&1 &
+    SUDO_KEEPALIVE_PID=$!
+}
+
+# Asks the question it is given and sets PULL_DOCKER_IMAGES to 1 for a yes
+# and 0 for anything else, end of input included. Set to either beforehand,
+# the variable is the answer and nothing is asked; with no terminal to ask
+# on, the answer is no. setup-02-docker-images.sh and update-all.sh ask
+# through this, so that the answer means the same in both.
+ask_docker_images() {
+    local answer=""
+    case "${PULL_DOCKER_IMAGES:-}" in
+        0 | 1) return ;;
+        "") ;;
+        *)
+            echo "PULL_DOCKER_IMAGES must be 0 or 1, not '$PULL_DOCKER_IMAGES'." >&2
+            exit 1
+            ;;
+    esac
+    if [ -t 0 ]; then
+        read -r -p "$1 [y/N] " answer || {
+            echo
+            answer=""
+        }
+    fi
+    case "$answer" in
+        [yY] | [yY][eE][sS]) PULL_DOCKER_IMAGES=1 ;;
+        *) PULL_DOCKER_IMAGES=0 ;;
+    esac
+}
+
+# Call before the first download. Creates TMP_DIR, a private directory under
+# mktemp's rules, so that downloads never land on fixed names in /tmp that
+# another user or an earlier run could have left there; the EXIT trap above
+# removes it. Calling it again is harmless.
+tmp_dir() {
+    if [ -z "$TMP_DIR" ]; then
+        TMP_DIR="$(mktemp -d)"
+    fi
+}
+
+# Prints the version of a GitHub repository's latest release, without the
+# leading "v" of its tag. Called with owner/name. Read from where the
+# releases/latest page redirects to rather than from the GitHub API, which
+# refuses an address after 60 anonymous requests in an hour - and one refusal
+# would end the script that asked.
+github_latest() {
+    local url
+    url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")"
+    if [[ "$url" != */releases/tag/* ]]; then
+        echo "Could not find the latest release of $1 (got $url)." >&2
+        return 1
+    fi
+    url="${url##*/}"
+    printf '%s\n' "${url#v}"
+}
+
+# Installs the latest nvm release into NVM_DIR, or moves the one there to it;
+# the caller sets NVM_DIR and sources nvm.sh afterwards. The installer also
+# adds the lines that load nvm to the shell profile unless they are there
+# already; PROFILE=/dev/null keeps it from touching one. An nvm that is loaded
+# and current is left alone.
+install_nvm() {
+    local version
+    version="$(github_latest nvm-sh/nvm)"
+    if command -v nvm > /dev/null 2>&1 && [ "$(nvm --version)" = "$version" ]; then
+        log "nvm $version is up to date."
+        return
+    fi
+    log "Installing nvm $version..."
+    curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/v$version/install.sh" | bash
+}
+
+# Allows OpenCode's install script, in ~/.npmrc. npm 12 - which update-all.sh
+# moves to, as "npm update -g" covers npm itself - runs no package's install
+# script unless it is allowed by name, and without its own, which puts the
+# platform binary in place, OpenCode does not start. None of the other global
+# packages has one.
+allow_npm_scripts() {
+    npm config set allow-scripts=opencode-ai --location=user
+}
+
+# Prints the .NET versions to install, newest first, one per line: the latest
+# release and the latest LTS release - 11.0 and 10.0 at the time of writing, a
+# single line whenever the latest release is itself the LTS one. Read from
+# Microsoft's release index, so a new .NET is picked up without an edit here.
+# Previews and versions out of support do not count.
+dotnet_channels() {
+    local index channels
+    index="$(curl -fsSL https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)"
+    channels="$(jq -r '
+        [."releases-index"[] | select(."support-phase" == "active" or ."support-phase" == "maintenance")]
+        | sort_by(."channel-version" | tonumber) | reverse
+        | [first, first(.[] | select(."release-type" == "lts"))]
+        | map(."channel-version") | unique_by(tonumber) | reverse[]' <<< "$index")"
+    if [ -z "$channels" ]; then
+        echo "Could not read the current .NET versions from Microsoft's release index." >&2
+        return 1
+    fi
+    printf '%s\n' "$channels"
+}
+
+# Installs the newest SDK of the latest .NET and of the latest LTS one into
+# ~/.dotnet with Microsoft's dotnet-install.sh; a version already there is a
+# no-op. The LTS is what projects target; the latest is there because tools
+# move to it early - csharp-ls needs the 11 SDK from 0.29 on - and it builds
+# projects for the LTS as well. A version that is no longer either of the two
+# stays installed, for the projects that still target it, but gets no more
+# updates from here.
+#
+# --install-dir names ~/.dotnet outright, although it is the installer's
+# default: the installer takes an inherited DOTNET_INSTALL_DIR over that
+# default, and one exported for some project would send the SDK there while
+# DOTNET_ROOT and the PATH entries name ~/.dotnet.
+#
+# The versions share one "dotnet" executable, which each install would
+# overwrite with its own. It has to be the newest one's, so that version goes
+# first and the other leaves the existing executable alone.
+install_dotnet() {
+    local channel channels installer
+    local -a extra=()
+    channels="$(dotnet_channels)"
+    installer="$(curl -fsSL https://dot.net/v1/dotnet-install.sh)"
+    for channel in $channels; do
+        log "Installing the newest .NET $channel SDK..."
+        bash -s -- --channel "$channel" --install-dir "$HOME/.dotnet" "${extra[@]}" <<< "$installer"
+        extra=(--skip-non-versioned-files)
+    done
+}
+
+# Installs the latest Orca ADE release, or upgrades to it. Orca ships as a
+# .deb attached to its GitHub releases, not from an apt repository.
+#
+# An installed version that is the latest or newer - Orca also updates itself,
+# and has a release-candidate channel - is left alone, which saves a download
+# of over 250 MB.
+install_orca() {
+    local latest deb installed
+    latest="$(github_latest stablyai/orca)"
+    deb="orca-ide_${latest}_amd64.deb"
+    # Empty when the package is removed but not purged.
+    installed="$(dpkg-query -W -f='${db:Status-Status} ${Version}' orca-ide 2> /dev/null | sed -n 's/^installed //p' || true)"
+
+    if [ -n "$installed" ] && dpkg --compare-versions "$installed" ge "$latest"; then
+        log "Orca ADE $installed is up to date."
+        return
+    fi
+
+    log "Installing Orca ADE $latest${installed:+ over $installed}..."
+    tmp_dir
+    curl -fsSL -o "$TMP_DIR/$deb" "https://github.com/stablyai/orca/releases/download/v$latest/$deb"
+    # Installed by path so apt pulls in the dependencies itself.
+    sudo apt install -y "$TMP_DIR/$deb"
+    rm -f "$TMP_DIR/$deb"
+}
+
+# Call at the top of a numbered script with the script's arguments. The only
+# argument is -f/--force; anything else stops the script with a usage line,
+# so a typo cannot be taken for a plain run. A script's own FORCE=1 counts
+# the same as the flag.
+setup_begin() {
+    local arg script name number marker
+    for arg in "$@"; do
+        case "$arg" in
+            -f | --force)
+                FORCE=1
+                ;;
+            *)
+                echo "Unknown argument: $arg" >&2
+                echo "Usage: $0 [--force]" >&2
+                exit 1
+                ;;
+        esac
+    done
+    FORCE="${FORCE:-0}"
+
+    # 10# reads the two-digit numbers as decimal; 08 and 09 would otherwise
+    # be taken for (invalid) octal.
+    number=$((10#$(echo "$SETUP_NAME" | cut -d- -f2)))
+    for script in "$SETUP_DIR"/setup-[0-9][0-9]-*.sh; do
+        name="$(basename "$script" .sh)"
+        if [ $((10#$(echo "$name" | cut -d- -f2))) -ge "$number" ]; then
+            continue
+        fi
+        if [ ! -f "$STATE_DIR/$name.done" ]; then
+            echo "$SETUP_NAME.sh: $name.sh has not completed yet - run it first." >&2
+            exit 1
+        fi
+    done
+
+    marker="$STATE_DIR/$SETUP_NAME.done"
+    if [ -f "$marker" ] && [ "$FORCE" != "1" ]; then
+        log "$SETUP_NAME.sh already completed on $(cat "$marker")."
+        log "Re-run with --force to run it again."
+        exit 0
+    fi
+}
+
+# Call at the point a script is about to change the system, after its
+# prerequisite checks and after every early exit that leaves the machine as it
+# found it. It drops the completion marker, so that from here until setup_end
+# writes it again nothing claims this script has completed.
+#
+# Without it, --force walks past an existing marker without clearing it: a
+# forced re-run that then dies halfway - a failed download, a Ctrl-C, a power
+# cut - leaves the marker of the earlier, successful run in place, and the
+# next plain run exits at once believing the work was done.
+#
+# Placement is the whole point. Too early and abandoning the script at a
+# prompt, or a prerequisite check that stops before touching anything,
+# destroys a marker that was still true.
+setup_invalidate() {
+    rm -f "$STATE_DIR/$SETUP_NAME.done"
+}
+
+# Call once the script has done everything it is for - before a reboot
+# prompt, since that never returns.
+setup_end() {
+    mkdir -p "$STATE_DIR"
+    date '+%Y-%m-%d %H:%M' > "$STATE_DIR/$SETUP_NAME.done"
+    log "Completion recorded in $STATE_DIR/$SETUP_NAME.done."
+}

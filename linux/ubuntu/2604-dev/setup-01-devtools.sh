@@ -1,0 +1,768 @@
+#!/bin/bash
+set -euo pipefail
+
+# =============================================================================
+# This script performs the following tasks:
+# - Installs Docker Engine and Containerd, with a size limit on container logs
+# - Installs Neovim, makes it the default editor of the shell, and installs
+#   the tree-sitter CLI
+# - Installs lazygit, lazydocker and dive
+# - Installs yq (the Go one) and its Zsh completion
+# - Installs hadolint, the Dockerfile linter
+# - Installs Google Chrome
+# - Installs Visual Studio Code
+# - Installs Orca ADE
+# - Installs JetBrains Toolbox
+# - Installs GitHub CLI
+# - Installs Node.js 26 using nvm
+# - Installs npm packages (Codex CLI, OpenCode, markdown-tree-parser,
+#   Prettier, markdownlint-cli2, the Pyright and TypeScript language
+#   servers)
+# - Installs uv (Python packages, projects and interpreters) and Ruff, the
+#   Python linter and formatter, with their Zsh completions
+# - Installs nbdime (readable diffs of Jupyter notebooks)
+# - Installs the latest .NET LTS SDK and the latest .NET SDK with Microsoft's
+#   dotnet-install.sh, and the csharp-ls language server
+# - Installs Claude Code
+# - Installs herdr and its Zsh completion
+# - Registers update-sys and update-all aliases in .zshrc
+# - Reboots the system after installation
+# =============================================================================
+
+# shellcheck source=common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+setup_begin "$@"
+sudo_keepalive
+
+# Nothing between here and the end leaves the machine untouched - it writes an
+# apt source straight away - so the completion marker goes now.
+setup_invalidate
+
+# Every download below lands in TMP_DIR. Each is removed as soon as it is
+# installed rather than left to the exit cleanup: this script ends in a
+# reboot, which never runs that, and the Orca .deb alone is over 250 MB.
+tmp_dir
+
+# The script runs from /. Some of the tools below take settings from the
+# directory they are started in and its parents: dotnet obeys a global.json
+# there (using the SDK it pins, or failing when that one is not installed),
+# npm reads a project .npmrc, nvm dies on a prefix set in one, uv reads a
+# uv.toml or pyproject.toml. This is a machine-level install and must not be
+# steered by whatever project the terminal happens to be in. / is the one
+# directory that cannot be inside a project: not TMP_DIR, which mktemp puts
+# under TMPDIR and so wherever the caller pointed that, and not $HOME. Every
+# path below is absolute or resolved through SETUP_DIR, so nothing else
+# changes. update-all.sh does the same.
+cd /
+
+# Downloads an apt signing key into /etc/apt/keyrings. apt accepts armored
+# (.asc) and binary (.gpg) keys alike in Signed-By, so nothing is dearmored.
+# The download is staged in TMP_DIR and only installed once it succeeded,
+# so a failed download can never truncate a keyring that is already in use.
+install_keyring() {
+    local url=$1 name=$2
+    curl -fsSL -o "$TMP_DIR/$name" "$url"
+    sudo install -D -o root -g root -m 644 "$TMP_DIR/$name" "/etc/apt/keyrings/$name"
+    rm -f "$TMP_DIR/$name"
+}
+
+# -----------------------------------------------------------------------------
+# Install Docker Engine and Containerd
+# -----------------------------------------------------------------------------
+step "Install Docker Engine and Containerd"
+
+# uninstall all conflicting packages
+for pkg in docker.io docker-doc docker-compose docker-compose-v2 podman-docker containerd runc; do sudo apt remove -y $pkg || true; done
+
+# Add Docker's official GPG key:
+install_keyring https://download.docker.com/linux/ubuntu/gpg docker.asc
+
+# Add the repository to Apt sources:
+# UBUNTU_CODENAME is used rather than VERSION_CODENAME so the correct suite is
+# picked on Ubuntu derivatives too. Docker publishes per-Ubuntu-release
+# suites; if the repo does not carry this release yet, pin the previous LTS
+# codename here.
+# shellcheck disable=SC1091 # /etc/os-release is read on the target machine
+sudo tee /etc/apt/sources.list.d/docker.sources << EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "$UBUNTU_CODENAME")
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+
+sudo apt update -y
+
+# Install latest version of Docker Engine and containerd
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+# Post-installation steps: manage Docker as a non-root user
+sudo groupadd docker || true
+sudo usermod -aG docker "$USER"
+
+# Docker's default log driver, json-file, never trims what a container prints,
+# so a chatty training run or Jupyter server fills the disk over time. The
+# "local" driver keeps about 100 MB per container, compressed, and "docker
+# logs" works the same. A daemon.json that already says something about logs is
+# left alone, and any other setting in it is kept. It takes effect at the
+# reboot this script ends with, for containers created after it.
+#
+# The build cache needs no limit here: Docker keeps that in check itself.
+#
+# Checked with dockerd before it is installed, because a daemon.json that
+# dockerd rejects keeps Docker from starting at all.
+log "Limiting the size of the container logs..."
+DAEMON_JSON=/etc/docker/daemon.json
+DAEMON_CONFIG='{}'
+if sudo test -s "$DAEMON_JSON"; then
+    DAEMON_CONFIG="$(sudo cat "$DAEMON_JSON")"
+fi
+if jq -e 'has("log-driver") or has("log-opts")' <<< "$DAEMON_CONFIG" > /dev/null 2>&1; then
+    log "  $DAEMON_JSON already configures the logs - leaving it alone."
+else
+    jq '. + {"log-driver": "local"}' <<< "$DAEMON_CONFIG" > "$TMP_DIR/daemon.json"
+    dockerd --validate --config-file "$TMP_DIR/daemon.json"
+    sudo install -D -o root -g root -m 644 "$TMP_DIR/daemon.json" "$DAEMON_JSON"
+    rm -f "$TMP_DIR/daemon.json"
+fi
+
+# -----------------------------------------------------------------------------
+# Install Neovim
+# -----------------------------------------------------------------------------
+# The Ubuntu archive freezes Neovim at the version available at release time,
+# which goes stale long before the next LTS, so the official upstream
+# "stable" tarball is installed to /opt instead of the apt package. Re-run
+# this script with --force to move it to a newer stable - the completion
+# marker stops a plain re-run at once; update-all.sh leaves it alone so that
+# a Neovim bump cannot break the LazyVim plugins unannounced.
+step "Install Neovim"
+log "Installing Neovim (stable) from the official tarball..."
+
+NVIM_TARBALL="nvim-linux-x86_64.tar.gz"
+NVIM_PREFIX="/opt/nvim-linux-x86_64"
+
+curl -fsSL -o "$TMP_DIR/$NVIM_TARBALL" "https://github.com/neovim/neovim/releases/download/stable/$NVIM_TARBALL"
+sudo rm -rf "$NVIM_PREFIX"
+sudo tar -C /opt -xzf "$TMP_DIR/$NVIM_TARBALL"
+rm -f "$TMP_DIR/$NVIM_TARBALL"
+
+# Matched as the exact line, the way setup-00-packages.sh matches its PATH
+# entry, so a commented-out or otherwise different mention of the directory
+# does not pass for the entry.
+NVIM_PATH_LINE="export PATH=\"\$PATH:$NVIM_PREFIX/bin\""
+if ! grep -qxF "$NVIM_PATH_LINE" ~/.zshrc; then
+    echo "$NVIM_PATH_LINE" >> ~/.zshrc
+    log "Added Neovim to PATH in .zshrc."
+else
+    log "Neovim already on PATH in .zshrc."
+fi
+export PATH="$PATH:$NVIM_PREFIX/bin"
+
+# The .zshrc entry above only reaches an interactive zsh. So nvim is linked
+# into ~/.local/bin as well, next to orca-ide, uv, ruff, claude, herdr and
+# the file-picker of setup-06-configs.sh: one directory to put on PATH for
+# whatever else wants these - a hook, a script, cron, an editor's settings -
+# rather than /opt and each installer's own place. Note that the .zshrc
+# entries alone do not reach a process the desktop launches - the entry
+# setup-00-packages.sh writes for this directory is read by an interactive
+# zsh, and update-all.sh exports it for its own run. This is what lets
+# setup-07-git.sh set core.editor to a bare "nvim" for Git run from a shell.
+mkdir -p "$HOME/.local/bin"
+ln -sfn "$NVIM_PREFIX/bin/nvim" "$HOME/.local/bin/nvim"
+log "Linked nvim into ~/.local/bin."
+
+# What the programs started from a shell open when they want something edited:
+# Claude Code on Ctrl-G, Ctrl-X Ctrl-E at the prompt, crontab -e. Git has its
+# own setting, see setup-07-git.sh. zsh switches to vi keys at the prompt when
+# EDITOR contains "vi", as this does, but Oh My Zsh sets the emacs ones again.
+if ! grep -qxF 'export EDITOR=nvim' ~/.zshrc; then
+    echo 'export EDITOR=nvim' >> ~/.zshrc
+    log "Made Neovim the default editor in .zshrc."
+else
+    log "Neovim is already the default editor in .zshrc."
+fi
+
+nvim --version | head -1
+
+# -----------------------------------------------------------------------------
+# Install the tree-sitter CLI
+# -----------------------------------------------------------------------------
+# nvim-treesitter compiles its parsers with it and asks for 0.26.1 or later,
+# while the archive's tree-sitter-cli stays at 0.25 for the life of the
+# release. LazyVim would fetch its own copy, but only when there is no
+# tree-sitter on PATH at all, so an old one is never replaced. Installed from
+# its GitHub releases, which carry the bare binary gzipped; update-all.sh
+# refreshes it.
+step "Install the tree-sitter CLI"
+log "Installing the tree-sitter CLI..."
+
+# Installed by an earlier version of setup-00-packages.sh. Tested on the
+# install status, since a bare dpkg-query -W also answers for a package that
+# was removed but not purged.
+if dpkg-query -W -f='${Status}' tree-sitter-cli 2> /dev/null | grep -q '^install ok installed'; then
+    log "  Removing the archive tree-sitter-cli in favour of the upstream one..."
+    sudo apt remove -y tree-sitter-cli
+    sudo apt autoremove -y
+fi
+
+TREE_SITTER_VERSION="$(github_latest tree-sitter/tree-sitter)"
+curl -fsSL -o "$TMP_DIR/tree-sitter.gz" "https://github.com/tree-sitter/tree-sitter/releases/download/v${TREE_SITTER_VERSION}/tree-sitter-linux-x64.gz"
+gunzip -f "$TMP_DIR/tree-sitter.gz"
+sudo install -m 0755 "$TMP_DIR/tree-sitter" /usr/local/bin/tree-sitter
+rm -f "$TMP_DIR/tree-sitter"
+
+/usr/local/bin/tree-sitter --version
+
+# -----------------------------------------------------------------------------
+# Install lazygit
+# -----------------------------------------------------------------------------
+# Installed from its GitHub releases rather than the archive, whose version
+# is pinned for the lifetime of the release. update-all.sh refreshes it.
+step "Install lazygit"
+log "Installing lazygit..."
+
+LAZYGIT_VERSION="$(github_latest jesseduffield/lazygit)"
+curl -fsSL -o "$TMP_DIR/lazygit.tar.gz" "https://github.com/jesseduffield/lazygit/releases/download/v${LAZYGIT_VERSION}/lazygit_${LAZYGIT_VERSION}_Linux_x86_64.tar.gz"
+tar -C "$TMP_DIR" -xzf "$TMP_DIR/lazygit.tar.gz" lazygit
+sudo install -m 0755 "$TMP_DIR/lazygit" /usr/local/bin/lazygit
+rm -f "$TMP_DIR/lazygit.tar.gz" "$TMP_DIR/lazygit"
+
+lazygit --version
+
+# -----------------------------------------------------------------------------
+# Install lazydocker
+# -----------------------------------------------------------------------------
+# A terminal UI for Docker from the lazygit author, installed the same way:
+# from its GitHub releases, since Ubuntu does not package it. update-all.sh
+# refreshes it.
+step "Install lazydocker"
+log "Installing lazydocker..."
+
+LAZYDOCKER_VERSION="$(github_latest jesseduffield/lazydocker)"
+curl -fsSL -o "$TMP_DIR/lazydocker.tar.gz" "https://github.com/jesseduffield/lazydocker/releases/download/v${LAZYDOCKER_VERSION}/lazydocker_${LAZYDOCKER_VERSION}_Linux_x86_64.tar.gz"
+tar -C "$TMP_DIR" -xzf "$TMP_DIR/lazydocker.tar.gz" lazydocker
+sudo install -m 0755 "$TMP_DIR/lazydocker" /usr/local/bin/lazydocker
+rm -f "$TMP_DIR/lazydocker.tar.gz" "$TMP_DIR/lazydocker"
+
+lazydocker --version | head -1
+
+# -----------------------------------------------------------------------------
+# Install dive
+# -----------------------------------------------------------------------------
+# dive explores a Docker image one layer at a time, showing what each layer
+# added and which files a later layer made redundant - the one thing lazydocker
+# above does not do. Installed from its GitHub releases like lazygit and
+# lazydocker, since Ubuntu does not package it; update-all.sh refreshes it.
+#
+# The release carries a .deb as well, but the tarball is used for the same
+# reason it is for the other two: nothing else here needs dpkg to know about
+# the binary, and /usr/local/bin keeps all three together.
+step "Install dive"
+log "Installing dive..."
+
+DIVE_VERSION="$(github_latest wagoodman/dive)"
+curl -fsSL -o "$TMP_DIR/dive.tar.gz" "https://github.com/wagoodman/dive/releases/download/v${DIVE_VERSION}/dive_${DIVE_VERSION}_linux_amd64.tar.gz"
+tar -C "$TMP_DIR" -xzf "$TMP_DIR/dive.tar.gz" dive
+sudo install -m 0755 "$TMP_DIR/dive" /usr/local/bin/dive
+rm -f "$TMP_DIR/dive.tar.gz" "$TMP_DIR/dive"
+
+dive --version
+
+# -----------------------------------------------------------------------------
+# Install yq
+# -----------------------------------------------------------------------------
+# yq is jq for YAML. Which yq matters: two unrelated programs answer to that
+# name, and the one in the archive is kislyuk's Python wrapper around jq, whose
+# expression syntax is jq's. This installs mikefarah's Go implementation - the
+# one nearly all documentation and answers online assume - whose syntax is its
+# own. Mixing them up costs an afternoon, so the archive package is removed
+# below if it is there.
+#
+# From its GitHub releases like lazygit, lazydocker and dive above; the asset
+# is a bare binary rather than a tarball, so there is nothing to unpack.
+# update-all.sh refreshes it.
+step "Install yq"
+log "Installing yq..."
+
+# The archive package owns /usr/bin/yq. /usr/local/bin comes first on PATH, so
+# the one installed here would win either way, but leaving both would mean a
+# script or a root shell with a different PATH silently getting the other tool.
+if dpkg-query -W -f='${Status}' yq 2> /dev/null | grep -q '^install ok installed'; then
+    log "  Removing the archive yq (the Python one) in favour of the Go one..."
+    sudo apt remove -y yq
+    sudo apt autoremove -y
+fi
+
+YQ_VERSION="$(github_latest mikefarah/yq)"
+curl -fsSL -o "$TMP_DIR/yq" "https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_linux_amd64"
+sudo install -m 0755 "$TMP_DIR/yq" /usr/local/bin/yq
+rm -f "$TMP_DIR/yq"
+
+# Generated by yq itself, into the Oh My Zsh completions directory common.sh's
+# ZSH_COMPLETIONS names - see there for why it has to be that one.
+mkdir -p "$ZSH_COMPLETIONS"
+yq shell-completion zsh > "$ZSH_COMPLETIONS/_yq"
+chmod 644 "$ZSH_COMPLETIONS/_yq"
+
+yq --version
+
+# -----------------------------------------------------------------------------
+# Install hadolint
+# -----------------------------------------------------------------------------
+# hadolint is to Dockerfiles what shellcheck is to shell scripts, and applies
+# the rules of that to their RUN lines as well. A bare binary from its GitHub
+# releases, like yq above. update-all.sh refreshes it.
+step "Install hadolint"
+log "Installing hadolint..."
+
+HADOLINT_VERSION="$(github_latest hadolint/hadolint)"
+curl -fsSL -o "$TMP_DIR/hadolint" "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+sudo install -m 0755 "$TMP_DIR/hadolint" /usr/local/bin/hadolint
+rm -f "$TMP_DIR/hadolint"
+
+hadolint --version
+
+# -----------------------------------------------------------------------------
+# Install Google Chrome
+# -----------------------------------------------------------------------------
+step "Install Google Chrome"
+
+# Add Google signing key and repository
+log "Installing the Google signing key and repository..."
+install_keyring https://dl.google.com/linux/linux_signing_key.pub google-chrome.asc
+
+sudo tee /etc/apt/sources.list.d/google-chrome.sources << EOF
+Types: deb
+URIs: http://dl.google.com/linux/chrome/deb/
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/google-chrome.asc
+EOF
+
+sudo apt update -y
+
+log "Installing Google Chrome (stable)..."
+sudo apt install -y google-chrome-stable
+
+# The package maintains its own apt source from here on: its post-install
+# script and /etc/cron.daily/google-chrome write google-chrome.sources - the
+# same file name as above, so there is one entry, not two - and migrate any
+# legacy google-chrome.list they find. Nothing to clean up.
+
+# Verify installation
+log "Google Chrome installation completed successfully!"
+google-chrome --version
+
+# -----------------------------------------------------------------------------
+# Install Visual Studio Code
+# -----------------------------------------------------------------------------
+step "Install Visual Studio Code"
+# Installed from the Microsoft apt repository rather than the snap, so that
+# update-sys/update-all keep it current together with everything else.
+
+# Import the Microsoft GPG key
+install_keyring https://packages.microsoft.com/keys/microsoft.asc microsoft.asc
+
+# Add the VS Code repository to the sources list
+sudo tee /etc/apt/sources.list.d/vscode.sources << EOF
+Types: deb
+URIs: https://packages.microsoft.com/repos/code
+Suites: stable
+Components: main
+Architectures: amd64 arm64 armhf
+Signed-By: /etc/apt/keyrings/microsoft.asc
+EOF
+
+# Update package lists and install VS Code
+sudo apt update -y
+sudo apt install -y code
+
+# -----------------------------------------------------------------------------
+# Install Orca ADE
+# -----------------------------------------------------------------------------
+# Installed from the .deb on its GitHub releases by common.sh's install_orca,
+# which update-all.sh calls as well. The app also updates itself from the same
+# releases (Check for Updates / Restart to Update), installing the new .deb
+# with dpkg, so either way the version install_orca compares is the real one.
+#
+# Dependencies are left to apt (the .deb is installed by path, not with dpkg).
+# Verified against Ubuntu 26.04 (resolute): the package's libgtk-3-0 and
+# libatspi2.0-0 dependencies no longer exist under those names, but
+# libgtk-3-0t64 and libatspi2.0-0t64 Provide them, so apt resolves both. The
+# rest it pulls in - libayatana-appindicator3-1, libayatana-ido3-0.4-0,
+# libayatana-indicator3-7, libxdo3, xdotool, xvfb, xclip - are all present,
+# some from universe, which setup-00-packages.sh enables.
+step "Install Orca ADE"
+install_orca
+
+# The package installs to /opt/Orca and puts its CLI at
+# /opt/Orca/resources/bin/orca-ide. Link it into ~/.local/bin, which
+# setup-00-packages.sh puts on PATH.
+#
+# The CLI is called orca-ide, never plain orca, and it must stay that way:
+# "orca" is the GNOME screen reader package on Debian/Ubuntu and owns
+# /usr/bin/orca, so a bare "orca" symlink would start speech output.
+mkdir -p "$HOME/.local/bin"
+ln -sfn /opt/Orca/resources/bin/orca-ide "$HOME/.local/bin/orca-ide"
+log "Linked orca-ide into ~/.local/bin."
+
+dpkg-query -W -f='Orca ADE ${Version} installed successfully!\n' orca-ide
+
+# -----------------------------------------------------------------------------
+# Install JetBrains Toolbox
+# -----------------------------------------------------------------------------
+# Through the community installer, pinned to a commit. CI=1 stops it from
+# launching Toolbox itself: it does so with a bare "&", leaving the app
+# attached to the terminal, so its output lands on the prompt and, worse,
+# whatever captures this script's output (a pipe, tee, a log) waits until
+# Toolbox exits. The launch happens below instead, detached.
+step "Install JetBrains Toolbox"
+curl -fsSL https://raw.githubusercontent.com/nagygergo/jetbrains-toolbox-install/4184247d1d12888024181f27dea7b7868d8f9e81/jetbrains-toolbox.sh | CI=1 bash
+
+# The first launch is what writes the .desktop file (setup-06-configs.sh pins
+# it to the dock) and the autostart entry, so it has to happen. setsid puts
+# Toolbox in its own session, -f forks so this script does not wait, and the
+# redirections cut it off the terminal - nothing is left to press Enter for.
+log "Launching JetBrains Toolbox for its first-time setup..."
+setsid -f "$HOME/.local/share/JetBrains/Toolbox/bin/jetbrains-toolbox" \
+    < /dev/null > /dev/null 2>&1
+
+# -----------------------------------------------------------------------------
+# Install GitHub CLI
+# -----------------------------------------------------------------------------
+step "Install GitHub CLI"
+# The Ubuntu archive version is frozen per release, so the upstream repo is
+# used.
+
+log "Installing the GitHub CLI signing key and repository..."
+install_keyring https://cli.github.com/packages/githubcli-archive-keyring.gpg githubcli-archive-keyring.gpg
+
+sudo tee /etc/apt/sources.list.d/github-cli.sources << EOF
+Types: deb
+URIs: https://cli.github.com/packages
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/githubcli-archive-keyring.gpg
+EOF
+
+sudo apt update -y
+sudo apt install -y gh
+
+gh --version
+
+# -----------------------------------------------------------------------------
+# Install Node.js using nvm
+# -----------------------------------------------------------------------------
+step "Install Node.js $NODE_MAJOR using nvm"
+log "Installing Node.js..."
+
+# The installer defaults to $XDG_CONFIG_HOME/nvm when that variable is set
+# and to ~/.nvm otherwise. NVM_DIR pins it to ~/.nvm either way, so that this
+# script and update-all.sh, which names the same directory, cannot disagree
+# with the installer. The installer refuses an NVM_DIR that does not exist
+# yet unless it is its own default, hence the mkdir.
+export NVM_DIR="$HOME/.nvm"
+mkdir -p "$NVM_DIR"
+
+# Download and install nvm
+install_nvm
+
+# in lieu of restarting the shell
+# shellcheck disable=SC1091 # created by the nvm installer just above
+\. "$NVM_DIR/nvm.sh"
+
+# Download and install Node.js. The first install on a machine becomes nvm's
+# default on its own; a re-run over an nvm that already has an older default
+# does not move it, and the next shell would then start on the old version
+# and miss the packages installed under 26 below - so the default is set
+# explicitly either way. To the exact version rather than a floating "26":
+# update-all.sh moves it when it installs a newer one, and only once the
+# global packages have been carried over - see there.
+nvm install "$NODE_MAJOR"
+nvm alias default "$(nvm version "$NODE_MAJOR")"
+
+# Verify the Node.js version
+node -v
+
+# Verify npm version
+npm -v
+
+log "Node.js installation completed successfully!"
+
+# -----------------------------------------------------------------------------
+# Install npm packages
+# -----------------------------------------------------------------------------
+# Codex CLI and OpenCode are the two coding agents next to Claude Code, which
+# has its own installer below. pyright and typescript-language-server (with
+# typescript) are the servers the pyright-lsp and typescript-lsp Claude Code
+# plugins from setup-agents.sh expect to find on PATH. TypeScript is held at
+# the major version common.sh names - see there.
+step "Install npm packages"
+log "Installing the npm packages..."
+allow_npm_scripts
+npm install -g \
+    @openai/codex \
+    opencode-ai \
+    @kayvan/markdown-tree-parser \
+    prettier \
+    markdownlint-cli2 \
+    pyright \
+    typescript-language-server \
+    "$TYPESCRIPT_PACKAGE"
+
+# -----------------------------------------------------------------------------
+# Install uv
+# -----------------------------------------------------------------------------
+# uv (https://docs.astral.sh/uv) is the Python side of this setup: it installs
+# packages, manages per-project virtualenvs and downloads interpreters, none of
+# which the archive's python3-pip and python3-venv do well. It also brings
+# uvx, which runs a Python tool in a throwaway environment without installing
+# anything first. Ruff, below, is installed properly rather than run that way,
+# because an editor has to find it on PATH.
+#
+# Installed with the Astral installer rather than from apt: it is a single
+# static binary that updates itself with "uv self update", which update-all.sh
+# runs, while the archive version would be frozen for the life of the release.
+#
+# INSTALLER_NO_MODIFY_PATH=1 because the installer would otherwise append its
+# own PATH line to the shell profile. It installs into ~/.local/bin, which
+# setup-00-packages.sh has already put on PATH, so that line would be a
+# duplicate entry pointing at the same directory.
+step "Install uv"
+if command -v uv > /dev/null 2>&1; then
+    log "uv is already installed ($(uv --version)). Skipping the installer."
+    log "Update it with: uv self update"
+else
+    log "Installing uv..."
+    curl -LsSf https://astral.sh/uv/install.sh | env INSTALLER_NO_MODIFY_PATH=1 sh
+fi
+
+# Everything below calls uv, and Ruff calls the shim uv puts here, in the same
+# run that installed them. setup-00-packages.sh only exported ~/.local/bin into
+# its own process, so a machine set up in one sitting - without the logout that
+# picks up the .zshrc entry - would reach this with the directory not on PATH
+# yet. The Claude Code section does the same export further down for the same
+# reason; doing it here as well costs nothing and is what makes this section
+# safe to run on its own.
+export PATH="$HOME/.local/bin:$PATH"
+
+# Generated by uv itself, into the Oh My Zsh completions directory common.sh's
+# ZSH_COMPLETIONS names, like the yq one above. uv and uvx carry separate
+# completions.
+log "Installing the uv Zsh completions..."
+mkdir -p "$ZSH_COMPLETIONS"
+uv generate-shell-completion zsh > "$ZSH_COMPLETIONS/_uv"
+uvx --generate-shell-completion zsh > "$ZSH_COMPLETIONS/_uvx"
+chmod 644 "$ZSH_COMPLETIONS/_uv" "$ZSH_COMPLETIONS/_uvx"
+
+uv --version
+
+# -----------------------------------------------------------------------------
+# Install Ruff
+# -----------------------------------------------------------------------------
+# Ruff is the Python linter and formatter, and the last gap in the set: this
+# machine already formats JavaScript and friends with Prettier, Markdown with
+# markdownlint-cli2 and shell with shfmt, while Python had nothing.
+#
+# "uv tool install" rather than "uvx ruff": uvx resolves and caches the tool on
+# each first use, and leaves nothing on PATH - fine for a one-off command, no
+# good for something an editor, a pre-commit hook or LazyVim's formatter has to
+# find by name. The shim lands in ~/.local/bin, already on PATH from
+# setup-00-packages.sh, and update-all.sh upgrades it.
+#
+# Checked before installing, the same way csharp-ls is below: "uv tool install"
+# on a tool that is already there does not upgrade it.
+step "Install Ruff"
+log "Installing Ruff..."
+if uv tool list 2> /dev/null | grep -q '^ruff '; then
+    uv tool upgrade ruff
+else
+    uv tool install ruff
+fi
+
+# Generated by Ruff itself, into the completions directory the uv ones went to.
+ruff generate-shell-completion zsh > "$ZSH_COMPLETIONS/_ruff"
+chmod 644 "$ZSH_COMPLETIONS/_ruff"
+
+ruff --version
+
+# -----------------------------------------------------------------------------
+# Install nbdime
+# -----------------------------------------------------------------------------
+# nbdime understands Jupyter notebooks: nbdiff and nbdiff-web compare two of
+# them cell by cell, the latter in the browser with the images rendered, and
+# nbshow prints one as text. setup-07-git.sh has Git use nbshow, so that "git
+# diff" shows changed code instead of raw JSON.
+#
+# A uv tool like Ruff above, in an environment of its own, so nothing of it
+# gets near a project's packages. update-all.sh upgrades it.
+step "Install nbdime"
+log "Installing nbdime..."
+if uv tool list 2> /dev/null | grep -q '^nbdime '; then
+    uv tool upgrade nbdime
+else
+    uv tool install nbdime
+fi
+
+# Not "nbdime --version", which prints the version and then exits with 1.
+nbshow --version
+
+# -----------------------------------------------------------------------------
+# Install the .NET SDKs and csharp-ls
+# -----------------------------------------------------------------------------
+# Installed with Microsoft's dotnet-install.sh rather than the archive's
+# dotnet-sdk-10.0: Ubuntu tracks the 1xx SDK feature band, while the script
+# resolves the newest band of the channel (currently 4xx), so the latest
+# tooling is available the day Microsoft publishes it. The price is that apt
+# knows nothing about it - update-all.sh re-runs the same install to keep up.
+# Which versions, and why two, is in common.sh.
+#
+# Everything lands under ~/.dotnet, which is why DOTNET_ROOT and the PATH
+# entries below are needed. libicu and libssl, which the runtime needs, come
+# from setup-00-packages.sh.
+step "Install the .NET SDKs and csharp-ls"
+
+# An archive SDK from an earlier version of this script is removed: it is
+# redundant next to the user-local one, and would shadow it in every shell
+# whose .zshrc still appends ~/.dotnet to PATH. Tested on the install
+# status, as the yq check above is: a bare dpkg-query -W also answers for a
+# package that was removed but not purged.
+if dpkg-query -W -f='${Status}' dotnet-sdk-10.0 2> /dev/null | grep -q '^install ok installed'; then
+    log "Removing the archive .NET SDK in favour of the dotnet-install.sh one..."
+    sudo apt remove -y dotnet-sdk-10.0
+    sudo apt autoremove -y
+fi
+
+install_dotnet
+
+# ~/.dotnet goes FIRST on PATH, not last as Microsoft's instructions have
+# it: an apt dotnet-host or dotnet-runtime-10.0 - pulled in for some other
+# program, without an SDK - owns /usr/bin/dotnet, and with ~/.dotnet behind
+# it that host would answer every "dotnet" call, find no SDK and fail; the
+# dotnet calls below and update-all.sh's would then abort. DOTNET_ROOT alone
+# does not settle this - it steers the host a program starts with, not which
+# dotnet the shell finds. The tools directory can stay behind: it holds only
+# the global tools, which nothing in /usr/bin competes with.
+# shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
+if ! grep -qxF 'export DOTNET_ROOT="$HOME/.dotnet"' ~/.zshrc; then
+    echo 'export DOTNET_ROOT="$HOME/.dotnet"' >> ~/.zshrc
+    echo 'export PATH="$DOTNET_ROOT:$PATH"' >> ~/.zshrc
+fi
+# The .NET CLI reports usage to Microsoft unless told not to. Exported here
+# as well, so that the dotnet calls below - the first ones ever made - send
+# nothing either.
+if ! grep -qxF 'export DOTNET_CLI_TELEMETRY_OPTOUT=1' ~/.zshrc; then
+    echo 'export DOTNET_CLI_TELEMETRY_OPTOUT=1' >> ~/.zshrc
+fi
+export DOTNET_ROOT="$HOME/.dotnet"
+export PATH="$DOTNET_ROOT:$PATH"
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
+dotnet --list-sdks
+
+# csharp-ls is the server the csharp-lsp Claude Code plugin expects. Global
+# tools land in ~/.dotnet/tools, which nothing else puts on PATH.
+log "Installing csharp-ls..."
+if dotnet tool list --global | grep -q '^csharp-ls '; then
+    dotnet tool update --global csharp-ls
+else
+    dotnet tool install --global csharp-ls
+fi
+
+# shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
+if ! grep -qxF 'export PATH="$PATH:$HOME/.dotnet/tools"' ~/.zshrc; then
+    echo 'export PATH="$PATH:$HOME/.dotnet/tools"' >> ~/.zshrc
+fi
+export PATH="$PATH:$HOME/.dotnet/tools"
+
+log ".NET installation completed successfully!"
+
+# -----------------------------------------------------------------------------
+# Install Claude Code
+# -----------------------------------------------------------------------------
+# The installer drops the binary in ~/.local/bin, which setup-00-packages.sh
+# already puts on PATH.
+step "Install Claude Code"
+log "Installing Claude Code..."
+curl -fsSL https://claude.ai/install.sh | bash
+export PATH="$HOME/.local/bin:$PATH"
+
+log "Claude Code installation completed successfully!"
+
+# -----------------------------------------------------------------------------
+# Install herdr
+# -----------------------------------------------------------------------------
+# herdr (https://herdr.dev) is a terminal workspace manager for AI coding
+# agents. It is a single ~21 MB static binary, not a package - there is no apt
+# repository and no dpkg entry for it.
+#
+# The installer drops the binary in $HOME/.local/bin (override with
+# HERDR_INSTALL_DIR), which setup-00-packages.sh already puts on PATH, so no
+# second PATH entry is added here.
+#
+# It updates itself with "herdr update" - which update-all.sh runs - and
+# switches release channels with "herdr channel set stable|preview".
+# Its config lives at ~/.config/herdr/config.toml.
+step "Install herdr"
+if command -v herdr > /dev/null 2>&1; then
+    log "herdr is already installed ($(herdr --version)). Skipping the installer."
+    log "Update it with: herdr update"
+else
+    log "Installing herdr..."
+    curl -fsSL https://herdr.dev/install.sh | sh
+fi
+
+# The Zsh completion is generated by herdr itself, into the Oh My Zsh
+# completions directory common.sh's ZSH_COMPLETIONS names. Regenerating it on
+# every run keeps it in step with whatever version is installed.
+log "Installing the herdr Zsh completion..."
+mkdir -p "$ZSH_COMPLETIONS"
+herdr completion zsh > "$ZSH_COMPLETIONS/_herdr"
+chmod 644 "$ZSH_COMPLETIONS/_herdr"
+
+herdr --version
+log "herdr installation completed successfully!"
+
+# -----------------------------------------------------------------------------
+# Register update-sys and update-all aliases in .zshrc
+# -----------------------------------------------------------------------------
+step "Register update-sys and update-all aliases in .zshrc"
+log "Installing update-sys and update-all aliases in .zshrc..."
+
+chmod +x "$SETUP_DIR/update-sys.sh"
+chmod +x "$SETUP_DIR/update-all.sh"
+
+# An alias is parsed twice: once when it is defined, which strips one level
+# of quoting, and again at every use, when its text is re-parsed as a command
+# line. A path wrapped in single quotes therefore comes out bare at use, and
+# a checkout under a directory with a space would be split into two words -
+# one with an apostrophe would not even define. So the path is shell-quoted
+# twice with printf %q, once per parse; a plain path is unchanged by both,
+# so the usual line reads as before. %q escapes with backslashes, which zsh
+# reads as bash does. Matched as the start of a line, like the aliases in
+# setup-00-packages.sh, so a commented-out copy does not count as installed.
+for alias_name in update-sys update-all; do
+    if ! grep -q "^alias $alias_name=" ~/.zshrc; then
+        printf 'alias %s=%q\n' "$alias_name" "$(printf '%q' "$SETUP_DIR/$alias_name.sh")" >> ~/.zshrc
+        log "Added $alias_name alias to .zshrc."
+    else
+        log "$alias_name alias already exists in .zshrc."
+    fi
+done
+
+log "Aliases registered successfully!"
+
+setup_end
+
+# -----------------------------------------------------------------------------
+# Reboot after installation
+# -----------------------------------------------------------------------------
+# Not a question: the changes above only take effect at the next login, and
+# the next script depends on them. Enter reboots; Ctrl-C is the way out for
+# whoever wants to reboot later - the completion marker is written already.
+step "Reboot after installation"
+log "The machine has to reboot for the changes to take effect."
+read -r -p "Press Enter to reboot..."
+echo "Rebooting..."
+exec sudo /sbin/reboot now
