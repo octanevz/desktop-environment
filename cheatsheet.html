@@ -1,13 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="paper">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Cheatsheet</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+  /* Fonts are taken from the system, so the page works offline.
+     setup-00-packages.sh installs JetBrains Mono. */
+  :root {
+    --sans: 'Inter', 'Ubuntu Sans', 'Ubuntu', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', 'Ubuntu Mono', monospace;
+  }
+
+  /* ===================== THEMES =====================
+     --c-<tab id> is the accent colour of a tab. */
   :root,
   [data-theme="paper"] {
     --bg: #f7f8fa;
@@ -21,13 +27,15 @@
     --rule: #e4e4e7;
     --rule-soft: #ececef;
 
+    --c-setup:  #475569;
+    --c-lang:   #a16207;
     --c-shell:  #16a34a;
     --c-docker: #0284c7;
     --c-git:    #dc2626;
     --c-tmux:   #0d9488;
     --c-nvim:   #7c3aed;
     --c-gnome:  #ea580c;
-    --c-bridge: #db2777;
+    --c-agents: #db2777;
 
     --sample-bg: #f1f3f5;
     --sample-text: #1f2937;
@@ -51,13 +59,15 @@
     --rule: #e5dcc7;
     --rule-soft: #ede6d4;
 
+    --c-setup:  #57534e;
+    --c-lang:   #a16207;
     --c-shell:  #4d7c0f;
     --c-docker: #0369a1;
     --c-git:    #b91c1c;
     --c-tmux:   #047857;
     --c-nvim:   #6d28d9;
     --c-gnome:  #c2410c;
-    --c-bridge: #be185d;
+    --c-agents: #be185d;
 
     --sample-bg: #f1eadc;
     --sample-text: #1c1611;
@@ -81,13 +91,15 @@
     --rule: #cdd9da;
     --rule-soft: #dde4e6;
 
+    --c-setup:  #475569;
+    --c-lang:   #a16207;
     --c-shell:  #0f766e;
     --c-docker: #1d4ed8;
     --c-git:    #be123c;
     --c-tmux:   #0e7490;
     --c-nvim:   #6d28d9;
     --c-gnome:  #c2410c;
-    --c-bridge: #a21caf;
+    --c-agents: #a21caf;
 
     --sample-bg: #e2eaeb;
     --sample-text: #0f1e23;
@@ -111,13 +123,15 @@
     --rule: #334155;
     --rule-soft: #2a3a52;
 
+    --c-setup:  #cbd5e1;
+    --c-lang:   #facc15;
     --c-shell:  #4ade80;
     --c-docker: #38bdf8;
     --c-git:    #f87171;
     --c-tmux:   #2dd4bf;
     --c-nvim:   #a78bfa;
     --c-gnome:  #fb923c;
-    --c-bridge: #f472b6;
+    --c-agents: #f472b6;
 
     --sample-bg: #0f172a;
     --sample-text: #e2e8f0;
@@ -141,13 +155,15 @@
     --rule: #094352;
     --rule-soft: #0a3a47;
 
+    --c-setup:  #93a1a1;
+    --c-lang:   #b58900;
     --c-shell:  #859900;
     --c-docker: #268bd2;
     --c-git:    #dc322f;
     --c-tmux:   #2aa198;
     --c-nvim:   #6c71c4;
     --c-gnome:  #cb4b16;
-    --c-bridge: #d33682;
+    --c-agents: #d33682;
 
     --sample-bg: #002b36;
     --sample-text: #eee8d5;
@@ -171,13 +187,15 @@
     --rule: #30363d;
     --rule-soft: #21262d;
 
+    --c-setup:  #c9d1d9;
+    --c-lang:   #e3b341;
     --c-shell:  #3fb950;
     --c-docker: #58a6ff;
     --c-git:    #f85149;
     --c-tmux:   #2ea7e0;
     --c-nvim:   #bc8cff;
     --c-gnome:  #db6d28;
-    --c-bridge: #db61a2;
+    --c-agents: #db61a2;
 
     --sample-bg: #0d1117;
     --sample-text: #e6edf3;
@@ -201,13 +219,15 @@
     --rule: #2f334d;
     --rule-soft: #292e42;
 
+    --c-setup:  #a9b1d6;
+    --c-lang:   #e0af68;
     --c-shell:  #9ece6a;
     --c-docker: #7aa2f7;
     --c-git:    #f7768e;
     --c-tmux:   #73daca;
     --c-nvim:   #bb9af7;
     --c-gnome:  #ff9e64;
-    --c-bridge: #c574dd;
+    --c-agents: #c574dd;
 
     --sample-bg: #1a1b26;
     --sample-text: #c0caf5;
@@ -231,13 +251,15 @@
     --rule: #000000;
     --rule-soft: #6b6b6b;
 
+    --c-setup:  #1a1a1a;
+    --c-lang:   #6b5000;
     --c-shell:  #006400;
     --c-docker: #00008b;
     --c-git:    #b20000;
     --c-tmux:   #006666;
     --c-nvim:   #5c00a3;
     --c-gnome:  #b35200;
-    --c-bridge: #a3005c;
+    --c-agents: #a3005c;
 
     --sample-bg: #f0f0f0;
     --sample-text: #000000;
@@ -261,13 +283,15 @@
     --rule: #d4c39d;
     --rule-soft: #ddc8a3;
 
+    --c-setup:  #5a4530;
+    --c-lang:   #8a6508;
     --c-shell:  #6b8e23;
     --c-docker: #2c5777;
     --c-git:    #a0431f;
     --c-tmux:   #4a7c5a;
     --c-nvim:   #6e3a8a;
     --c-gnome:  #b8651b;
-    --c-bridge: #9e3870;
+    --c-agents: #9e3870;
 
     --sample-bg: #ebe0c4;
     --sample-text: #3a2d18;
@@ -292,13 +316,15 @@
     --rule-soft: #ececef;
 
     /* every accent is the same neutral ink */
+    --c-setup:  #1f2937;
+    --c-lang:   #1f2937;
     --c-shell:  #1f2937;
     --c-docker: #1f2937;
     --c-git:    #1f2937;
     --c-tmux:   #1f2937;
     --c-nvim:   #1f2937;
     --c-gnome:  #1f2937;
-    --c-bridge: #1f2937;
+    --c-agents: #1f2937;
 
     --sample-bg: #f1f3f5;
     --sample-text: #1f2937;
@@ -310,118 +336,136 @@
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; }
 
   body {
     background: var(--bg);
     color: var(--ink);
-    font-family: 'Inter', sans-serif;
+    font-family: var(--sans);
     font-size: 15px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
-  .tabs {
-    display: flex;
-    width: 100%;
-    background: var(--bg-tab);
-    border-bottom: 1px solid var(--rule);
+  button, input { font-family: inherit; }
+
+  /* ===================== TOP BAR ===================== */
+  header {
     position: sticky;
     top: 0;
     z-index: 50;
+    background: var(--bg-tab);
+    border-bottom: 1px solid var(--rule);
   }
+
+  .search-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .search-bar input {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg-card);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 14px;
+    color: var(--ink);
+    outline: none;
+  }
+  .search-bar input:focus {
+    border-color: var(--c-nvim);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-nvim) 14%, transparent);
+  }
+  .search-bar input::placeholder { color: var(--ink-mute); }
+
+  .stats {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-mute);
+    white-space: nowrap;
+  }
+
+  .search-bar select {
+    background: var(--bg-card);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--ink-dim);
+  }
+
+  .tabs { display: flex; overflow-x: auto; }
 
   .tab {
-    flex: 1 1 0;
+    flex: 1 0 auto;
     background: none;
     border: none;
-    color: var(--ink-mute);
-    padding: 7px 12px;
-    font-family: 'Inter', sans-serif;
-    font-size: 16px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: color 0.12s ease, background 0.12s ease;
     border-right: 1px solid var(--rule);
-    position: relative;
-    text-align: center;
-    min-width: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--ink-mute);
+    padding: 7px 12px 5px;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
   }
   .tab:last-child { border-right: none; }
-  .tab:hover { color: var(--ink); background: var(--bg-card); }
-  .tab.active { color: var(--ink); background: var(--bg-card); }
-  .tab.active::before {
-    content: '';
-    position: absolute;
-    bottom: -1px;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: var(--ink);
+  .tab:hover { color: var(--ink); border-bottom-color: var(--accent); }
+  .tab.active {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border-bottom-color: var(--accent);
   }
-
-  /* show accent-colored underline on hover (when not already active) */
-  .tab:not(.active):hover::before {
-    content: '';
-    position: absolute;
-    bottom: -1px;
-    left: 0;
-    right: 0;
-    height: 2px;
-  }
-  .tab[data-tab="shell"]:not(.active):hover::before  { background: var(--c-shell); }
-  .tab[data-tab="docker"]:not(.active):hover::before { background: var(--c-docker); }
-  .tab[data-tab="git"]:not(.active):hover::before    { background: var(--c-git); }
-  .tab[data-tab="tmux"]:not(.active):hover::before   { background: var(--c-tmux); }
-  .tab[data-tab="nvim"]:not(.active):hover::before   { background: var(--c-nvim); }
-  .tab[data-tab="gnome"]:not(.active):hover::before  { background: var(--c-gnome); }
-  .tab[data-tab="bridge"]:not(.active):hover::before { background: var(--c-bridge); }
-
-  .tab[data-tab="shell"].active  { background: color-mix(in srgb, var(--c-shell) 10%, transparent); }
-  .tab[data-tab="docker"].active { background: color-mix(in srgb, var(--c-docker) 10%, transparent); }
-  .tab[data-tab="git"].active    { background: color-mix(in srgb, var(--c-git) 10%, transparent); }
-  .tab[data-tab="tmux"].active   { background: color-mix(in srgb, var(--c-tmux) 10%, transparent); }
-  .tab[data-tab="nvim"].active   { background: color-mix(in srgb, var(--c-nvim) 10%, transparent); }
-  .tab[data-tab="gnome"].active  { background: color-mix(in srgb, var(--c-gnome) 10%, transparent); }
-  .tab[data-tab="bridge"].active { background: color-mix(in srgb, var(--c-bridge) 10%, transparent); }
-
-  .tab[data-tab="shell"].active::before  { background: var(--c-shell); }
-  .tab[data-tab="docker"].active::before { background: var(--c-docker); }
-  .tab[data-tab="git"].active::before    { background: var(--c-git); }
-  .tab[data-tab="tmux"].active::before   { background: var(--c-tmux); }
-  .tab[data-tab="nvim"].active::before   { background: var(--c-nvim); }
-  .tab[data-tab="gnome"].active::before  { background: var(--c-gnome); }
-  .tab[data-tab="bridge"].active::before { background: var(--c-bridge); }
-
   .tab .num {
-    color: var(--ink-mute);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: var(--mono);
     font-size: 12px;
     font-weight: 500;
-    margin-right: 8px;
+    margin-right: 7px;
     opacity: 0.6;
   }
 
-  .wrap {
-    max-width: 100%;
-    margin: 0 auto;
-    padding: 16px 20px 40px;
-  }
+  /* ===================== CONTENT ===================== */
+  main { padding: 16px 20px 40px; }
 
   .panel { display: none; }
-  .panel.active { display: block; animation: fade 0.2s ease; }
+  .panel.active, .searching .panel { display: block; }
 
-  @keyframes fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
+  .panel h2 {
+    display: none;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-mute);
+    padding: 12px 4px 6px;
+  }
+  .searching .panel h2 { display: block; }
+  .searching .note, .searching .tabs { display: none; }
+
+  .note {
+    background: var(--bg-card);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--accent);
+    border-radius: 3px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 13.5px;
+    color: var(--ink-dim);
+  }
+  .note strong {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-right: 8px;
+    color: var(--ink);
   }
 
-  .groups {
-    column-width: 380px;
-    column-gap: 14px;
-  }
+  .groups { column-width: 380px; column-gap: 14px; }
 
   .group {
     break-inside: avoid;
@@ -429,1635 +473,1049 @@
     background: var(--bg-card);
     border: 1px solid var(--rule);
     border-radius: 6px;
-    padding: 12px 14px 6px;
-    display: inline-block;
-    width: 100%;
+    overflow: hidden;
   }
 
   .group-head {
     display: flex;
     align-items: baseline;
-    justify-content: space-between;
-    margin: -12px -14px 8px;
+    gap: 8px;
     padding: 6px 14px 5px;
     border-bottom: 1px solid var(--rule);
     background: var(--bg-card-head);
-    border-top-left-radius: 6px;
-    border-top-right-radius: 6px;
-    gap: 8px;
   }
-
-  .group-head h3 {
-    font-family: 'Inter', sans-serif;
-    font-weight: 700;
-    font-size: 15px;
-    letter-spacing: -0.005em;
-    color: var(--ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .group-head .label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--ink-mute);
-    white-space: nowrap;
-  }
-
-  /* per-tab heading dot */
-  #panel-shell  .group-head h3::before,
-  #panel-docker .group-head h3::before,
-  #panel-git    .group-head h3::before,
-  #panel-tmux   .group-head h3::before,
-  #panel-nvim   .group-head h3::before,
-  #panel-gnome  .group-head h3::before,
-  #panel-bridge .group-head h3::before {
+  .group-head::before {
     content: '';
-    display: inline-block;
-    width: 6px; height: 6px;
+    flex: none;
+    align-self: center;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
-    margin-right: 7px;
-    vertical-align: middle;
+    background: var(--accent);
   }
-  #panel-shell  .group-head h3::before { background: var(--c-shell); }
-  #panel-docker .group-head h3::before { background: var(--c-docker); }
-  #panel-git    .group-head h3::before { background: var(--c-git); }
-  #panel-tmux   .group-head h3::before { background: var(--c-tmux); }
-  #panel-nvim   .group-head h3::before { background: var(--c-nvim); }
-  #panel-gnome  .group-head h3::before { background: var(--c-gnome); }
-  #panel-bridge .group-head h3::before { background: var(--c-bridge); }
+  .group-head h3 { font-size: 15px; font-weight: 700; }
+  .group-head .label {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-mute);
+    text-align: right;
+  }
 
   .row {
+    margin: 0 14px;
     padding: 5px 0;
     border-bottom: 1px solid var(--rule-soft);
   }
   .row:last-child { border-bottom: none; }
 
+  /* A command too long to sit next to its description moves below it. */
   .row-main {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 8px;
-    align-items: start;
-  }
-
-  .row .desc {
-    font-size: 14px;
-    color: var(--ink-dim);
-    line-height: 1.4;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
-  }
-
-  .row .keys {
     display: flex;
-    gap: 2px;
-    align-items: center;
     flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 12px;
+  }
+  .desc { font-size: 14px; color: var(--ink-dim); }
+  .keys {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
+    gap: 2px;
+    margin-left: auto;
   }
 
   kbd {
-    display: inline-flex;
-    align-items: center;
-    font-family: 'JetBrains Mono', monospace;
+    display: inline-block;
+    min-width: 20px;
+    padding: 2px 7px;
+    font-family: var(--mono);
     font-size: 12.5px;
     font-weight: 500;
-    padding: 2px 7px;
+    line-height: 1.3;
+    text-align: center;
     background: var(--bg-soft);
     color: var(--ink);
     border: 1px solid var(--rule);
     border-radius: 3px;
-    line-height: 1.2;
-    min-width: 20px;
-    justify-content: center;
-    box-shadow: none;
   }
-
   kbd.cmd {
-    font-family: 'JetBrains Mono', monospace;
-    background: var(--bg-soft);
-    border-radius: 3px;
     text-align: left;
-    min-width: auto;
-    padding: 2px 8px;
     font-weight: 600;
-    box-shadow: none;
+    overflow-wrap: anywhere;
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   }
+  kbd.prefix { color: var(--ink-mute); font-style: italic; }
 
-  #panel-shell  kbd.cmd { color: var(--c-shell);  border-color: color-mix(in srgb, var(--c-shell)  35%, transparent); }
-  #panel-docker kbd.cmd { color: var(--c-docker); border-color: color-mix(in srgb, var(--c-docker) 35%, transparent); }
-  #panel-git    kbd.cmd { color: var(--c-git);    border-color: color-mix(in srgb, var(--c-git)    30%, transparent); }
-  #panel-tmux   kbd.cmd { color: var(--c-tmux);   border-color: color-mix(in srgb, var(--c-tmux)   35%, transparent); }
-  #panel-nvim   kbd.cmd { color: var(--c-nvim);   border-color: color-mix(in srgb, var(--c-nvim)   30%, transparent); }
-  #panel-gnome  kbd.cmd { color: var(--c-gnome);  border-color: color-mix(in srgb, var(--c-gnome)  30%, transparent); }
-  #panel-bridge kbd.cmd { color: var(--c-bridge); border-color: color-mix(in srgb, var(--c-bridge) 30%, transparent); }
-
-  .sep {
-    color: var(--ink-mute);
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11.5px;
-    padding: 0 1px;
-  }
+  .sep { color: var(--ink-mute); font-size: 12px; padding: 0 1px; }
 
   .sample {
     margin-top: 5px;
-    background: var(--sample-bg);
-    color: var(--sample-text);
-    font-family: 'JetBrains Mono', monospace;
+    padding: 7px 10px;
+    font-family: var(--mono);
     font-size: 12.5px;
     line-height: 1.55;
-    padding: 7px 10px;
-    border-radius: 3px;
-    white-space: pre;
-    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--sample-bg);
+    color: var(--sample-text);
     border: 1px solid var(--rule-soft);
-    scrollbar-width: thin;
-    scrollbar-color: var(--rule) transparent;
-  }
-  .sample::-webkit-scrollbar { height: 6px; background: transparent; }
-  .sample::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 3px; }
-  .sample::-webkit-scrollbar-thumb:hover { background: var(--ink-mute); }
-  .sample sc { color: var(--sample-comment); }
-  .sample sp { color: var(--sample-prompt); font-weight: 600; }
-  .sample so { color: var(--sample-output); }
-
-  .note {
-    background: var(--bg-card);
-    border: 1px solid var(--rule);
-    border-left: 3px solid var(--ink);
-    padding: 10px 14px;
-    margin-bottom: 16px;
-    font-size: 13.5px;
-    color: var(--ink-dim);
     border-radius: 3px;
   }
-  #panel-docker .note { border-left-color: var(--c-docker); }
-  #panel-git    .note { border-left-color: var(--c-git); }
-  #panel-tmux   .note { border-left-color: var(--c-tmux); }
-  #panel-nvim   .note { border-left-color: var(--c-nvim); }
-  #panel-gnome  .note { border-left-color: var(--c-gnome); }
-  #panel-bridge .note { border-left-color: var(--c-bridge); }
-  .note strong {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    margin-right: 8px;
-    color: var(--ink);
-  }
+  .sample .c { color: var(--sample-comment); }
+  .sample .p { color: var(--sample-prompt); font-weight: 600; }
 
-  .mode-pill {
-    display: inline-flex;
-    align-items: center;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    padding: 1px 5px;
-    border-radius: 2px;
-    margin-left: 4px;
-    vertical-align: middle;
-  }
-  .mode-n { background: color-mix(in srgb, var(--c-nvim)  12%, transparent); color: var(--c-nvim); }
-  .mode-i { background: color-mix(in srgb, var(--c-shell) 12%, transparent); color: var(--c-shell); }
-  .mode-v { background: color-mix(in srgb, var(--c-gnome) 12%, transparent); color: var(--c-gnome); }
-  .mode-c { background: color-mix(in srgb, var(--c-git)   12%, transparent); color: var(--c-git); }
+  .hint { font-size: 12.5px; color: var(--ink-mute); }
 
-  .search-bar {
-    position: sticky;
-    top: 0;
-    z-index: 60;
-    background: var(--bg-tab);
-    border-bottom: 1px solid var(--rule);
-    padding: 8px 16px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .search-bar svg {
-    flex-shrink: 0;
-    color: var(--ink-mute);
-  }
-
-  .search-bar input {
-    flex: 1;
-    background: var(--bg-card);
-    border: 1px solid var(--rule);
-    border-radius: 4px;
-    padding: 6px 10px;
-    font-family: 'Inter', sans-serif;
-    font-size: 14px;
-    color: var(--ink);
-    outline: none;
-    transition: border-color 0.15s ease;
-  }
-
-  .search-bar input:focus {
-    border-color: var(--c-nvim);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-nvim) 14%, transparent);
-  }
-
-  .search-bar input::placeholder {
-    color: var(--ink-mute);
-  }
-
-  .search-bar .stats {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    color: var(--ink-mute);
-    white-space: nowrap;
-    min-width: 80px;
-    text-align: right;
-  }
-
-  .theme-picker {
-    position: relative;
-    flex-shrink: 0;
-  }
-
-  .theme-picker button {
-    background: var(--bg-card);
-    border: 1px solid var(--rule);
-    border-radius: 4px;
-    padding: 5px 8px;
-    font-family: 'Inter', sans-serif;
-    font-size: 12px;
-    color: var(--ink-dim);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    transition: border-color 0.12s;
-  }
-  .theme-picker button:hover {
-    border-color: var(--ink-mute);
-  }
-  .theme-picker .swatch {
-    display: inline-flex;
-    width: 14px; height: 14px;
-    border-radius: 3px;
-    border: 1px solid var(--rule);
-    overflow: hidden;
-  }
-  .theme-picker .swatch span {
-    flex: 1;
-    height: 100%;
-  }
-
-  .theme-picker .menu {
-    position: absolute;
-    top: calc(100% + 4px);
-    right: 0;
-    background: var(--bg-card);
-    border: 1px solid var(--rule);
-    border-radius: 6px;
-    padding: 4px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
-    min-width: 200px;
-    display: none;
-    z-index: 100;
-  }
-  .theme-picker.open .menu { display: block; }
-
-  .theme-picker .menu button {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
-    border: none;
-    background: transparent;
-    text-align: left;
-    border-radius: 4px;
-    font-size: 13px;
-    color: var(--ink);
-    font-weight: 400;
-  }
-  .theme-picker .menu button:hover {
-    background: color-mix(in srgb, var(--ink) 10%, transparent);
-    color: var(--ink);
-  }
-  .theme-picker .menu button.active {
-    background: color-mix(in srgb, var(--ink) 8%, transparent);
-    color: var(--ink);
-    font-weight: 600;
-  }
-  .theme-picker .menu .group-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--ink-mute);
-    padding: 6px 10px 4px;
-  }
-
-  .search-bar kbd.hint {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    padding: 1px 5px;
-    background: var(--bg-card);
-    color: var(--ink-mute);
-    border: 1px solid var(--rule);
-    border-radius: 3px;
-    min-width: 0;
-    display: inline-flex;
-    align-items: center;
-  }
-
-  /* tabs: shift down to sit below search bar in the sticky stack */
-  .tabs {
-    top: 44px;
-  }
-
-  /* search highlight on matched text */
   mark {
-    background: color-mix(in srgb, var(--highlight) 35%, transparent);
+    background: color-mix(in srgb, var(--highlight) 40%, transparent);
     color: inherit;
-    padding: 0 1px;
     border-radius: 2px;
   }
-  /* lighter mark inside kbd so colored badges remain readable */
-  kbd mark {
-    background: color-mix(in srgb, var(--highlight) 50%, transparent);
-    padding: 0;
-  }
-
-  /* custom tooltip for truncated descriptions */
-  .tooltip {
-    position: fixed;
-    background: var(--ink);
-    color: var(--bg-card);
-    font-family: 'Inter', sans-serif;
-    font-size: 13px;
-    line-height: 1.4;
-    padding: 6px 10px;
-    border-radius: 4px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    pointer-events: none;
-    z-index: 100;
-    max-width: 400px;
-    white-space: normal;
-    opacity: 0;
-    transition: opacity 0.12s ease;
-  }
-  .tooltip.visible { opacity: 1; }
-  .tooltip::before {
-    content: '';
-    position: absolute;
-    bottom: -4px;
-    left: 14px;
-    width: 8px; height: 8px;
-    background: var(--ink);
-    transform: rotate(45deg);
-  }
-
-  /* hidden groups/rows during search */
-  .row.hidden, .group.hidden { display: none; }
-
-  /* when searching, all panels become visible */
-  body.searching .panel { display: block; }
-  body.searching .panel-divider {
-    display: block;
-    font-family: 'Inter', sans-serif;
-    font-weight: 700;
-    font-size: 13px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--ink-mute);
-    padding: 16px 4px 6px;
-    border-bottom: 1px solid var(--rule);
-    margin-bottom: 12px;
-    margin-top: 4px;
-  }
-  .panel-divider { display: none; }
-
-  body.searching .tabs { display: none; }
-  body.searching .search-bar { top: 0; }
 
   .no-results {
     display: none;
     text-align: center;
     padding: 60px 20px;
     color: var(--ink-mute);
-    font-size: 14px;
   }
-  body.searching.empty .no-results { display: block; }
+  .empty .no-results { display: block; }
+
+  [hidden] { display: none !important; }
 
   @media (max-width: 640px) {
-    .row-main { grid-template-columns: 1fr; gap: 4px; }
-    .row .keys { justify-content: flex-start; }
-    .tab { padding: 14px 6px; font-size: 13px; }
+    main { padding: 12px 10px 30px; }
     .tab .num { display: none; }
-    .search-bar .stats { display: none; }
-    .search-bar kbd.hint { display: none; }
+  }
+
+  @media print {
+    header { display: none; }
+    .panel { display: block; }
+    .panel h2 { display: block; }
   }
 </style>
 </head>
 <body>
 
-<div class="search-bar">
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="11" cy="11" r="7"></circle>
-    <path d="m21 21-4.35-4.35"></path>
-  </svg>
-  <input type="text" id="search" placeholder="Search commands, shortcuts, descriptions…" autocomplete="off" spellcheck="false">
-  <span class="stats" id="stats"></span>
-  <kbd class="hint" id="searchHint">/</kbd>
-  <div class="theme-picker" id="themePicker">
-    <button id="themeButton" title="Change theme">
-      <span class="swatch" id="themeSwatch"></span>
-      <span id="themeLabel">Paper</span>
-    </button>
-    <div class="menu" id="themeMenu"></div>
+<header>
+  <div class="search-bar">
+    <input type="search" id="search" placeholder="Search: several words narrow it down   ( / to focus, Esc to clear, 1–9 to switch tabs )" aria-label="Search" autocomplete="off" spellcheck="false">
+    <span class="stats" id="stats" aria-live="polite"></span>
+    <select id="theme" aria-label="Theme"></select>
   </div>
-</div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+</header>
 
-<nav class="tabs" id="tabs" role="tablist"></nav>
-<div class="wrap" id="content">
+<main id="content">
   <div class="no-results">No matches found.</div>
-</div>
+</main>
 
 <script>
 /* =====================================================================
    DATA
    ---------------------------------------------------------------------
-   Each tab has: { id, label, note?, groups: [...] }
-   Each group has: { title, label, rows: [...] }
-   Each row has:   { desc, keys, sample? }
-     - desc:  string (HTML allowed for mode pills)
-     - keys:  array of strings, with prefixes:
-              "cmd:foo"     → green/red/etc colored kbd
-              "k:Ctrl"      → plain kbd
-              "+", "·", "/" → separators
-     - sample: optional string (HTML allowed for .c .p .o spans), can use \n
+   Tab:   { id, label, note?, groups }   (note is HTML)
+          A new tab also needs its accent colour --c-<id> in every theme.
+   Group: { title, label, rows }
+   Row:   [description, keys, sample?]    (plain text, escaped on output)
+
+   keys:   `ls -l`       a command, in backticks
+           Ctrl+R        keys pressed together
+           Space f r     keys pressed one after the other
+           ·  …          separators between alternatives
+           (drag)        plain text
+   sample: lines starting with "$ " get a prompt, "#" starts a comment;
+           nothing but "# " lines is shown as plain text
+
+   The tmux, herdr, Neovim and GNOME keys are those of the configuration in
+   linux/ubuntu/2604-dev - change them here when they change there.
    ===================================================================== */
 
 const data = [
+  /* ===================== THIS SETUP ===================== */
+  {
+    id: 'setup', label: 'Setup',
+    note: '<strong>Scripts</strong>They live in <kbd>linux/ubuntu/2604-dev</kbd> of the <em>desktop-environment</em> repository. Run the <kbd>./setup-…</kbd> commands below from there.',
+    groups: [
+      { title: 'Updating', label: 'aliases', rows: [
+        ['Update everything', '`update-all`', '# asks at the start whether to update the Docker images too'],
+        ['Only Ubuntu packages and snaps', '`update-sys`'],
+        ['Answer the Docker question up front', '`PULL_DOCKER_IMAGES=1 update-all`', '# 1 = yes, 0 = no'],
+      ]},
+      { title: 'Not covered by update-all', label: 'now and then', rows: [
+        ['Docker images only', '`./setup-02-docker-images.sh --force`'],
+        ['Neovim (reruns all dev tools, ends in a reboot)', '`./setup-01-devtools.sh --force`'],
+        ['Rebuild Alacritty', '`./setup-03-alacritty.sh --force`'],
+      ]},
+      { title: 'Logins', label: 'once per machine', rows: [
+        ['GitHub CLI', '`gh auth login`'],
+        ['Test the SSH key for GitHub', '`ssh -T git@github.com`'],
+        ['Claude Code / Codex', '`claude auth login` · `codex login`'],
+        ['Copilot, inside Neovim', '`:Copilot auth`'],
+        ['Agent plugins and skills, after the logins', '`./setup-agents.sh`'],
+      ]},
+      { title: 'Rerunning a script', label: 'setup-NN', rows: [
+        ['Run a completed script again', '`--force`', '$ ./setup-06-configs.sh --force\n# deploys config/ again and backs up what it replaces'],
+        ['See what has completed', '`ls ~/.local/state/desktop-environment`'],
+        ['Find the backups of replaced files', '`fd -H -g "*.bak-*" ~`'],
+      ]},
+      { title: 'Where the settings are', label: 'files', rows: [
+        ['Shell', '`~/.zshrc`'],
+        ['Alacritty', '`~/.config/alacritty/alacritty.toml`'],
+        ['tmux', '`~/.tmux.conf`'],
+        ['herdr', '`~/.config/herdr/config.toml`'],
+        ['Neovim', '`~/.config/nvim/lua/`'],
+        ['atuin (shell history)', '`~/.config/atuin/config.toml`'],
+        ['Git', '`~/.gitconfig` · `~/.config/git/attributes`'],
+        ['Docker service', '`/etc/docker/daemon.json`'],
+      ]},
+      { title: 'Alacritty', label: 'terminal', rows: [
+        ['Open a terminal', 'Ctrl+Alt+T'],
+        ['Copy / paste', 'Ctrl+Shift+C · Ctrl+Shift+V'],
+        ['Paste the mouse selection', 'Shift+Insert · (middle click)'],
+        ['Search the scrollback', 'Ctrl+Shift+F'],
+        ['Select with the keyboard (vi mode)', 'Ctrl+Shift+Space'],
+        ['Font larger / smaller / reset', 'Ctrl++ · Ctrl+- · Ctrl+0'],
+        ['Move the window (it has no title bar)', 'Super+(drag)'],
+      ]},
+    ],
+  },
+
   /* ===================== SHELL ===================== */
   {
     id: 'shell', label: 'Shell',
+    note: '<strong>Zsh</strong>With Oh My Zsh, autosuggestions and syntax highlighting. <kbd>Ctrl</kbd>+<kbd>R</kbd> belongs to atuin, <kbd>Ctrl</kbd>+<kbd>T</kbd> and <kbd>Alt</kbd>+<kbd>C</kbd> to fzf.',
     groups: [
-      { title:'Navigation', label:'filesystem', rows:[
-        {desc:'Print working directory', keys:['cmd:pwd'],
-         sample:'<sp>$</sp> pwd\n<so>/home/lukas/projects</so>'},
-        {desc:'List files (long, all, human)', keys:['cmd:ls -lah'],
-         sample:'<sp>$</sp> ls -lah\n<so>drwxr-xr-x  3 lukas 4.0K Apr 20 src\n-rw-r--r--  1 lukas  812 Apr 20 README.md</so>'},
-        {desc:'Change directory', keys:['cmd:cd &lt;dir&gt;'],
-         sample:'<sp>$</sp> cd ~/projects/my-app'},
-        {desc:'Home / previous / parent', keys:['cmd:cd ~','·','cmd:cd -','·','cmd:cd ..'],
-         sample:'<sp>$</sp> cd -        <sc># jumps back to last directory</sc>\n<sp>$</sp> cd ..       <sc># up one level</sc>\n<sp>$</sp> cd ~/dev    <sc># anywhere under home</sc>'},
-        {desc:'Tree view (depth 2)', keys:['cmd:tree -L 2'],
-         sample:'<sp>$</sp> tree -L 2\n<so>.\n├── src\n│   └── main.py\n└── README.md</so>'},
+      { title: 'Getting around', label: 'zoxide · fzf · eza', rows: [
+        ['Jump to a visited directory', '`z name`', '$ z herdr      # part of the path is enough\n$ z proj api   # several parts narrow it'],
+        ['Pick a visited directory', '`zi`'],
+        ['Pick a subdirectory and go there', 'Alt+C'],
+        ['Insert a file path', 'Ctrl+T'],
+        ['List all / files / directories', '`l` · `lf` · `ld`'],
+        ['Tree view', '`eza --tree --level 2`'],
+        ['Back / up one / up two', '`cd -` · `..` · `...`'],
+        ['Create a directory and enter it', '`take a/b/c`'],
       ]},
-
-      { title:'File Operations', label:'cp · mv · rm', rows:[
-        {desc:'Copy file', keys:['cmd:cp src dst'],
-         sample:'<sp>$</sp> cp config.yml config.yml.bak'},
-        {desc:'Copy directory recursively', keys:['cmd:cp -r src/ dst/'],
-         sample:'<sp>$</sp> cp -r ~/app /tmp/app-backup'},
-        {desc:'Move / rename', keys:['cmd:mv old new'],
-         sample:'<sp>$</sp> mv draft.md final.md'},
-        {desc:'Remove file', keys:['cmd:rm file'],
-         sample:'<sp>$</sp> rm temp.log'},
-        {desc:'Remove dir recursively', keys:['cmd:rm -rf dir/'],
-         sample:'<sp>$</sp> rm -rf node_modules'},
-        {desc:'Make dir (with parents)', keys:['cmd:mkdir -p a/b/c'],
-         sample:'<sp>$</sp> mkdir -p src/components/ui'},
-        {desc:'Create / touch file', keys:['cmd:touch file'],
-         sample:'<sp>$</sp> touch .env.local       <sc># create empty</sc>\n<sp>$</sp> touch existing.txt     <sc># update mtime to now</sc>'},
-        {desc:'Symbolic link', keys:['cmd:ln -s tgt link'],
-         sample:'<sp>$</sp> ln -s /opt/node/bin/node ~/bin/node'},
+      { title: 'History', label: 'atuin', rows: [
+        ['Search the history', 'Ctrl+R'],
+        ['… run the match / edit it first', 'Enter · Tab'],
+        ['… switch scope (all, host, session, dir)', 'Ctrl+R (again)'],
+        ['Previous command', '↑'],
+        ['Accept the grey suggestion / one word', '→ · Alt+F'],
+        ['Repeat with sudo', '`sudo !!`'],
+        ['Last argument of the previous command', 'Alt+. · `!$`'],
+        ['Keep a command out of the history', '(start it with a space)'],
+        ['Most used commands', '`atuin stats`'],
       ]},
-
-      { title:'View &amp; Search', label:'cat · grep · find', rows:[
-        {desc:'Print contents', keys:['cmd:cat file'],
-         sample:'<sp>$</sp> cat /etc/hostname\n<so>workstation-01</so>'},
-        {desc:'Page through file', keys:['cmd:less file'],
-         sample:'<sc># arrows / PgUp · /search · q to quit</sc>'},
-        {desc:'First / last 10 lines', keys:['cmd:head -n 10','·','cmd:tail -n 10'],
-         sample:'<sp>$</sp> head -n 5 access.log\n<sp>$</sp> tail -n 20 server.log'},
-        {desc:'Follow log', keys:['cmd:tail -f log'],
-         sample:'<sp>$</sp> tail -f /var/log/syslog'},
-        {desc:'Find by name', keys:['cmd:find . -name \'*.py\''],
-         sample:'<sp>$</sp> find . -name \'*.log\' -mtime -1'},
-        {desc:'grep recursive', keys:['cmd:grep -rn \'foo\' .'],
-         sample:'<sp>$</sp> grep -rn \'TODO\' src/\n<so>src/main.py:42:    # TODO</so>'},
-        {desc:'ripgrep (faster)', keys:['cmd:rg \'foo\''],
-         sample:'<sp>$</sp> rg --type py \'def main\''},
-        {desc:'Count lines / words / bytes', keys:['cmd:wc -l'],
-         sample:'<sp>$</sp> wc -l *.py\n<so>42 main.py\n18 utils.py</so>'},
-        {desc:'Sort / unique with counts', keys:['cmd:sort','·','cmd:uniq -c'],
-         sample:'<sp>$</sp> sort access.log | uniq -c | sort -rn'},
-        {desc:'Locate binary', keys:['cmd:which cmd'],
-         sample:'<sp>$</sp> which python3\n<so>/usr/bin/python3</so>'},
+      { title: 'Editing the line', label: 'zsh', rows: [
+        ['Start / end of line', 'Ctrl+A · Ctrl+E'],
+        ['Word back / forward', 'Alt+B · Alt+F'],
+        ['Delete word back / to end of line', 'Ctrl+W · Ctrl+K'],
+        ['Delete the whole line', 'Ctrl+U'],
+        ['Paste what was deleted', 'Ctrl+Y'],
+        ['Edit the line in Neovim', 'Ctrl+X Ctrl+E'],
+        ['Clear screen / cancel / exit', 'Ctrl+L · Ctrl+C · Ctrl+D'],
       ]},
-
-      { title:'Pipes &amp; Redirection', label:'stdin · stdout · stderr', rows:[
-        {desc:'Pipe to another command', keys:['cmd:|'],
-         sample:'<sp>$</sp> ps aux | grep nginx | wc -l'},
-        {desc:'Redirect (overwrite / append)', keys:['cmd:&gt;','·','cmd:&gt;&gt;'],
-         sample:'<sp>$</sp> echo "hi" &gt; out.txt    <sc># overwrite</sc>\n<sp>$</sp> date &gt;&gt; out.txt        <sc># append</sc>'},
-        {desc:'Stderr / merge streams', keys:['cmd:2&gt;','·','cmd:2&gt;&amp;1'],
-         sample:'<sp>$</sp> make 2&gt; build-errors.log\n<sp>$</sp> cmd &gt; out.log 2&gt;&amp;1'},
-        {desc:'Discard output', keys:['cmd:&gt; /dev/null'],
-         sample:'<sp>$</sp> noisy-cmd &gt; /dev/null 2&gt;&amp;1'},
-        {desc:'Read from file', keys:['cmd:&lt;'],
-         sample:'<sp>$</sp> wc -l &lt; input.txt'},
-        {desc:'Tee — split to file + stdout', keys:['cmd:tee'],
-         sample:'<sp>$</sp> make 2&gt;&amp;1 | tee build.log'},
-        {desc:'xargs — pass items as args', keys:['cmd:xargs'],
-         sample:'<sp>$</sp> find . -name \'*.tmp\' | xargs rm'},
-        {desc:'Command substitution', keys:['cmd:$(cmd)'],
-         sample:'<sp>$</sp> echo "today is $(date +%F)"\n<sp>$</sp> cd $(git rev-parse --show-toplevel)'},
+      { title: 'Search and view', label: 'rg · fd · bat', rows: [
+        ['Search in files', '`rg text`', '$ rg -t py "def main"   # Python files\n$ rg -l TODO            # file names only\n$ rg -uu text           # hidden, ignored too'],
+        ['Find files by name', '`fd name`', '$ fd -e ipynb        # by extension\n$ fd -H -t d cache   # directories, hidden too'],
+        ['Show a file with highlighting', '`bat file`'],
+        ['Render Markdown', '`glow README.md`'],
+        ['Follow a log', '`tail -f file`'],
+        ['Compare two files', '`delta old new`'],
+        ['Count lines', '`wc -l file`'],
+        ['Count duplicates', '`sort` · `uniq -c`', '$ sort access.log | uniq -c | sort -rn | head'],
       ]},
-
-      { title:'Permissions', label:'chmod · chown', rows:[
-        {desc:'Make executable', keys:['cmd:chmod +x file'],
-         sample:'<sp>$</sp> chmod +x deploy.sh'},
-        {desc:'Owner only / standard', keys:['cmd:chmod 700','·','cmd:644'],
-         sample:'<sc># 7=rwx 6=rw- 5=r-x 4=r--   owner|group|other</sc>'},
-        {desc:'Recursive chmod', keys:['cmd:chmod -R 755 dir/'],
-         sample:'<sp>$</sp> sudo chmod -R 755 /var/www/site'},
-        {desc:'Change owner (recursive)', keys:['cmd:chown -R u:g dir/'],
-         sample:'<sp>$</sp> sudo chown -R lukas:lukas /var/www'},
-        {desc:'Run as superuser', keys:['cmd:sudo &lt;cmd&gt;'],
-         sample:'<sp>$</sp> sudo apt update\n<sp>$</sp> sudo systemctl restart nginx'},
+      { title: 'Files', label: 'copy · link · permissions', rows: [
+        ['Copy a directory', '`cp -r src dst`'],
+        ['Move or rename', '`mv old new`'],
+        ['Delete a directory', '`rm -r dir`'],
+        ['Create nested directories', '`mkdir -p a/b/c`'],
+        ['Symbolic link', '`ln -s target link`'],
+        ['Make executable', '`chmod +x file`'],
+        ['Take ownership (after root-owned output)', '`sudo chown -R $USER: dir`'],
+        ['Pack / unpack / list a tarball', '`tar czf` · `tar xzf` · `tar tf`', '$ tar czf backup.tgz dir/\n$ tar xzf backup.tgz -C /tmp'],
+        ['Unpack a zip', '`unzip file.zip -d dir`'],
       ]},
-
-      { title:'Processes &amp; System', label:'ps · kill · top', rows:[
-        {desc:'Live viewer', keys:['cmd:htop','/','cmd:top'],
-         sample:'<sc># interactive — F9 to kill, F6 to sort, q to quit</sc>'},
-        {desc:'List processes', keys:['cmd:ps aux'],
-         sample:'<sp>$</sp> ps aux | grep nginx'},
-        {desc:'Kill PID / by name', keys:['cmd:kill -9 pid','·','cmd:pkill name'],
-         sample:'<sp>$</sp> pkill -f \'node server.js\''},
-        {desc:'Disk usage', keys:['cmd:du -sh *'],
-         sample:'<sp>$</sp> du -sh *\n<so>120M    node_modules\n4.0K    package.json\n8.0K    src</so>'},
-        {desc:'Free disk / memory', keys:['cmd:df -h','·','cmd:free -h'],
-         sample:'<sp>$</sp> df -h /\n<so>/dev/sda2  234G  87G  135G  40%  /</so>\n<sp>$</sp> free -h\n<so>              total   used   free\nMem:           15Gi  4.2Gi  6.8Gi</so>'},
-        {desc:'Suspend / list / fg', keys:['k:Ctrl','+','k:Z','·','cmd:jobs','·','cmd:fg'],
-         sample:'<sp>$</sp> sleep 100  <sc># Ctrl+Z, then bg / fg %1</sc>'},
+      { title: 'Pipes and redirection', label: 'stdin · stdout · stderr', rows: [
+        ['Write / append to a file', '`> file` · `>> file`'],
+        ['Output and errors into one file', '`> out.log 2>&1`'],
+        ['Show and save at the same time', '`| tee file`', '$ make 2>&1 | tee build.log'],
+        ['Use output as arguments', '`| xargs`', '$ fd -0 -e tmp | xargs -0 rm'],
+        ['Insert the output of a command', '`$(command)`', '$ cd "$(git rev-parse --show-toplevel)"'],
+        ['Use output as a file', '`<(command)`', '$ delta <(sort a.txt) <(sort b.txt)'],
       ]},
-
-      { title:'Services &amp; Logs', label:'systemctl · journalctl', rows:[
-        {desc:'Service status', keys:['cmd:systemctl status svc'],
-         sample:'<sp>$</sp> systemctl status nginx'},
-        {desc:'Start / stop / restart', keys:['cmd:start','·','cmd:stop','·','cmd:restart'],
-         sample:'<sp>$</sp> sudo systemctl restart nginx'},
-        {desc:'Enable / disable at boot', keys:['cmd:enable','·','cmd:disable'],
-         sample:'<sp>$</sp> sudo systemctl enable --now docker'},
-        {desc:'List all units', keys:['cmd:systemctl list-units'],
-         sample:'<sp>$</sp> systemctl list-units --type=service\n<sp>$</sp> systemctl list-units --failed'},
-        {desc:'Follow service log', keys:['cmd:journalctl -fu svc'],
-         sample:'<sp>$</sp> journalctl -fu nginx'},
-        {desc:'Boot log / since time', keys:['cmd:-b','·','cmd:--since'],
-         sample:'<sp>$</sp> journalctl -b              <sc># this boot</sc>\n<sp>$</sp> journalctl --since "1h ago"'},
+      { title: 'Processes and disk', label: 'btop · duf · ncdu', rows: [
+        ['System monitor', '`btop`'],
+        ['Suspend / background / foreground', 'Ctrl+Z · `bg` · `fg`'],
+        ['Stop by name', '`pkill -f name`'],
+        ['What uses a port', '`sudo lsof -i :8080`'],
+        ['All listening ports', '`sudo ss -tulpn`'],
+        ['Free disk space', '`duf`'],
+        ['Find what fills the disk', '`ncdu ~`'],
+        ['Free memory', '`free -h`'],
       ]},
-
-      { title:'Packages', label:'apt · dnf · pacman', rows:[
-        {desc:'Update package lists', keys:['cmd:apt update'],
-         sample:'<sp>$</sp> sudo apt update'},
-        {desc:'Upgrade installed', keys:['cmd:apt upgrade'],
-         sample:'<sp>$</sp> sudo apt upgrade -y'},
-        {desc:'Install / remove', keys:['cmd:install','·','cmd:remove'],
-         sample:'<sp>$</sp> sudo apt install ripgrep fd-find\n<sp>$</sp> sudo apt remove --purge oldpkg'},
-        {desc:'Search packages', keys:['cmd:apt search foo'],
-         sample:'<sp>$</sp> apt search ripgrep'},
-        {desc:'Show package info', keys:['cmd:apt show pkg'],
-         sample:'<sp>$</sp> apt show ripgrep\n<so>Package: ripgrep\nVersion: 13.0.0\nDescription: ...</so>'},
-        {desc:'Fedora / Arch equivalents', keys:['cmd:dnf','·','cmd:pacman'],
-         sample:'<sc># Fedora:  sudo dnf install ripgrep\n# Arch:    sudo pacman -S ripgrep</sc>'},
+      { title: 'Services and logs', label: 'systemd', rows: [
+        ['Status / restart', '`systemctl status x` · `restart`', '$ sudo systemctl restart docker'],
+        ['Start now and at every boot', '`sudo systemctl enable --now x`'],
+        ['Failed services', '`systemctl --failed`'],
+        ['Follow the log of a service', '`journalctl -fu x`'],
+        ['Log since boot / last hour', '`journalctl -b` · `--since -1h`'],
       ]},
-
-      { title:'Environment Variables', label:'export · env', rows:[
-        {desc:'Show all env vars', keys:['cmd:env'],
-         sample:'<sp>$</sp> env | grep -i path\n<so>PATH=/usr/local/bin:/usr/bin:/bin\nMANPATH=/usr/share/man</so>'},
-        {desc:'Print one variable', keys:['cmd:echo $VAR'],
-         sample:'<sp>$</sp> echo $HOME\n<so>/home/lukas</so>'},
-        {desc:'Set for current shell', keys:['cmd:VAR=value'],
-         sample:'<sp>$</sp> DEBUG=1 npm start    <sc># single command only</sc>'},
-        {desc:'Export to child processes', keys:['cmd:export VAR=val'],
-         sample:'<sp>$</sp> export EDITOR=nvim\n<sp>$</sp> export PATH="$HOME/bin:$PATH"'},
-        {desc:'Persistent — add to shell rc', keys:['cmd:~/.bashrc','·','cmd:~/.zshrc'],
-         sample:'<sc># append, then reload:</sc>\n<sp>$</sp> echo \'export EDITOR=nvim\' &gt;&gt; ~/.bashrc\n<sp>$</sp> source ~/.bashrc'},
-        {desc:'Unset variable', keys:['cmd:unset VAR'],
-         sample:'<sp>$</sp> unset DEBUG'},
+      { title: 'Packages', label: 'apt · snap', rows: [
+        ['Install / remove', '`sudo apt install x` · `remove`'],
+        ['Search / details', '`apt search x` · `apt show x`'],
+        ['Which package owns a file', '`dpkg -S /path`'],
+        ['Files of a package', '`dpkg -L x`'],
+        ['Installed snaps', '`snap list`'],
       ]},
-
-      { title:'Network &amp; Transfer', label:'ssh · scp · curl', rows:[
-        {desc:'SSH', keys:['cmd:ssh user@host'],
-         sample:'<sp>$</sp> ssh -p 2222 lukas@10.0.0.5'},
-        {desc:'SCP copy', keys:['cmd:scp file user@host:~'],
-         sample:'<sp>$</sp> scp report.pdf lukas@srv:~/inbox/'},
-        {desc:'Sync directories', keys:['cmd:rsync -avz s/ d/'],
-         sample:'<sp>$</sp> rsync -avz --delete site/ srv:/var/www/'},
-        {desc:'HTTP / download', keys:['cmd:curl -L url','·','cmd:wget url'],
-         sample:'<sp>$</sp> curl -L https://api.example.com/users -o users.json\n<sp>$</sp> curl -fsSL https://get.example.sh | sh\n<sp>$</sp> wget https://example.com/file.tgz'},
-        {desc:'Listening ports', keys:['cmd:ss -tulpn'],
-         sample:'<sp>$</sp> ss -tulpn | grep LISTEN\n<so>tcp  LISTEN  *:22       sshd\ntcp  LISTEN  *:8080     node</so>'},
-        {desc:'Test connectivity', keys:['cmd:ping -c 4 host'],
-         sample:'<sp>$</sp> ping -c 4 1.1.1.1\n<so>64 bytes from 1.1.1.1: time=8.42 ms\n64 bytes from 1.1.1.1: time=7.91 ms\n--- 1.1.1.1 ping statistics ---\n4 packets transmitted, 4 received</so>'},
+      { title: 'Environment', label: 'direnv', rows: [
+        ['Variable for one command', '`DEBUG=1 command`'],
+        ['Variable for this shell', '`export NAME=value`'],
+        ['Per project: allow its .envrc', '`direnv allow`', "$ echo 'export DEBUG=1' > .envrc\n$ direnv allow\n# loaded on entering, unloaded on leaving"],
+        ['Reload the shell after editing .zshrc', '`exec zsh`'],
       ]},
-
-      { title:'Archives', label:'tar · zip', rows:[
-        {desc:'Create gzip tarball', keys:['cmd:tar -czf a.tgz d/'],
-         sample:'<sp>$</sp> tar -czf backup.tgz ~/app\n<sc># c=create z=gzip f=file v=verbose</sc>'},
-        {desc:'Extract', keys:['cmd:tar -xzf a.tgz'],
-         sample:'<sp>$</sp> tar -xzf backup.tgz -C /tmp'},
-        {desc:'List contents', keys:['cmd:tar -tf a.tgz'],
-         sample:'<sp>$</sp> tar -tf backup.tgz | head\n<so>app/\napp/src/main.py\napp/README.md</so>'},
-        {desc:'Zip / unzip', keys:['cmd:zip -r a.zip d/','·','cmd:unzip a.zip'],
-         sample:'<sp>$</sp> zip -r site.zip ./public\n<sp>$</sp> unzip site.zip -d /tmp/site'},
+      { title: 'Network', label: 'ssh · rsync · curl', rows: [
+        ['Log in', '`ssh user@host`'],
+        ['Forward a remote port to here', '`ssh -L 8888:localhost:8888 host`'],
+        ['Sync a directory', '`rsync -avh --progress src/ host:dst/`', '# the slash after src means: its contents\n# add --dry-run to preview, --delete to mirror'],
+        ['Download a file', '`curl -fLO url`'],
+        ['Call a JSON API', '`curl -s url | jq`'],
       ]},
-
-      { title:'Bash Line Editing', label:'readline', rows:[
-        {desc:'Begin / end of line', keys:['k:Ctrl','+','k:A','·','k:Ctrl','+','k:E']},
-        {desc:'Word back / forward', keys:['k:Alt','+','k:B','·','k:Alt','+','k:F']},
-        {desc:'Delete to end / start', keys:['k:Ctrl','+','k:K','·','k:Ctrl','+','k:U']},
-        {desc:'Word back / paste', keys:['k:Ctrl','+','k:W','·','k:Ctrl','+','k:Y']},
-        {desc:'History search', keys:['k:Ctrl','+','k:R'],
-         sample:'<sc># type partial cmd, Enter runs, → edits</sc>'},
-        {desc:'Clear / cancel / EOF', keys:['k:Ctrl','+','k:L','·','k:Ctrl','+','k:C','·','k:Ctrl','+','k:D']},
+      { title: 'Small helpers', label: 'worth knowing', rows: [
+        ['Examples for a command', '`tldr tar`'],
+        ['Query JSON / YAML', '`jq` · `yq`', "$ jq '.items[].name' data.json\n$ yq '.services | keys' compose.yml"],
+        ['Rerun when a file changes', '`entr`', '$ fd -e py | entr -c pytest'],
+        ['Benchmark commands', "`hyperfine 'cmd a' 'cmd b'`"],
+        ['Run project tasks from a justfile', '`just` · `just --list`'],
+        ['Database shells', '`sqlite3 file.db` · `psql`', '$ psql -h localhost -U postgres'],
+        ['Convert images / video', '`magick` · `ffmpeg`', '$ magick in.png -resize 50% out.webp\n$ ffmpeg -i in.mov out.mp4'],
       ]},
-
-      { title:'History', label:'recall · expand · clean', rows:[
-        {desc:'Show numbered history', keys:['cmd:history'],
-         sample:'<sp>$</sp> history | tail\n<so>  142  ssh srv\n  143  cd ~/projects\n  144  git status</so>'},
-        {desc:'Last command', keys:['cmd:!!'],
-         sample:'<sp>$</sp> apt update\n<so>E: Permission denied</so>\n<sp>$</sp> sudo !!     <sc># reruns as: sudo apt update</sc>'},
-        {desc:'Last argument of prev cmd', keys:['cmd:!$'],
-         sample:'<sp>$</sp> mkdir -p some/long/path\n<sp>$</sp> cd !$         <sc># cd some/long/path</sc>'},
-        {desc:'Run command N from history', keys:['cmd:!N'],
-         sample:'<sp>$</sp> !142'},
-        {desc:'Search by prefix', keys:['cmd:!ssh'],
-         sample:'<sp>$</sp> !ssh    <sc># most recent line starting with ssh</sc>'},
-        {desc:'Clear history (current session)', keys:['cmd:history -c']},
-        {desc:'Clear history file', keys:['cmd:history -cw'],
-         sample:'<sp>$</sp> history -c &amp;&amp; history -w\n<sc># or just truncate the file:</sc>\n<sp>$</sp> &gt; ~/.bash_history'},
-      ]},
-    ]
+    ],
   },
 
-  /* ===================== DOCKER ===================== */
+  /* ===================== TMUX & HERDR ===================== */
   {
-    id: 'docker', label: 'Docker',
-    note: '<strong>Prefix</strong>Every command shown is prefixed with <kbd>docker</kbd>. Compose commands are prefixed with <kbd>docker compose</kbd>. The full form appears in each sample below.',
+    id: 'tmux', label: 'tmux · herdr',
+    note: '<strong>Prefix</strong><kbd>Ctrl</kbd>+<kbd>Space</kbd> in both. Press it, let go, then press the next key. Press it twice to send it to the program inside, such as Neovim.',
     groups: [
-      { title:'Containers — Run', label:'docker run', rows:[
-        {desc:'Run, foreground, interactive', keys:['cmd:run -it'],
-         sample:'<sp>$</sp> docker run -it ubuntu:24.04 bash\n<sc># -i keep stdin open · -t allocate TTY</sc>'},
-        {desc:'Run detached (background)', keys:['cmd:run -d'],
-         sample:'<sp>$</sp> docker run -d --name web nginx:alpine'},
-        {desc:'Auto-remove when stopped', keys:['cmd:run --rm'],
-         sample:'<sp>$</sp> docker run --rm -it python:3.12 python\n<sc># container deleted on exit — handy for one-offs</sc>'},
-        {desc:'Map ports (host:container)', keys:['cmd:-p 8080:80'],
-         sample:'<sp>$</sp> docker run -d -p 8080:80 nginx\n<sc># browse http://localhost:8080</sc>'},
-        {desc:'Mount volume / bind mount', keys:['cmd:-v','·','cmd:--mount'],
-         sample:'<sp>$</sp> docker run -v $(pwd):/app node:20 npm test\n<sp>$</sp> docker run -v mydata:/var/lib/db postgres'},
-        {desc:'Set environment variable', keys:['cmd:-e VAR=val'],
-         sample:'<sp>$</sp> docker run -e DEBUG=1 -e PORT=3000 myapp'},
-        {desc:'Name container, set restart policy', keys:['cmd:--name','·','cmd:--restart'],
-         sample:'<sp>$</sp> docker run -d --name api \\\n  --restart=unless-stopped \\\n  -p 3000:3000 myapp:latest'},
-        {desc:'Run as different user', keys:['cmd:-u'],
-         sample:'<sp>$</sp> docker run -u $(id -u):$(id -g) -v $(pwd):/app node'},
+      { title: 'tmux: Sessions', label: 'saved automatically', rows: [
+        ['New named session', '`tmux new -s work`'],
+        ['Attach: last / by name', '`tmux a` · `tmux a -t work`'],
+        ['List sessions', '`tmux ls`'],
+        ['Detach', 'prefix d'],
+        ['Choose a session', 'prefix s'],
+        ['Rename the session', 'prefix $'],
+        ['Save / restore by hand', 'prefix Ctrl+S · Ctrl+R', '# continuum saves every 15 minutes and restores on start'],
+        ['End one session', '`tmux kill-session -t work`'],
       ]},
+      { title: 'tmux: Windows', label: 'tabs', rows: [
+        ['New (same directory)', 'prefix c'],
+        ['Next / previous', 'prefix n · p'],
+        ['Go to number', 'prefix 0 … 9'],
+        ['Choose from a list / find by text', 'prefix w · f'],
+        ['Rename / close', 'prefix , · &'],
+        ['Move left / right', 'prefix < · >'],
+      ]},
+      { title: 'tmux: Panes', label: 'splits', rows: [
+        ['Split: side by side / stacked', 'prefix | · -'],
+        ['… over the full height / width', 'prefix \\ · _'],
+        ['Move between panes', 'prefix h · j · k · l'],
+        ['Next pane / last pane', 'prefix Tab · ;'],
+        ['Resize (repeatable)', 'prefix H · J · K · L'],
+        ['Zoom on and off', 'prefix z'],
+        ['Close', 'prefix x'],
+        ['Pane into its own window', 'prefix !'],
+        ['Swap with previous / next', 'prefix { · }'],
+        ['Cycle the layouts', 'prefix Space'],
+        ['Type into all panes, on and off', '`:setw synchronize-panes`', '# prefix : opens the prompt for it'],
+      ]},
+      { title: 'tmux: Copy and scroll', label: 'vi keys', rows: [
+        ['Copy with the mouse', '(drag)'],
+        ['Scroll / enter copy mode', 'PageUp · prefix ['],
+        ['Search back / forward', '? · /'],
+        ['Select, then copy to the clipboard', 'Space · y'],
+        ['Select a block', 'v'],
+        ['Copy and paste at the prompt', 'Y'],
+        ['Leave copy mode', 'q'],
+        ['Paste', 'prefix ]'],
+        ['Copy the command line / directory', 'prefix y · Y'],
+      ]},
+      { title: 'tmux: Extras', label: 'this setup', rows: [
+        ['Pick a file, insert its path', 'prefix Ctrl+F'],
+        ['Reload the configuration', 'prefix r'],
+        ['Install / update plugins', 'prefix I · U'],
+        ['All key bindings', 'prefix ?'],
+        ['Command prompt', 'prefix :'],
+      ]},
+      { title: 'herdr: Workspaces', label: 'for coding agents', rows: [
+        ['Start or attach', '`herdr`'],
+        ['Named session', '`herdr --session work`'],
+        ['Detach', 'prefix q'],
+        ['Workspace list / go to', 'prefix w · g'],
+        ['New workspace / new Git worktree', 'prefix N · G'],
+        ['Rename / close workspace', 'prefix W · D'],
+        ['Show or hide the sidebar', 'prefix b'],
+        ['Open what a notification is about', 'prefix o'],
+      ]},
+      { title: 'herdr: Tabs and panes', label: 'mostly as in tmux', rows: [
+        ['New tab / close tab', 'prefix c · X'],
+        ['Next / previous / by number', 'prefix n · p · 1 … 9'],
+        ['Split: side by side / stacked', 'prefix | · -'],
+        ['Move between panes / next pane', 'prefix h · j · k · l · Tab'],
+        ['Zoom / close pane', 'prefix z · x'],
+        ['Copy mode / open scrollback in editor', 'prefix [ · e'],
+        ['Pick a file, insert its path', 'prefix Ctrl+F'],
+        ['Reload config / settings / help', 'prefix r · s · ?'],
+      ]},
+    ],
+  },
 
-      { title:'Containers — Manage', label:'ps · logs · exec', rows:[
-        {desc:'List running / all containers', keys:['cmd:ps','·','cmd:ps -a'],
-         sample:'<sp>$</sp> docker ps\n<so>CONTAINER ID  IMAGE          STATUS       NAMES\nf3a2c5d1      nginx:alpine   Up 2 hours   web\n8b7e9f0a      postgres:16    Up 1 day     db</so>'},
-        {desc:'Container logs', keys:['cmd:logs'],
-         sample:'<sp>$</sp> docker logs web                <sc># all logs</sc>\n<sp>$</sp> docker logs -f --tail 50 web   <sc># follow last 50</sc>'},
-        {desc:'Exec command in running container', keys:['cmd:exec'],
-         sample:'<sp>$</sp> docker exec -it web sh           <sc># shell inside</sc>\n<sp>$</sp> docker exec db psql -U postgres   <sc># run a command</sc>'},
-        {desc:'Start / stop / restart', keys:['cmd:start','·','cmd:stop','·','cmd:restart'],
-         sample:'<sp>$</sp> docker stop web\n<sp>$</sp> docker start web\n<sp>$</sp> docker restart web'},
-        {desc:'Remove (running needs -f)', keys:['cmd:rm','·','cmd:rm -f'],
-         sample:'<sp>$</sp> docker rm web        <sc># must be stopped first</sc>\n<sp>$</sp> docker rm -f web     <sc># force-kill and remove</sc>'},
-        {desc:'Copy files to / from container', keys:['cmd:cp'],
-         sample:'<sp>$</sp> docker cp ./config.yml web:/etc/nginx/\n<sp>$</sp> docker cp web:/var/log/nginx/access.log .'},
-        {desc:'Rename container', keys:['cmd:rename'],
-         sample:'<sp>$</sp> docker rename old-name new-name'},
+  /* ===================== NEOVIM ===================== */
+  {
+    id: 'nvim', label: 'Neovim',
+    note: '<strong>Leader</strong>LazyVim\'s leader is <kbd>Space</kbd>. Press it and wait: a menu shows what comes next. Keys are for normal mode unless noted.',
+    groups: [
+      { title: 'Files and search', label: 'LazyVim', rows: [
+        ['Find a file', 'Space Space'],
+        ['Search text in the project', 'Space /'],
+        ['Search the word under the cursor', 'Space s w'],
+        ['Recent files / open buffers', 'Space f r · Space ,'],
+        ['File explorer', 'Space e'],
+        ['Projects', 'Space f p'],
+        ['Symbols of the project / reopen last search', 'Space s S · Space s R'],
+        ['Search and replace in all files', 'Space s r'],
+        ['Look up a shortcut', 'Space s k'],
+        ['In a picker: show hidden / ignored files', 'Alt+H · Alt+I'],
       ]},
-
-      { title:'Images', label:'pull · build · push', rows:[
-        {desc:'List images', keys:['cmd:images'],
-         sample:'<sp>$</sp> docker images\n<so>REPOSITORY    TAG       SIZE\nnginx         alpine    23MB\npostgres      16        425MB</so>'},
-        {desc:'Pull from registry', keys:['cmd:pull'],
-         sample:'<sp>$</sp> docker pull nginx:alpine\n<sp>$</sp> docker pull ghcr.io/user/app:v1.2'},
-        {desc:'Build image from Dockerfile', keys:['cmd:build'],
-         sample:'<sp>$</sp> docker build -t myapp:latest .\n<sp>$</sp> docker build -t myapp:v2 -f Dockerfile.prod .\n<sc># . is build context (sent to daemon)</sc>'},
-        {desc:'Tag (alias) an image', keys:['cmd:tag'],
-         sample:'<sp>$</sp> docker tag myapp:latest \\\n  ghcr.io/user/myapp:v1.0'},
-        {desc:'Push to registry', keys:['cmd:push'],
-         sample:'<sp>$</sp> docker login ghcr.io\n<sp>$</sp> docker push ghcr.io/user/myapp:v1.0'},
-        {desc:'Remove image / dangling', keys:['cmd:rmi','·','cmd:image prune'],
-         sample:'<sp>$</sp> docker rmi nginx:alpine\n<sp>$</sp> docker image prune    <sc># dangling (untagged)</sc>'},
-        {desc:'Save / load image as tar', keys:['cmd:save','·','cmd:load'],
-         sample:'<sp>$</sp> docker save myapp:latest -o myapp.tar\n<sp>$</sp> docker load -i myapp.tar'},
+      { title: 'File explorer', label: 'after Space e', rows: [
+        ['Open / close directory', 'l · h'],
+        ['New file (end with / for a directory)', 'a'],
+        ['Rename / delete', 'r · d'],
+        ['Copy / move', 'c · m'],
+        ['Show hidden / ignored files', 'H · I'],
+        ['Up one directory', 'Backspace'],
       ]},
-
-      { title:'Inspect &amp; Debug', label:'inspect · stats · top', rows:[
-        {desc:'Detailed JSON metadata', keys:['cmd:inspect'],
-         sample:'<sp>$</sp> docker inspect web\n<sp>$</sp> docker inspect -f \'{{.NetworkSettings.IPAddress}}\' web\n<sc># -f filters with Go template</sc>'},
-        {desc:'Live resource usage', keys:['cmd:stats'],
-         sample:'<sp>$</sp> docker stats\n<so>NAME    CPU%   MEM USAGE / LIMIT\nweb     0.05%  12 MiB / 8 GiB\ndb      2.1%   180 MiB / 8 GiB</so>'},
-        {desc:'Processes inside container', keys:['cmd:top'],
-         sample:'<sp>$</sp> docker top web'},
-        {desc:'Show port mappings', keys:['cmd:port'],
-         sample:'<sp>$</sp> docker port web\n<so>80/tcp -> 0.0.0.0:8080</so>'},
-        {desc:'Filesystem changes since start', keys:['cmd:diff'],
-         sample:'<sp>$</sp> docker diff web\n<so>A /var/log/nginx/access.log\nC /etc/nginx/conf.d</so>'},
-        {desc:'Image layer history', keys:['cmd:history'],
-         sample:'<sp>$</sp> docker history nginx:alpine'},
+      { title: 'Code', label: 'language server', rows: [
+        ['Go to definition / references', 'g d · g r'],
+        ['Implementation / type definition', 'g I · g y'],
+        ['Back / forward after a jump', 'Ctrl+O · Ctrl+I'],
+        ['Documentation', 'K'],
+        ['Rename symbol / rename file', 'Space c r · Space c R'],
+        ['Quick fixes', 'Space c a'],
+        ['Format', 'Space c f'],
+        ['Outline of the file', 'Space c s'],
+        ['Next / previous problem', '] d · [ d'],
+        ['Explain the problem / list all', 'Space c d · Space x x'],
+        ['Comment line / selection', 'g c c · g c'],
       ]},
-
-      { title:'Volumes', label:'persist data', rows:[
-        {desc:'List / inspect volumes', keys:['cmd:volume ls','·','cmd:volume inspect'],
-         sample:'<sp>$</sp> docker volume ls\n<sp>$</sp> docker volume inspect mydata'},
-        {desc:'Create named volume', keys:['cmd:volume create'],
-         sample:'<sp>$</sp> docker volume create mydata'},
-        {desc:'Use named volume', keys:['cmd:-v name:/path'],
-         sample:'<sp>$</sp> docker run -v mydata:/var/lib/postgresql/data postgres'},
-        {desc:'Bind mount host directory', keys:['cmd:-v $(pwd):/app'],
-         sample:'<sp>$</sp> docker run -v $(pwd):/app -w /app node:20 npm test\n<sc># changes on host visible in container instantly</sc>'},
-        {desc:'Read-only bind mount', keys:['cmd:-v src:dst:ro'],
-         sample:'<sp>$</sp> docker run -v $(pwd)/config:/etc/app:ro myapp'},
-        {desc:'Remove volume / unused', keys:['cmd:volume rm','·','cmd:volume prune'],
-         sample:'<sp>$</sp> docker volume rm mydata\n<sp>$</sp> docker volume prune    <sc># all unused</sc>'},
+      { title: 'Git', label: 'LazyVim', rows: [
+        ['Open lazygit', 'Space g g'],
+        ['Changed hunks / status', 'Space g d · Space g s'],
+        ['History of this file', 'Space g f'],
+        ['Blame this line', 'Space g b'],
+        ['Next / previous change', '] h · [ h'],
+        ['Stage / reset the hunk', 'Space g h s · Space g h r'],
+        ['Open the line on GitHub', 'Space g B'],
+        ['Open pull requests', 'Space g p'],
       ]},
-
-      { title:'Networks', label:'connect containers', rows:[
-        {desc:'List / inspect networks', keys:['cmd:network ls','·','cmd:network inspect'],
-         sample:'<sp>$</sp> docker network ls\n<so>NETWORK ID    NAME      DRIVER\nf3a2c5d1      bridge    bridge\n8b7e9f0a      mynet     bridge</so>'},
-        {desc:'Create custom bridge network', keys:['cmd:network create'],
-         sample:'<sp>$</sp> docker network create mynet\n<sc># containers on same network reach each other by name</sc>'},
-        {desc:'Connect container to network', keys:['cmd:--network','·','cmd:network connect'],
-         sample:'<sp>$</sp> docker run -d --network=mynet --name db postgres\n<sp>$</sp> docker run --network=mynet alpine ping db\n<sc># resolves "db" via Docker DNS</sc>'},
-        {desc:'Disconnect / remove network', keys:['cmd:network disconnect','·','cmd:network rm'],
-         sample:'<sp>$</sp> docker network disconnect mynet web\n<sp>$</sp> docker network rm mynet'},
+      { title: 'Tests', label: 'neotest', rows: [
+        ['Run the nearest / the file / all', 'Space t r · t · T'],
+        ['Run the last one again', 'Space t l'],
+        ['Summary / output', 'Space t s · o'],
+        ['Rerun on every change', 'Space t w'],
       ]},
-
-      { title:'Compose', label:'multi-container apps', rows:[
-        {desc:'Start services (background)', keys:['cmd:compose up -d'],
-         sample:'<sp>$</sp> docker compose up -d\n<sp>$</sp> docker compose up -d --build  <sc># rebuild images</sc>'},
-        {desc:'Stop &amp; remove services', keys:['cmd:compose down'],
-         sample:'<sp>$</sp> docker compose down              <sc># stop + remove</sc>\n<sp>$</sp> docker compose down -v           <sc># also remove volumes</sc>'},
-        {desc:'List services / view logs', keys:['cmd:compose ps','·','cmd:compose logs'],
-         sample:'<sp>$</sp> docker compose ps\n<sp>$</sp> docker compose logs -f web    <sc># follow one service</sc>'},
-        {desc:'Exec into a service', keys:['cmd:compose exec'],
-         sample:'<sp>$</sp> docker compose exec web sh\n<sp>$</sp> docker compose exec db psql -U postgres'},
-        {desc:'Restart / pull / build', keys:['cmd:restart','·','cmd:pull','·','cmd:build'],
-         sample:'<sp>$</sp> docker compose restart web\n<sp>$</sp> docker compose pull           <sc># refresh images</sc>\n<sp>$</sp> docker compose build --no-cache'},
-        {desc:'Run one-off command in new container', keys:['cmd:compose run'],
-         sample:'<sp>$</sp> docker compose run --rm web npm test\n<sc># temporary container, removed after</sc>'},
-        {desc:'Use a non-default file', keys:['cmd:-f compose.yml'],
-         sample:'<sp>$</sp> docker compose -f compose.prod.yml up -d'},
+      { title: 'Buffers and windows', label: 'layout', rows: [
+        ['Previous / next buffer', 'H · L'],
+        ['Close buffer / all others', 'Space b d · Space b o'],
+        ['Switch to the last buffer', 'Space `'],
+        ['Split right / below', 'Space | · Space -'],
+        ['Move between windows', 'Ctrl+H · J · K · L'],
+        ['Resize', 'Ctrl+← · → · ↑ · ↓'],
+        ['Close window / zoom', 'Space w d · Space w m'],
+        ['Terminal', 'Space f t · Ctrl+/'],
       ]},
-
-      { title:'Cleanup', label:'reclaim disk space', rows:[
-        {desc:'Show disk usage', keys:['cmd:system df'],
-         sample:'<sp>$</sp> docker system df\n<so>TYPE          TOTAL  ACTIVE  SIZE     RECLAIMABLE\nImages        47     12      8.2GB    6.1GB\nContainers    18     3       1.2GB    980MB\nVolumes       9      2       2.3GB    1.8GB</so>'},
-        {desc:'Prune everything unused (careful!)', keys:['cmd:system prune'],
-         sample:'<sp>$</sp> docker system prune          <sc># containers, networks, dangling images</sc>\n<sp>$</sp> docker system prune -a        <sc># also unused images</sc>\n<sp>$</sp> docker system prune -a --volumes   <sc># nuclear option</sc>'},
-        {desc:'Prune individual types', keys:['cmd:image','·','cmd:container','·','cmd:volume','·','cmd:network'],
-         sample:'<sp>$</sp> docker image prune\n<sp>$</sp> docker container prune\n<sp>$</sp> docker volume prune\n<sp>$</sp> docker network prune'},
-        {desc:'Remove all stopped containers', keys:['cmd:rm $(docker ps -aq)'],
-         sample:'<sp>$</sp> docker rm $(docker ps -aq)\n<sc># or:</sc>\n<sp>$</sp> docker container prune -f'},
+      { title: 'Save, quit, manage', label: 'LazyVim', rows: [
+        ['Save', 'Ctrl+S'],
+        ['Quit all', 'Space q q'],
+        ['Restore the last session here', 'Space q s'],
+        ['Quit without saving', '`:qa!`'],
+        ['Plugins / language servers', 'Space l · Space c m'],
+        ['Optional LazyVim features', '`:LazyExtras`'],
+        ['Check the installation', '`:checkhealth`'],
+        ['Toggle wrap / spelling / autoformat', 'Space u w · u s · u f'],
       ]},
-
-      { title:'Dockerfile Cheatsheet', label:'image recipe', rows:[
-        {desc:'Common instructions', keys:[],
-         sample:'<sc># base image to start from</sc>\nFROM node:20-alpine\n\n<sc># metadata</sc>\nLABEL maintainer="lukas@example.com"\n\n<sc># env vars (build-time and runtime)</sc>\nARG BUILD_VERSION\nENV NODE_ENV=production PORT=3000\n\n<sc># set working dir (creates if missing)</sc>\nWORKDIR /app\n\n<sc># copy files from build context into image</sc>\nCOPY package*.json ./\nRUN npm ci --omit=dev\nCOPY . .\n\n<sc># declare port (informational)</sc>\nEXPOSE 3000\n\n<sc># run as non-root</sc>\nUSER node\n\n<sc># default command (overridable at run)</sc>\nCMD ["node", "server.js"]\n\n<sc># vs ENTRYPOINT — fixed, with CMD as default args</sc>\nENTRYPOINT ["node"]\nCMD ["server.js"]'},
-        {desc:'Multi-stage build', keys:[],
-         sample:'<sc># stage 1: build</sc>\nFROM node:20 AS builder\nWORKDIR /app\nCOPY . .\nRUN npm ci &amp;&amp; npm run build\n\n<sc># stage 2: tiny runtime</sc>\nFROM nginx:alpine\nCOPY --from=builder /app/dist /usr/share/nginx/html\n<sc># final image only contains nginx + dist/</sc>'},
+      { title: 'Modes', label: 'basics', rows: [
+        ['Insert before / after the cursor', 'i · a'],
+        ['Insert at line start / end', 'I · A'],
+        ['New line below / above', 'o · O'],
+        ['Select characters / lines / block', 'v · V · Ctrl+V'],
+        ['Back to normal mode', 'Esc'],
       ]},
-    ]
+      { title: 'Moving', label: 'motions', rows: [
+        ['Left / down / up / right', 'h · j · k · l'],
+        ['Word forward / back / end', 'w · b · e'],
+        ['Line start / first text / end', '0 · ^ · $'],
+        ['File start / end / line 42', 'g g · G · 4 2 G'],
+        ['Half a page down / up', 'Ctrl+D · Ctrl+U'],
+        ['Jump anywhere on screen', 's', '# type s, two letters, then the label that appears'],
+        ['To a character on the line / before it', 'f x · t x', '# ; goes to the next one, a comma to the previous one'],
+        ['Matching bracket', '%'],
+        ['Last edit', 'g ;'],
+        ['Center the line', 'z z'],
+      ]},
+      { title: 'Editing', label: 'operator + motion', rows: [
+        ['Delete / change / copy + motion', 'd · c · y', 'dw    delete a word\nc$    change to the end of the line\ny3j   copy this line and three below'],
+        ['Whole line', 'd d · c c · y y'],
+        ['Paste after / before', 'p · P'],
+        ['Go through older copies after pasting', '[ y · ] y'],
+        ['Copy history', 'Space p'],
+        ['Undo / redo', 'u · Ctrl+R'],
+        ['Repeat the last change', '.'],
+        ['Indent / outdent', '> > · < <'],
+        ['Move the line down / up', 'Alt+J · Alt+K'],
+        ['Number, date or true/false up / down', 'Ctrl+A · Ctrl+X'],
+      ]},
+      { title: 'Text objects', label: 'after d · c · y · v', rows: [
+        ['Word: inner / with space', 'i w · a w'],
+        ['In quotes / brackets', 'i " · i ( · i {', 'ci"   change the text in quotes\nda(   delete including the parentheses'],
+        ['Function / class', 'i f · i c'],
+        ['Paragraph / HTML tag', 'i p · i t'],
+      ]},
+      { title: 'Find and replace', label: 'in the file', rows: [
+        ['Search forward / back', '/ · ?'],
+        ['Next / previous match', 'n · N'],
+        ['Word under the cursor', '*'],
+        ['Replace all, asking each time', '`:%s/old/new/gc`'],
+        ['Clear the highlight', 'Esc'],
+      ]},
+      { title: 'Macros and marks', label: 'repeat · return', rows: [
+        ['Record into a / stop', 'q a · q'],
+        ['Play a / repeat', '@ a · @ @'],
+        ['Set mark a / go to it', "m a · ' a"],
+        ['Registers / marks', 'Space s " · Space s m'],
+      ]},
+    ],
   },
 
   /* ===================== GIT ===================== */
   {
     id: 'git', label: 'Git',
-    note: '<strong>Prefix</strong>Every command shown is prefixed with <kbd>git</kbd>. The full form appears in each sample below.',
+    note: '<strong>Set up</strong>A pull rebases and stashes your changes meanwhile, the first push creates the branch on GitHub, and a fetch drops deleted branches. The short forms such as <kbd>gst</kbd> are Oh My Zsh aliases.',
     groups: [
-      { title:'Config — Identity', label:'name · email', rows:[
-        {desc:'Set name globally', keys:['cmd:config --global user.name'],
-         sample:'<sp>$</sp> git config --global user.name "Lukas Schmidt"'},
-        {desc:'Set email globally', keys:['cmd:config --global user.email'],
-         sample:'<sp>$</sp> git config --global user.email "lukas@example.com"'},
-        {desc:'Override locally for this repo', keys:['cmd:config --local user.email'],
-         sample:'<sp>$</sp> cd ~/projects/work-app\n<sp>$</sp> git config --local user.email "lukas@company.com"'},
-        {desc:'Show value with origin', keys:['cmd:config --show-origin'],
-         sample:'<sp>$</sp> git config --show-origin user.email\n<so>file:.git/config    lukas@company.com</so>'},
-        {desc:'Unset a value', keys:['cmd:config --unset'],
-         sample:'<sp>$</sp> git config --local --unset user.email'},
+      { title: 'Every day', label: 'alias · command', rows: [
+        ['Status', '`gst` · `git status`'],
+        ['Changes: not staged / staged', '`gd` · `gds`', '# n and N jump between files (delta)'],
+        ['Stage files / everything', '`ga file` · `gaa`'],
+        ['Stage piece by piece', '`git add -p`'],
+        ['Commit with a message', '`gcmsg "message"`'],
+        ['Add to the last commit', '`gcn!`', '# git commit --amend --no-edit; not after a push'],
+        ['Pull / push', '`gl` · `gp`'],
+        ['History as a graph', '`glog` · `gloga`'],
       ]},
-
-      { title:'Config — Defaults', label:'editor · branch · alias', rows:[
-        {desc:'List all (with source)', keys:['cmd:config --list'],
-         sample:'<sp>$</sp> git config --list --show-origin\n<so>file:~/.gitconfig  user.name=Lukas\nfile:.git/config   core.editor=nvim</so>'},
-        {desc:'Default editor', keys:['cmd:core.editor'],
-         sample:'<sp>$</sp> git config --global core.editor "nvim"'},
-        {desc:'Default branch name', keys:['cmd:init.defaultBranch'],
-         sample:'<sp>$</sp> git config --global init.defaultBranch main'},
-        {desc:'Pull rebases by default', keys:['cmd:pull.rebase'],
-         sample:'<sp>$</sp> git config --global pull.rebase true'},
-        {desc:'Define alias', keys:['cmd:alias.&lt;name&gt;'],
-         sample:'<sp>$</sp> git config --global alias.lg \\\n  "log --oneline --graph --all"'},
-        {desc:'Edit ~/.gitconfig', keys:['cmd:config --global --edit'],
-         sample:'<sp>$</sp> git config --global --edit\n<sc># opens ~/.gitconfig in your $EDITOR</sc>'},
+      { title: 'lazygit', label: 'terminal UI', rows: [
+        ['Start it / from Neovim', '`lazygit` · Space g g'],
+        ['Stage a file / all', 'Space · a'],
+        ['Stage single lines', 'Enter'],
+        ['Commit / amend', 'c · A'],
+        ['Push / pull', 'P · p'],
+        ['Discard changes', 'd'],
+        ['Branch: check out / new / rebase onto', 'Space · n · r'],
+        ['Commit: squash / reword / drop', 's · r · d'],
+        ['Commit: copy / paste (cherry-pick)', 'C · V'],
+        ['Undo', 'z'],
+        ['All keys for this panel', '?'],
       ]},
-
-      { title:'Setup &amp; Inspect', label:'init · status · log', rows:[
-        {desc:'Init / clone', keys:['cmd:init','·','cmd:clone'],
-         sample:'<sp>$</sp> git init                          <sc># start a new repo here</sc>\n<sp>$</sp> git clone git@github.com:user/repo.git'},
-        {desc:'Status (short)', keys:['cmd:status -sb'],
-         sample:'<sp>$</sp> git status -sb\n<so>## main...origin/main\n M README.md\n?? new.txt</so>'},
-        {desc:'Log graph', keys:['cmd:log --oneline --graph --all'],
-         sample:'<sp>$</sp> git log --oneline --graph --all\n<so>* a1b2c3d (HEAD -> feat/x) add tests\n* d4e5f6a (main) initial commit</so>'},
-        {desc:'Diff working / staged', keys:['cmd:diff','·','cmd:diff --staged'],
-         sample:'<sp>$</sp> git diff src/main.py\n<sp>$</sp> git diff --staged   <sc># what will commit</sc>'},
-        {desc:'Diff between branches / commits', keys:['cmd:diff a..b'],
-         sample:'<sp>$</sp> git diff main..feat/login\n<sp>$</sp> git diff HEAD~3 HEAD'},
-        {desc:'Show a commit (or file at commit)', keys:['cmd:show'],
-         sample:'<sp>$</sp> git show a1b2c3d\n<sp>$</sp> git show HEAD~2:src/main.py'},
-        {desc:'Blame', keys:['cmd:blame file'],
-         sample:'<sp>$</sp> git blame -L 40,60 src/main.py'},
+      { title: 'Branches', label: 'switch · rebase', rows: [
+        ['Create and switch', '`gswc name`'],
+        ['Switch / to main / to the last one', '`gsw name` · `gswm` · `gsw -`'],
+        ['List, including remote ones', '`git branch -a`'],
+        ['Delete: merged / regardless', '`git branch -d x` · `-D x`'],
+        ['Rebase onto main', '`git rebase main`'],
+        ['Edit the last 5 commits', '`git rebase -i HEAD~5`'],
+        ['After a conflict: continue / give up', '`grbc` · `grba`', '# solved conflicts are remembered and replayed (rerere)'],
+        ['Merge into this branch', '`git merge name`'],
       ]},
-
-      { title:'Stage &amp; Commit', label:'add · commit', rows:[
-        {desc:'Stage file(s)', keys:['cmd:add &lt;file&gt;'],
-         sample:'<sp>$</sp> git add src/main.py README.md'},
-        {desc:'Stage everything', keys:['cmd:add -A'],
-         sample:'<sp>$</sp> git add -A\n<sc># stages new, modified, AND deleted files\n# across the whole working tree</sc>'},
-        {desc:'Stage hunk-by-hunk', keys:['cmd:add -p'],
-         sample:'<sp>$</sp> git add -p src/main.py  <sc># y/n per hunk</sc>'},
-        {desc:'Commit with message', keys:['cmd:commit -m'],
-         sample:'<sp>$</sp> git commit -m "fix: handle empty input"'},
-        {desc:'Stage tracked &amp; commit', keys:['cmd:commit -am'],
-         sample:'<sp>$</sp> git commit -am "refactor: extract validation"'},
-        {desc:'Amend last commit', keys:['cmd:commit --amend'],
-         sample:'<sp>$</sp> git commit --amend --no-edit'},
-        {desc:'Unstage / discard', keys:['cmd:restore --staged','·','cmd:restore'],
-         sample:'<sp>$</sp> git restore --staged main.py   <sc># keep edits, unstage</sc>\n<sp>$</sp> git restore main.py            <sc># revert to HEAD</sc>'},
-        {desc:'Remove untracked files', keys:['cmd:clean -fd'],
-         sample:'<sp>$</sp> git clean -nfd      <sc># dry run first!</sc>\n<sp>$</sp> git clean -fd'},
+      { title: 'Looking around', label: 'log · blame', rows: [
+        ['Differences between branches', '`git diff main...HEAD`', '# three dots: only what this branch added'],
+        ['History of a file with changes', '`git log -p file`'],
+        ['When was this text added or removed', '`git log -S "text"`'],
+        ['Show a commit / an old file', '`git show sha` · `sha:file`'],
+        ['Who changed these lines', '`git blame -L 40,60 file`'],
       ]},
-
-      { title:'Branches', label:'branch · switch', rows:[
-        {desc:'List branches (incl. remote)', keys:['cmd:branch -a'],
-         sample:'<sp>$</sp> git branch -a\n<so>* main\n  feat/login\n  remotes/origin/main\n  remotes/origin/feat/login</so>'},
-        {desc:'Create + switch', keys:['cmd:switch -c name'],
-         sample:'<sp>$</sp> git switch -c feat/profile'},
-        {desc:'Switch existing', keys:['cmd:switch name'],
-         sample:'<sp>$</sp> git switch main\n<sp>$</sp> git switch -    <sc># back to previous branch</sc>'},
-        {desc:'Rename current', keys:['cmd:branch -m new'],
-         sample:'<sp>$</sp> git branch -m feat/profile'},
-        {desc:'Delete (safe / force)', keys:['cmd:branch -d','·','cmd:branch -D'],
-         sample:'<sp>$</sp> git branch -d feat/old        <sc># refuses if unmerged</sc>\n<sp>$</sp> git branch -D feat/abandoned  <sc># force delete</sc>'},
-        {desc:'Merge into current', keys:['cmd:merge name'],
-         sample:'<sp>$</sp> git switch main\n<sp>$</sp> git merge --no-ff feat/login'},
-        {desc:'Rebase onto branch', keys:['cmd:rebase main'],
-         sample:'<sp>$</sp> git switch feat/login\n<sp>$</sp> git rebase main'},
-        {desc:'Interactive rebase last N', keys:['cmd:rebase -i HEAD~5'],
-         sample:'<sp>$</sp> git rebase -i HEAD~5\n<sc># mark commits: pick / reword / squash / drop</sc>'},
+      { title: 'Undo', label: 'restore · reset · reflog', rows: [
+        ['Unstage', '`git restore --staged file`'],
+        ['Discard changes in a file', '`git restore file`'],
+        ['Take back the last commit, keep changes', '`git reset HEAD~1`'],
+        ['Undo a pushed commit with a new one', '`git revert sha`'],
+        ['Drop everything since the last commit', '`git reset --hard`'],
+        ['Find lost commits', '`git reflog`', '$ git switch -c rescue HEAD@{2}'],
+        ['Delete untracked files: preview / do it', '`git clean -nd` · `-fd`'],
+        ['Fold staged fixes into the right commits', '`git absorb --and-rebase`'],
       ]},
-
-      { title:'Remote &amp; Sync', label:'fetch · pull · push', rows:[
-        {desc:'List / add remote', keys:['cmd:remote -v','·','cmd:remote add'],
-         sample:'<sp>$</sp> git remote add origin git@github.com:u/r.git'},
-        {desc:'Fetch / pull', keys:['cmd:fetch','·','cmd:pull'],
-         sample:'<sp>$</sp> git fetch --all --prune\n<sp>$</sp> git pull --rebase'},
-        {desc:'Push current', keys:['cmd:push'],
-         sample:'<sp>$</sp> git push'},
-        {desc:'Push + set upstream', keys:['cmd:push -u origin name'],
-         sample:'<sp>$</sp> git push -u origin feat/login'},
-        {desc:'Force push (safe)', keys:['cmd:push --force-with-lease'],
-         sample:'<sp>$</sp> git push --force-with-lease\n<sc># aborts if remote moved unexpectedly</sc>'},
-        {desc:'Sync &amp; clean stale branches', keys:['cmd:fetch --prune'],
-         sample:'<sp>$</sp> git fetch --all --prune\n<sc># removes refs to branches deleted on remote</sc>'},
+      { title: 'Remote', label: 'fetch · push', rows: [
+        ['Fetch only', '`git fetch`'],
+        ['Push after a rebase', '`git push --force-with-lease`', '# refuses if someone else pushed meanwhile'],
+        ['Delete a branch on GitHub', '`git push origin --delete name`'],
+        ['Take over one commit', '`git cherry-pick sha`'],
       ]},
-
-      { title:'Undo &amp; Recover', label:'reset · revert · reflog', rows:[
-        {desc:'Soft reset (keep staged)', keys:['cmd:reset --soft HEAD~1'],
-         sample:'<sp>$</sp> git reset --soft HEAD~1\n<sc># commit undone, all changes still staged</sc>'},
-        {desc:'Mixed reset', keys:['cmd:reset HEAD~1'],
-         sample:'<sp>$</sp> git reset HEAD~1\n<sc># commit undone, changes unstaged but kept</sc>'},
-        {desc:'Hard reset (danger)', keys:['cmd:reset --hard'],
-         sample:'<sp>$</sp> git reset --hard origin/main'},
-        {desc:'Revert (new commit)', keys:['cmd:revert sha'],
-         sample:'<sp>$</sp> git revert a1b2c3d\n<sc># makes a NEW commit that undoes the changes</sc>'},
-        {desc:'HEAD movement log', keys:['cmd:reflog'],
-         sample:'<sp>$</sp> git reflog\n<so>a1b2c3d HEAD@{0}: reset: moving to HEAD~1\nd4e5f6a HEAD@{1}: commit: add tests</so>'},
-        {desc:'Cherry-pick', keys:['cmd:cherry-pick sha'],
-         sample:'<sp>$</sp> git cherry-pick d4e5f6a\n<sc># applies one commit from elsewhere onto current</sc>'},
+      { title: 'GitHub', label: 'gh', rows: [
+        ['Clone a repository', '`gh repo clone owner/repo`'],
+        ['Open a pull request', '`gh pr create`'],
+        ['Check out a pull request', '`gh pr checkout 12`'],
+        ['Look at it in the browser', '`gh pr view --web`'],
+        ['Wait for the checks', '`gh pr checks --watch`'],
+        ['Issues', '`gh issue list` · `gh issue create`'],
       ]},
-
-      { title:'Stash &amp; Tag', label:'temp · permanent', rows:[
-        {desc:'Stash changes', keys:['cmd:stash'],
-         sample:'<sp>$</sp> git stash push -m "wip: parser"'},
-        {desc:'List', keys:['cmd:stash list'],
-         sample:'<sp>$</sp> git stash list\n<so>stash@{0}: On main: wip: refactor parser\nstash@{1}: On feat/x: WIP</so>'},
-        {desc:'Pop / apply', keys:['cmd:stash pop','·','cmd:stash apply'],
-         sample:'<sp>$</sp> git stash pop          <sc># most recent, then drop</sc>\n<sp>$</sp> git stash apply stash@{1}'},
-        {desc:'Annotated tag', keys:['cmd:tag -a v1.0 -m "msg"'],
-         sample:'<sp>$</sp> git tag -a v1.0.0 -m "first stable"\n<sp>$</sp> git push origin v1.0.0'},
-        {desc:'Push tags', keys:['cmd:push --tags'],
-         sample:'<sp>$</sp> git push --tags    <sc># push all local tags</sc>'},
+      { title: 'Notebooks', label: 'nbdime', rows: [
+        ['Readable diff of .ipynb files', '`git diff`', '# code and outputs, images as one line'],
+        ['The raw JSON instead', '`git diff --no-textconv`'],
+        ['Compare in the browser, with images', '`nbdiff-web a.ipynb b.ipynb`'],
+        ['Changes since the last commit', '`nbdiff-web`'],
+        ['Print a notebook', '`nbshow file.ipynb`'],
       ]},
-
-      { title:'Worktree &amp; Submodule', label:'parallel · nested', rows:[
-        {desc:'Add a worktree (parallel checkout)', keys:['cmd:worktree add'],
-         sample:'<sp>$</sp> git worktree add ../app-feat feat/login\n<sc># work on two branches at once, no stashing</sc>'},
-        {desc:'List worktrees', keys:['cmd:worktree list'],
-         sample:'<sp>$</sp> git worktree list\n<so>/home/lukas/app          a1b2c3d [main]\n/home/lukas/app-feat     d4e5f6a [feat/login]</so>'},
-        {desc:'Remove worktree', keys:['cmd:worktree remove'],
-         sample:'<sp>$</sp> git worktree remove ../app-feat'},
-        {desc:'Init / update submodules', keys:['cmd:submodule update'],
-         sample:'<sp>$</sp> git submodule update --init --recursive'},
+      { title: 'Stash, tags, worktrees', label: 'side work', rows: [
+        ['Put changes aside', '`git stash -u`', '# -u includes new files'],
+        ['Get them back / list', '`git stash pop` · `list`'],
+        ['Tag and push it', '`git tag -a v1.0 -m "…"`', '$ git push origin v1.0'],
+        ['Second checkout next to this one', '`git worktree add ../x branch`'],
+        ['List / remove worktrees', '`git worktree list` · `remove ../x`'],
       ]},
-
-      { title:'Bisect', label:'find regression', rows:[
-        {desc:'Start the search', keys:['cmd:bisect start'],
-         sample:'<sp>$</sp> git bisect start    <sc># begin a bisect session</sc>'},
-        {desc:'Mark current as bad / good', keys:['cmd:bisect bad','·','cmd:bisect good'],
-         sample:'<sp>$</sp> git bisect start\n<sp>$</sp> git bisect bad           <sc># current commit is broken</sc>\n<sp>$</sp> git bisect good v1.2.0   <sc># this one worked</sc>\n<sc># git checks out midpoint; test, repeat:</sc>\n<sp>$</sp> git bisect good   <sc># or "bad"</sc>'},
-        {desc:'End the search', keys:['cmd:bisect reset'],
-         sample:'<sp>$</sp> git bisect reset    <sc># return to original HEAD</sc>'},
+      { title: 'Find the commit that broke it', label: 'bisect', rows: [
+        ['Start with a bad and a good commit', '`git bisect start`', '$ git bisect start HEAD v1.0\n# test, then say which it is:\n$ git bisect good      # or: git bisect bad'],
+        ['Let a command decide', '`git bisect run pytest`'],
+        ['Finish', '`git bisect reset`'],
       ]},
-    ]
+      { title: 'Per repository', label: 'setup', rows: [
+        ['Different email for one repository', '`git config user.email x`'],
+        ['Where a setting comes from', '`git config --show-origin -l`'],
+        ['Turn on the commit hooks', '`pre-commit install`'],
+        ['Check all files now', '`pre-commit run --all-files`'],
+        ['Keep large files in Git LFS', '`git lfs track "*.bin"`'],
+      ]},
+    ],
   },
 
-  /* ===================== TMUX ===================== */
+  /* ===================== DOCKER ===================== */
   {
-    id: 'tmux', label: 'Tmux',
-    note: '<strong>Prefix</strong>Default is <kbd>Ctrl</kbd>+<kbd>B</kbd>. Every shortcut below is pressed after releasing the prefix.',
+    id: 'docker', label: 'Docker',
+    note: '<strong>This machine</strong>No GPU, so images run on the CPU. Logs are limited to about 100 MB per container.',
     groups: [
-      { title:'Sessions', label:'long-lived', rows:[
-        {desc:'New named session', keys:['cmd:tmux new -s name'],
-         sample:'<sp>$</sp> tmux new -s work'},
-        {desc:'Attach last / named', keys:['cmd:tmux a','·','cmd:a -t name']},
-        {desc:'List sessions', keys:['cmd:tmux ls'],
-         sample:'<sp>$</sp> tmux ls\n<so>work: 3 windows\nssh:  1 window</so>'},
-        {desc:'Detach', keys:['k:prefix','+','k:d']},
-        {desc:'Session chooser', keys:['k:prefix','+','k:s']},
-        {desc:'Rename session', keys:['k:prefix','+','k:$']},
-        {desc:'Kill server / session', keys:['cmd:tmux kill-server'],
-         sample:'<sp>$</sp> tmux kill-server          <sc># end ALL sessions</sc>\n<sp>$</sp> tmux kill-session -t work <sc># just one</sc>'},
+      { title: 'Machine learning', label: 'Jupyter · PyTorch', rows: [
+        ['Jupyter with PyTorch in this directory', '', '$ docker run --rm -it -p 127.0.0.1:8888:8888 \\\n    -v "$PWD":/home/jovyan/work \\\n    quay.io/jupyter/pytorch-notebook\n# then open the http://127.0.0.1:8888/… link it prints'],
+        ['Same without PyTorch', '', '# replace the image: quay.io/jupyter/scipy-notebook'],
+        ['DataLoader fails with "bus error"', '`--shm-size=4g`', '# workers share data through /dev/shm, 64 MB by default'],
+        ['Files owned by you, not by root', '`-u $(id -u):$(id -g)`'],
+        ['Limit CPU and memory', '`--cpus 4 --memory 8g`'],
       ]},
-
-      { title:'Windows', label:'tabs', rows:[
-        {desc:'Create', keys:['k:prefix','+','k:c']},
-        {desc:'Next / previous', keys:['k:prefix','+','k:n','·','k:p']},
-        {desc:'Jump to N', keys:['k:prefix','+','k:0','…','k:9']},
-        {desc:'Last active', keys:['k:prefix','+','k:l']},
-        {desc:'Window chooser', keys:['k:prefix','+','k:w']},
-        {desc:'Rename / kill', keys:['k:prefix','+','k:,','·','k:&amp;']},
-        {desc:'Find by name', keys:['k:prefix','+','k:f']},
+      { title: 'Run', label: 'docker run', rows: [
+        ['Try something, delete it afterwards', '`docker run --rm -it image bash`'],
+        ['In the background with a name', '`docker run -d --name web image`'],
+        ['Publish a port, only on this machine', '`-p 127.0.0.1:8080:80`', '# host:container; without 127.0.0.1 the network can reach it'],
+        ['Mount the current directory', '`-v "$PWD":/app -w /app`'],
+        ['Environment variable / file', '`-e NAME=value` · `--env-file .env`'],
+        ['Start again after a reboot', '`--restart unless-stopped`'],
       ]},
-
-      { title:'Panes — Splits', label:'divide', rows:[
-        {desc:'Split horizontal', keys:['k:prefix','+','k:"']},
-        {desc:'Split vertical', keys:['k:prefix','+','k:%']},
-        {desc:'Close pane', keys:['k:prefix','+','k:x']},
-        {desc:'Toggle zoom', keys:['k:prefix','+','k:z']},
-        {desc:'Pane → window', keys:['k:prefix','+','k:!']},
-        {desc:'Cycle layouts', keys:['k:prefix','+','k:Space']},
-        {desc:'Move pane to other window', keys:['cmd:join-pane -t :N'],
-         sample:'<sc># in command prompt (prefix + :)</sc>\n:join-pane -t :2     <sc># move to window 2</sc>'},
+      { title: 'Containers', label: 'manage', rows: [
+        ['Terminal UI for everything here', '`lazydocker`'],
+        ['Running / all', '`docker ps` · `docker ps -a`'],
+        ['Shell inside', '`docker exec -it web bash`', '# no bash in the image? use sh'],
+        ['Follow the log', '`docker logs -f --tail 50 web`'],
+        ['Stop / start / remove', '`docker stop` · `start` · `rm -f`'],
+        ['Copy files in or out', '`docker cp web:/path .`'],
+        ['CPU and memory use', '`docker stats`'],
+        ['All settings of a container', '`docker inspect web | jq`'],
       ]},
-
-      { title:'Panes — Navigate', label:'focus', rows:[
-        {desc:'Move (arrows)', keys:['k:prefix','+','k:←','k:↓','k:↑','k:→']},
-        {desc:'Cycle / last', keys:['k:prefix','+','k:o','·','k:;']},
-        {desc:'Show pane numbers', keys:['k:prefix','+','k:q']},
-        {desc:'Swap (rotate)', keys:['k:prefix','+','k:{','·','k:}']},
-        {desc:'Resize (hold + arrow)', keys:['k:prefix','+','k:Ctrl','+','k:↑↓←→']},
-        {desc:'Sync — type into all panes', keys:['cmd:setw synchronize-panes'],
-         sample:'<sc># toggle on/off (in command prompt):</sc>\n:setw synchronize-panes'},
+      { title: 'Images', label: 'build · check', rows: [
+        ['Build from ./Dockerfile', '`docker build -t app .`'],
+        ['Build with full output, no cache', '`--progress=plain --no-cache`'],
+        ['Check a Dockerfile', '`hadolint Dockerfile`'],
+        ['What makes an image large', '`dive app`'],
+        ['List / remove', '`docker images` · `docker rmi app`'],
+        ['Get the newest version', '`docker pull image`'],
+        ['Push to GitHub', '', '$ docker login ghcr.io\n$ docker tag app ghcr.io/user/app:1.0\n$ docker push ghcr.io/user/app:1.0'],
       ]},
-
-      { title:'Copy &amp; Scroll', label:'copy mode', rows:[
-        {desc:'Enter copy mode', keys:['k:prefix','+','k:[']},
-        {desc:'Move (vi keys)', keys:['k:h','k:j','k:k','k:l']},
-        {desc:'Select / copy', keys:['k:Space','·','k:Enter']},
-        {desc:'Search back / fwd', keys:['k:?','·','k:/']},
-        {desc:'Paste / exit', keys:['k:prefix','+','k:]','·','k:q']},
+      { title: 'Compose', label: 'several containers', rows: [
+        ['Start / rebuild and start', '`docker compose up -d` · `--build`'],
+        ['Stop / delete data as well', '`docker compose down` · `-v`'],
+        ['Status / logs', '`docker compose ps` · `logs -f`'],
+        ['Shell in a service', '`docker compose exec app bash`'],
+        ['One-off command', '`docker compose run --rm app pytest`'],
+        ['Update on code changes', '`docker compose watch`', '# needs a develop: section in the compose file'],
+        ['Show the final configuration', '`docker compose config`'],
       ]},
-
-      { title:'Misc', label:'help · reload', rows:[
-        {desc:'All key bindings', keys:['k:prefix','+','k:?']},
-        {desc:'Command prompt', keys:['k:prefix','+','k::']},
-        {desc:'Reload config', keys:['cmd::source ~/.tmux.conf'],
-         sample:'<sc># press prefix + : then type the command</sc>\n:source-file ~/.tmux.conf'},
-        {desc:'Show all options', keys:['cmd::show-options -g']},
-        {desc:'Clock', keys:['k:prefix','+','k:t']},
+      { title: 'Volumes and networks', label: 'data · names', rows: [
+        ['Named volume', '`-v data:/path`'],
+        ['List / remove volumes', '`docker volume ls` · `rm data`'],
+        ['Network where names resolve', '`docker network create net`', '$ docker run -d --network net --name db postgres:18-trixie\n# other containers in "net" reach it as "db"'],
+        ['Reach a service on this machine', '`--add-host host.docker.internal:host-gateway`'],
       ]},
-    ]
+      { title: 'PostgreSQL 18', label: 'ready to paste', rows: [
+        ['Start with a persistent volume', '', '$ docker run -d --name db \\\n    -p 127.0.0.1:5432:5432 \\\n    -e POSTGRES_PASSWORD=dev \\\n    -v pgdata:/var/lib/postgresql \\\n    postgres:18-trixie\n# up to version 17 the path was /var/lib/postgresql/data'],
+        ['Connect', '`psql -h localhost -U postgres`'],
+        ['Dump / restore', '', '$ docker exec db pg_dump -U postgres app > app.sql\n$ docker exec -i db psql -U postgres app < app.sql'],
+      ]},
+      { title: 'Clean up', label: 'disk space', rows: [
+        ['What uses the space', '`docker system df`'],
+        ['Untagged images', '`docker image prune`'],
+        ['Build cache', '`docker builder prune`'],
+        ['Stopped containers', '`docker container prune`'],
+        ['All of these plus every unused image', '`docker system prune -a`', '# --volumes would delete unused data as well'],
+      ]},
+      { title: 'Dockerfile for Python', label: 'uv · cached layers', rows: [
+        ['Dependencies first, code last', '', 'FROM python:3.14-slim\nCOPY --from=ghcr.io/astral-sh/uv:0.14 /uv /usr/local/bin/uv\nWORKDIR /app\n\n# this layer is only rebuilt when the dependencies change\nCOPY pyproject.toml uv.lock ./\nRUN uv sync --locked --no-dev --no-install-project\n\nCOPY . .\nCMD ["uv", "run", "--no-sync", "main.py"]'],
+        ['Keep junk out of the image', '`.dockerignore`', '.git\n.venv\n__pycache__\ndata/'],
+      ]},
+    ],
   },
 
-  /* ===================== NEOVIM ===================== */
+  /* ===================== LANGUAGES ===================== */
   {
-    id: 'nvim', label: 'Neovim · LazyVim',
-    note: '<strong>Leader</strong>LazyVim\'s leader is <kbd>Space</kbd>. Pause after pressing — which-key reveals options. <span class="mode-pill mode-n">N</span>ormal <span class="mode-pill mode-i">I</span>nsert <span class="mode-pill mode-v">V</span>isual <span class="mode-pill mode-c">C</span>md.',
+    id: 'lang', label: 'Languages',
+    note: '<strong>Python</strong>uv replaces pip, venv, pyenv and pipx. Nothing needs to be activated: <kbd>uv run</kbd> uses the environment of the project.',
     groups: [
-      { title:'Modes &amp; Survival', label:'enter · escape · save', rows:[
-        {desc:'Insert before / after <span class="mode-pill mode-n">N</span>', keys:['k:i','·','k:a']},
-        {desc:'Start / end of line <span class="mode-pill mode-n">N</span>', keys:['k:I','·','k:A']},
-        {desc:'New line below / above <span class="mode-pill mode-n">N</span>', keys:['k:o','·','k:O']},
-        {desc:'Visual / line / block <span class="mode-pill mode-n">N</span>', keys:['k:v','·','k:V','·','k:Ctrl','+','k:v']},
-        {desc:'Back to normal <span class="mode-pill mode-i">I</span>', keys:['k:Esc','·','k:Ctrl','+','k:[']},
-        {desc:'Save / save+quit / quit <span class="mode-pill mode-c">C</span>', keys:['cmd::w','·','cmd::wq','·','cmd::q'],
-         sample:':w file.txt    save as\n:q!            discard\n:wqa           save+quit all'},
+      { title: 'Python: Projects', label: 'uv', rows: [
+        ['New project', '`uv init name`'],
+        ['Add / remove a package', '`uv add numpy` · `uv remove numpy`'],
+        ['Development only', '`uv add --dev pytest`'],
+        ['Run something in the project', '`uv run main.py` · `uv run pytest`'],
+        ['Install after a clone or pull', '`uv sync`'],
+        ['Update all / one package', '`uv lock --upgrade` · `-P numpy`'],
+        ['Why is this package here', '`uv tree --invert --package x`'],
+        ['Use another Python version', '`uv python pin 3.13`'],
       ]},
+      { title: 'Python: Quick things', label: 'without a project', rows: [
+        ['Script with extra packages', '`uv run --with rich script.py`'],
+        ['Write the packages into the script', '`uv add --script script.py rich`'],
+        ['Try a tool without installing', '`uvx tool`'],
+        ['Install a tool / list / update', '`uv tool install x` · `list` · `upgrade --all`'],
+        ['Old style: environment and requirements', '', '$ uv venv\n$ uv pip install -r requirements.txt'],
+        ['PyTorch for the CPU only', '`uv pip install torch --torch-backend cpu`'],
+      ]},
+      { title: 'Python: Quality', label: 'Ruff · Pyright', rows: [
+        ['Lint / and fix', '`ruff check` · `ruff check --fix`'],
+        ['Format', '`ruff format`'],
+        ['Explain a rule', '`ruff rule F401`'],
+        ['Check the types', '`pyright`'],
+        ['Stop here and look around', '`breakpoint()`', '# n next · s step in · c continue · p x print · q quit'],
+        ['Tests: by name / stop at first / last failed', '`-k name` · `-x` · `--lf`', '$ uv run pytest -x --lf'],
+      ]},
+      { title: 'Node.js', label: 'nvm · npm', rows: [
+        ['Another version, in this shell', '`nvm install 24` · `nvm use 24`'],
+        ['The version a project asks for', '`nvm use`', '# reads .nvmrc'],
+        ['Back to the default', '`nvm use default`'],
+        ['Install exactly what is locked', '`npm ci`'],
+        ['Add / run a script', '`npm i x` · `npm run dev`'],
+        ['Run a tool without installing', '`npx x`'],
+        ['Global packages', '`npm ls -g`'],
+        ['Format files', '`prettier --write .`'],
+      ]},
+      { title: '.NET', label: 'latest LTS and latest', rows: [
+        ['Installed versions', '`dotnet --list-sdks`'],
+        ['New console / web app', '`dotnet new console` · `webapi`'],
+        ['Run / rerun on changes', '`dotnet run` · `dotnet watch`'],
+        ['Test / add a package', '`dotnet test` · `dotnet add package x`'],
+        ['Pin the SDK for a project', '`dotnet new globaljson`', '$ dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature'],
+        ['Run a single file', '`dotnet run app.cs`'],
+      ]},
+      { title: 'Shell scripts and Markdown', label: 'linters', rows: [
+        ['Check a script', '`shellcheck script.sh`'],
+        ['Format it', '`shfmt -w script.sh`'],
+        ['Check Markdown / and fix', '`markdownlint-cli2 "**/*.md"` · `--fix`'],
+      ]},
+    ],
+  },
 
-      { title:'Insert Mode', label:'shortcuts <span class="mode-pill mode-i">I</span>', rows:[
-        {desc:'Delete word back', keys:['k:Ctrl','+','k:w']},
-        {desc:'Delete to line start', keys:['k:Ctrl','+','k:u']},
-        {desc:'Completion next / prev', keys:['k:Ctrl','+','k:n','·','k:Ctrl','+','k:p']},
-        {desc:'Paste from register', keys:['k:Ctrl','+','k:r','·','k:&lt;reg&gt;'],
-         sample:'<sc># Ctrl+r then " (last yank), * (selection), + (clipboard)</sc>'},
-        {desc:'Insert literal char', keys:['k:Ctrl','+','k:v','·','k:&lt;char&gt;']},
+  /* ===================== AGENTS ===================== */
+  {
+    id: 'agents', label: 'Agents',
+    groups: [
+      { title: 'Claude Code: Start', label: 'command line', rows: [
+        ['Start here', '`claude`'],
+        ['Continue the last conversation', '`claude -c`'],
+        ['Pick an older one', '`claude -r`'],
+        ['One question, answer to the terminal', '`claude -p "…"`', '$ git diff | claude -p "review this"'],
+        ['In a Git worktree of its own', '`claude -w name`'],
       ]},
-
-      { title:'Cursor Motions', label:'move <span class="mode-pill mode-n">N</span>', rows:[
-        {desc:'L / D / U / R', keys:['k:h','k:j','k:k','k:l']},
-        {desc:'Word fwd / back / end', keys:['k:w','·','k:b','·','k:e']},
-        {desc:'Start / end / non-blank', keys:['k:0','·','k:$','·','k:^']},
-        {desc:'Top / bottom / line N', keys:['k:g','k:g','·','k:G','·','k::','k:N'],
-         sample:'42G    jump to line 42\n:120   same via cmd mode'},
-        {desc:'Match / center', keys:['k:%','·','k:z','k:z']},
-        {desc:'Page down / up', keys:['k:Ctrl','+','k:d','·','k:Ctrl','+','k:u']},
-        {desc:'Find char on line', keys:['k:f','k:?','·','k:t','k:?'],
-         sample:'fx    forward to next x\ntx    forward TILL next x\n;     repeat last f/t\n,     reverse it'},
+      { title: 'Claude Code: Keys', label: 'while it runs', rows: [
+        ['Stop it', 'Esc'],
+        ['Rewind the conversation or the code', 'Esc Esc'],
+        ['Switch permission mode (plan, …)', 'Shift+Tab'],
+        ['Mention a file / run a command yourself', '@ · !'],
+        ['New line', 'Ctrl+J · \\ Enter'],
+        ['Paste an image', 'Ctrl+V'],
+        ['Write the prompt in Neovim', 'Ctrl+G'],
+        ['Show all details', 'Ctrl+O'],
+        ['Send a command to the background', 'Ctrl+B', '# inside tmux: press it twice'],
+        ['Task list', 'Ctrl+T'],
+        ['Put a draft aside and get it back', 'Ctrl+S'],
+        ['Search earlier prompts', 'Ctrl+R'],
+        ['Switch model', 'Alt+P'],
       ]},
-
-      { title:'Jump List &amp; History', label:'navigate <span class="mode-pill mode-n">N</span>', rows:[
-        {desc:'Jump back / forward', keys:['k:Ctrl','+','k:o','·','k:Ctrl','+','k:i'],
-         sample:'<sc># Ctrl+o is invaluable: \'go back to where I was\'</sc>'},
-        {desc:'Last edit position', keys:['k:g','k:;','·','k:g','k:,']},
-        {desc:'List jumps / changes', keys:['cmd::jumps','·','cmd::changes']},
+      { title: 'Claude Code: Commands', label: 'slash', rows: [
+        ['New conversation / shorten this one', '`/clear` · `/compact`'],
+        ['What fills the context', '`/context`'],
+        ['Write a CLAUDE.md / edit memory', '`/init` · `/memory`'],
+        ['Review the changes', '`/diff` · `/code-review`'],
+        ['Model / effort', '`/model` · `/effort`'],
+        ['Side question', '`/btw …`'],
+        ['Limits and cost', '`/usage`'],
+        ['Plugins / skills / MCP servers', '`/plugin` · `/skills` · `/mcp`'],
+        ['What it may do without asking', '`/permissions`'],
+        ['Find problems with the installation', '`/doctor`'],
       ]},
-
-      { title:'Edit Operators', label:'d · y · c <span class="mode-pill mode-n">N</span>', rows:[
-        {desc:'Verb + motion', keys:['k:d','·','k:y','·','k:c'],
-         sample:'dw    delete word\nd$    to end of line\ny3y   yank 3 lines\nc2w   change 2 words'},
-        {desc:'Whole line', keys:['k:d','k:d','·','k:y','k:y','·','k:c','k:c']},
-        {desc:'Delete / replace char', keys:['k:x','·','k:r','k:?']},
-        {desc:'Paste after / before', keys:['k:p','·','k:P']},
-        {desc:'Undo / redo', keys:['k:u','·','k:Ctrl','+','k:r']},
-        {desc:'Indent / outdent', keys:['k:&gt;','k:&gt;','·','k:&lt;','k:&lt;']},
-        {desc:'Repeat last change', keys:['k:.']},
+      { title: 'Codex', label: 'OpenAI', rows: [
+        ['Start here', '`codex`'],
+        ['Continue the last session', '`codex resume --last`'],
+        ['One task without the UI', '`codex exec "…"`'],
+        ['Review the changes', '`codex review --uncommitted`'],
+        ['Inside: model / permissions / status', '`/model` · `/permissions` · `/status`'],
+        ['Find problems with the installation', '`codex doctor`'],
       ]},
-
-      { title:'Text Objects', label:'verb + object <span class="mode-pill mode-n">N</span>', rows:[
-        {desc:'Inner / a-word', keys:['k:i','k:w','·','k:a','k:w'],
-         sample:'diw   delete inner word\ndaw   delete a word + space'},
-        {desc:'Quotes / brackets', keys:['k:i','k:"','·','k:i','k:(','·','k:i','k:{'],
-         sample:'ci"   change inside quotes\nda(   delete (incl. parens)\nyi{   yank inside braces'},
-        {desc:'Tag (HTML/JSX)', keys:['k:i','k:t','·','k:a','k:t']},
-        {desc:'Paragraph', keys:['k:i','k:p','·','k:a','k:p']},
+      { title: 'OpenCode', label: 'open source', rows: [
+        ['Start here', '`opencode`'],
+        ['One task without the UI', '`opencode run "…"`'],
+        ['Add a provider', '`opencode auth login`'],
       ]},
-
-      { title:'Search &amp; Replace', label:'find · sub <span class="mode-pill mode-n">N</span>', rows:[
-        {desc:'Forward / backward', keys:['k:/','·','k:?']},
-        {desc:'Next / previous', keys:['k:n','·','k:N']},
-        {desc:'Word under cursor', keys:['k:*','·','k:#']},
-        {desc:'Substitute <span class="mode-pill mode-c">C</span>', keys:['cmd::%s/old/new/gc'],
-         sample:':%s/foo/bar/g     all in file\n:%s/foo/bar/gc    confirm each\n:.,+5s/foo/bar/g  current+5'},
-        {desc:'Clear highlight', keys:['k:Esc']},
+      { title: 'Skills and plugins', label: 'all agents', rows: [
+        ['Installed skills', '`npx skills ls -g`'],
+        ['Find / add a skill', '`npx skills find x` · `add owner/repo`'],
+        ['Claude plugins', '`claude plugin list`'],
+        ['Let Claude and Codex argue', '`/codex-debate`', '# from the octanevz marketplace'],
       ]},
-
-      { title:'Marks', label:'set · jump <span class="mode-pill mode-n">N</span>', rows:[
-        {desc:'Set local mark a–z', keys:['k:m','·','k:&lt;a-z&gt;'],
-         sample:'ma    mark this position as \'a\'\n\'a    jump to line of mark a\n`a    jump to exact spot'},
-        {desc:'Set global mark A–Z', keys:['k:m','·','k:&lt;A-Z&gt;'],
-         sample:'<sc># global marks work across files</sc>\nmA    set global mark A\n\'A    jump to it from any buffer'},
-        {desc:'List marks', keys:['cmd::marks'],
-         sample:':marks\n<so>mark line  col file/text\n a    42    8 src/main.py\n A    18    0 README.md</so>'},
+      { title: 'Orca', label: 'agents in worktrees', rows: [
+        ['Start the app', '`orca open`'],
+        ['Is it running', '`orca status`'],
       ]},
-
-      { title:'Registers', label:'cut · copy buffers <span class="mode-pill mode-n">N</span>', rows:[
-        {desc:'Yank / paste to named reg', keys:['k:"','k:&lt;reg&gt;','·','k:y','/','k:p'],
-         sample:'"ayy   yank line to register a\n"ap    paste register a\n"+y    yank to system clipboard\n"+p    paste from system clipboard'},
-        {desc:'List all registers', keys:['cmd::reg'],
-         sample:':reg\n<so>"a   recently yanked text\n"+   system clipboard contents\n":   :%s/foo/bar/g</so>'},
-        {desc:'Common registers', keys:[],
-         sample:'"     last yank/delete\n0     last yank only\n+ *   system clipboard\n_     blackhole (discard)\n.     last inserted text\n%     current filename'},
-      ]},
-
-      { title:'Macros', label:'record · replay <span class="mode-pill mode-n">N</span>', rows:[
-        {desc:'Record / stop', keys:['k:q','·','k:&lt;reg&gt;'],
-         sample:'qa    start recording into register a\n...   do your edits\nq     stop recording'},
-        {desc:'Play once / repeat last', keys:['k:@','·','k:&lt;reg&gt;'],
-         sample:'@a    play macro a\n@@    repeat last played macro\n10@a  play macro a 10 times'},
-      ]},
-
-      { title:'Folds', label:'collapse <span class="mode-pill mode-n">N</span>', rows:[
-        {desc:'Open / close fold', keys:['k:z','k:o','·','k:z','k:c']},
-        {desc:'Toggle fold', keys:['k:z','k:a']},
-        {desc:'Open all / close all', keys:['k:z','k:R','·','k:z','k:M']},
-      ]},
-
-      { title:'Buffers &amp; Windows', label:'files · layout', rows:[
-        {desc:'Next / prev buffer', keys:['k:Shift','+','k:L','·','k:H']},
-        {desc:'Close buffer', keys:['k:Space','k:b','k:d']},
-        {desc:'Buffer picker', keys:['k:Space','k:,']},
-        {desc:'Split horiz / vert', keys:['k:Ctrl','+','k:w','+','k:s','·','k:v']},
-        {desc:'Move windows', keys:['k:Ctrl','+','k:w','+','k:h','k:j','k:k','k:l']},
-        {desc:'Resize wider / narrower', keys:['k:Ctrl','+','k:w','+','k:&gt;','·','k:&lt;']},
-        {desc:'Resize taller / shorter', keys:['k:Ctrl','+','k:w','+','k:+','·','k:-']},
-        {desc:'Close / equalize', keys:['k:Ctrl','+','k:w','+','k:q','·','k:=']},
-      ]},
-
-      { title:'Quickfix &amp; Diagnostics', label:'lists', rows:[
-        {desc:'Quickfix list (LazyVim)', keys:['k:Space','k:x','k:q']},
-        {desc:'Next / prev quickfix', keys:['cmd::cnext','·','cmd::cprev']},
-        {desc:'Open / close list', keys:['cmd::copen','·','cmd::cclose']},
-        {desc:'Next / prev diagnostic', keys:['k:]','k:d','·','k:[','k:d']},
-      ]},
-
-      { title:'LazyVim · Find', label:'Telescope', rows:[
-        {desc:'Find files', keys:['k:Space','k:Space']},
-        {desc:'Live grep', keys:['k:Space','k:/']},
-        {desc:'Recent files', keys:['k:Space','k:f','k:r']},
-        {desc:'Find in buffer', keys:['k:Space','k:s','k:b']},
-        {desc:'Help / keymaps', keys:['k:Space','k:s','k:h','·','k:k']},
-        {desc:'Resume picker', keys:['k:Space','k:s','k:R']},
-      ]},
-
-      { title:'LazyVim · Code', label:'LSP · format', rows:[
-        {desc:'File explorer', keys:['k:Space','k:e']},
-        {desc:'Hover docs', keys:['k:K']},
-        {desc:'Go to def / refs', keys:['k:g','k:d','·','k:g','k:r']},
-        {desc:'Rename / action', keys:['k:Space','k:c','k:r','·','k:a']},
-        {desc:'Format buffer', keys:['k:Space','k:c','k:f']},
-        {desc:'Toggle terminal', keys:['k:Ctrl','+','k:/']},
-        {desc:'Plugins / LSP <span class="mode-pill mode-c">C</span>', keys:['cmd::Lazy','·','cmd::Mason'],
-         sample:':Lazy sync   update plugins\n:Mason       install LSP/linter/fmt\n:LspInfo     buffer LSP info'},
-      ]},
-    ]
+    ],
   },
 
   /* ===================== GNOME ===================== */
   {
     id: 'gnome', label: 'GNOME',
-    note: '<strong>Note</strong>The Win/Cmd key is called <em>Super</em>. Some shortcuts vary between X11 and Wayland sessions.',
+    note: '<strong>Super</strong>The Windows key. Tiling comes from the Tiling Shell extension, and the workspace keys are the ones from Windows.',
     groups: [
-      { title:'Activities', label:'overview', rows:[
-        {desc:'Toggle overview', keys:['k:Super']},
-        {desc:'App grid', keys:['k:Super','+','k:A']},
-        {desc:'Search (in overview)', keys:['k:Super',' then type']},
-        {desc:'Lock screen', keys:['k:Super','+','k:L']},
-        {desc:'Run command', keys:['k:Alt','+','k:F2']},
-        {desc:'Close menu / overview', keys:['k:Esc']},
+      { title: 'Tiling', label: 'Tiling Shell', rows: [
+        ['Move the window to the next tile', 'Super+← · → · ↑ · ↓'],
+        ['Show the tiles while dragging', 'Ctrl+(drag)'],
+        ['… and cover several of them', 'Ctrl+Alt+(drag)'],
+        ['Pick a layout', '(drag to the top edge)'],
+        ['Change the layouts', '(icon in the top bar)'],
       ]},
-
-      { title:'Workspaces', label:'virtual desktops', rows:[
-        {desc:'Prev / Next', keys:['k:Ctrl','+','k:Super','+','k:←','·','k:→']},
-        {desc:'Move window to prev / next', keys:['k:Super','+','k:Shift','+','k:PgUp','·','k:PgDn']},
-        {desc:'Switch to app N', keys:['k:Super','+','k:1']},
+      { title: 'Windows', label: 'switch · move', rows: [
+        ['Switch windows', 'Alt+Tab'],
+        ['Switch applications', 'Super+Tab'],
+        ['Windows of the same application', 'Super+(key above Tab)'],
+        ['Maximize and back', 'Alt+F10'],
+        ['Minimize / close', 'Super+H · Alt+F4'],
+        ['Move / resize from anywhere', 'Super+(drag) · Super+(middle drag)'],
+        ['Fullscreen, in most applications', 'F11'],
+        ['To another monitor', 'Super+Shift+← · →'],
       ]},
-
-      { title:'Window Management', label:'tile · move', rows:[
-        {desc:'Switch app / within app', keys:['k:Alt','+','k:Tab','·','k:`']},
-        {desc:'Reverse direction (with Alt+Tab)', keys:['+','k:Shift']},
-        {desc:'Maximize / restore', keys:['k:Super','+','k:↑','·','k:↓']},
-        {desc:'Tile L / R', keys:['k:Super','+','k:←','·','k:→']},
-        {desc:'Minimize / close', keys:['k:Super','+','k:H','·','k:Alt','+','k:F4']},
-        {desc:'Move / resize', keys:['k:Alt','+','k:F7','·','k:F8']},
-        {desc:'Drag to move / resize', keys:['k:Super','+ drag','·','+ middle-drag'],
-         sample:'<sc># Super + left-drag from anywhere on the window\n# Super + middle-drag to resize without grabbing edges</sc>'},
-        {desc:'Fullscreen', keys:['k:F11']},
+      { title: 'Workspaces', label: 'as on Windows', rows: [
+        ['Previous / next', 'Ctrl+Super+← · →'],
+        ['Take the window along', 'Super+Shift+PageUp · PageDown'],
+        ['First / last', 'Super+Home · Super+End'],
       ]},
-
-      { title:'Screenshots', label:'capture · video', rows:[
-        {desc:'Screenshot tool', keys:['k:Print']},
-        {desc:'Whole screen → file', keys:['k:Shift','+','k:Print']},
-        {desc:'Active window', keys:['k:Alt','+','k:Print']},
-        {desc:'Screen recording', keys:['k:Ctrl','+','k:Alt','+','k:Shift','+','k:R']},
+      { title: 'Desktop', label: 'open · find', rows: [
+        ['Overview and search', 'Super'],
+        ['All applications', 'Super+A'],
+        ['Application 1–9 in the dock', 'Super+1 … 9'],
+        ['… in a new window', 'Super+Ctrl+1 … 9'],
+        ['Terminal (Alacritty)', 'Ctrl+Alt+T'],
+        ['Quick settings', 'Super+S'],
+        ['Notifications and calendar', 'Super+V'],
+        ['Run a command', 'Alt+F2'],
+        ['Lock / log out', 'Super+L · Ctrl+Alt+Delete'],
       ]},
-
-      { title:'Misc', label:'zoom', rows:[
-        {desc:'Zoom in / out', keys:['k:Ctrl','+','k:+','·','k:−']},
+      { title: 'Screenshots', label: 'photo · video', rows: [
+        ['Choose area, window or screen', 'Print'],
+        ['Whole screen at once', 'Shift+Print'],
+        ['Active window', 'Alt+Print'],
+        ['Record the screen', 'Ctrl+Shift+Alt+R'],
       ]},
-    ]
-  },
-
-  /* ===================== BRIDGE ===================== */
-  {
-    id: 'bridge', label: 'Tmux ⇄ Neovim',
-    note: '<strong>Why</strong>By default, Tmux and Neovim each grab <kbd>Ctrl</kbd>+<kbd>h/j/k/l</kbd>. With <em>vim-tmux-navigator</em> on both sides, the same chord moves seamlessly across panes and splits.',
-    groups: [
-      { title:'Seamless Navigation', label:'vim-tmux-navigator', rows:[
-        {desc:'Move L / D / U / R', keys:['k:Ctrl','+','k:h','k:j','k:k','k:l']},
-        {desc:'Previous', keys:['k:Ctrl','+','k:\\\\']},
-        {desc:'Install (both sides)', keys:['cmd:christoomey/vim-tmux-navigator'],
-         sample:'<sc># tmux: ~/.tmux.conf via TPM</sc>\nset -g @plugin \'christoomey/vim-tmux-navigator\'\n\n<sc># nvim: plugins/navigator.lua</sc>\nreturn { "christoomey/vim-tmux-navigator", lazy = false }'},
+      { title: 'Files', label: 'Nautilus', rows: [
+        ['Type a path', 'Ctrl+L'],
+        ['Show hidden files', 'Ctrl+H'],
+        ['Up one directory', 'Alt+↑'],
+        ['New tab', 'Ctrl+T'],
+        ['Rename', 'F2'],
+        ['Open the current directory from a terminal', '`xdg-open .`'],
       ]},
-
-      { title:'~/.tmux.conf', label:'starter config', rows:[
-        {desc:'', keys:[],
-         sample:'<sc># prefix: Ctrl-a</sc>\nunbind C-b\nset -g prefix C-a\nbind C-a send-prefix\n\n<sc># general</sc>\nset -g mouse on\nset -g base-index 1\nsetw -g pane-base-index 1\nset -g renumber-windows on\nsetw -g mode-keys vi\nset -g history-limit 50000\nset -sg escape-time 10\nset -g focus-events on\n\n<sc># true color</sc>\nset -g default-terminal "tmux-256color"\nset -ga terminal-overrides ",*256col*:Tc"\n\n<sc># mnemonic splits, current path</sc>\nunbind \'"\'\nunbind %\nbind | split-window -h -c "#{pane_current_path}"\nbind - split-window -v -c "#{pane_current_path}"\n\n<sc># reload</sc>\nbind r source-file ~/.tmux.conf \\; \\\n       display "reloaded"'},
-      ]},
-
-      { title:'Clipboard Bridge', label:'copy → system', rows:[
-        {desc:'X11 yank (in tmux.conf)', keys:['cmd:xclip'],
-         sample:'bind -T copy-mode-vi y \\\n  send -X copy-pipe-and-cancel \\\n  "xclip -in -selection clipboard"'},
-        {desc:'Wayland yank', keys:['cmd:wl-copy'],
-         sample:'bind -T copy-mode-vi y \\\n  send -X copy-pipe-and-cancel "wl-copy"'},
-        {desc:'Neovim system clipboard', keys:['k:"','k:+','k:y'],
-         sample:'<sc># options.lua</sc>\nvim.opt.clipboard = "unnamedplus"'},
-      ]},
-
-      { title:'Sessions Workflow', label:'resurrect · continuum', rows:[
-        {desc:'Save sessions', keys:['k:prefix','+','k:Ctrl','+','k:s']},
-        {desc:'Restore sessions', keys:['k:prefix','+','k:Ctrl','+','k:r']},
-        {desc:'TPM plugin block', keys:['cmd:~/.tmux.conf'],
-         sample:'set -g @plugin \'tmux-plugins/tpm\'\nset -g @plugin \'tmux-plugins/tmux-sensible\'\nset -g @plugin \'tmux-plugins/tmux-resurrect\'\nset -g @plugin \'tmux-plugins/tmux-continuum\'\nset -g @continuum-restore \'on\'\n\n<sc># keep at the very bottom</sc>\nrun \'~/.tmux/plugins/tpm/tpm\''},
-        {desc:'Install plugins', keys:['k:prefix','+','k:I']},
-      ]},
-
-      { title:'Neovim Side', label:'init.lua', rows:[
-        {desc:'Tmux interop options', keys:['cmd:options.lua'],
-         sample:'vim.opt.termguicolors = true\nvim.opt.timeoutlen   = 300\nvim.opt.clipboard    = "unnamedplus"\nvim.opt.guicursor    = ""\n\n<sc># pairs with focus-events on in tmux.conf</sc>\nvim.opt.autoread     = true'},
-      ]},
-    ]
+    ],
   },
 ];
 
-/* =====================================================================
-   RENDERER
-   ===================================================================== */
+/* ===================== RENDERING ===================== */
+const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-function renderKey(token) {
-  if (token === '+' || token === '·' || token === '/' || token === '…') {
-    return `<span class="sep">${token}</span>`;
-  }
-  if (token.startsWith('cmd:')) {
-    return `<kbd class="cmd">${token.slice(4)}</kbd>`;
-  }
-  if (token.startsWith('k:')) {
-    return `<kbd>${token.slice(2)}</kbd>`;
-  }
-  // raw text (e.g. " then type")
-  return `<span class="sep">${token}</span>`;
+function renderKeys(keys) {
+  // a token is `a command`, (plain text), or a key chord without spaces
+  const tokens = keys.match(/(?:`[^`]*`|\([^)]*\)|[^\s`(])+|\S/g) || [];
+  return tokens.map(token => {
+    if (token === '·' || token === '…') return `<span class="sep">${token}</span>`;
+    if (/^`.+`$/.test(token)) return `<kbd class="cmd">${escapeHtml(token.slice(1, -1))}</kbd>`;
+    return token.split(/(?<=.)\+(?=.)/).map(key => {
+      if (/^\(.+\)$/.test(key)) return `<span class="sep">${escapeHtml(key.slice(1, -1))}</span>`;
+      return `<kbd${key === 'prefix' ? ' class="prefix"' : ''}>${escapeHtml(key)}</kbd>`;
+    }).join('<span class="sep">+</span>');
+  }).join('');
 }
 
-function renderRow(row) {
-  const keys = (row.keys || []).map(renderKey).join('');
-  const main = row.desc
-    ? `<div class="row-main"><span class="desc">${row.desc}</span><span class="keys">${keys}</span></div>`
-    : '';
-  const sample = row.sample ? `<div class="sample">${row.sample}</div>` : '';
-
-  // build searchable text — strip HTML, lowercase
-  const searchable = [
-    row.desc || '',
-    (row.keys || []).map(k => k.replace(/^(cmd:|k:)/, '')).join(' '),
-    (row.sample || '').replace(/<[^>]+>/g, '')
-  ].join(' ').replace(/&[a-z]+;/g, ' ').toLowerCase();
-
-  return `<div class="row" data-search="${searchable.replace(/"/g, '&quot;')}">${main}${sample}</div>`;
+function renderSample(sample) {
+  const lines = sample.split('\n');
+  if (lines.every(line => line.startsWith('# '))) {
+    return `<div class="hint">${lines.map(line => escapeHtml(line.slice(2))).join('<br>')}</div>`;
+  }
+  return `<div class="sample">${lines.map(line => {
+    const [, prompt, code, comment] = line.match(/^(\$ )?(.*?)((?:^|\s{2,})#.*)?$/);
+    return (prompt ? '<span class="p">$</span> ' : '') + escapeHtml(code) +
+      (comment ? `<span class="c">${escapeHtml(comment)}</span>` : '');
+  }).join('\n')}</div>`;
 }
 
-function renderGroup(group) {
-  const rows = group.rows.map(renderRow).join('');
-  const groupSearch = group.title.toLowerCase();
-  return `<div class="group" data-search="${groupSearch}">
-    <div class="group-head">
-      <h3>${group.title}</h3>
-      <span class="label">${group.label}</span>
-    </div>
-    ${rows}
+function renderRow([desc, keys, sample], context) {
+  const search = [desc, keys.replace(/`/g, ''), sample || '', context].join(' ').toLowerCase();
+  return `<div class="row" data-search="${escapeHtml(search)}">
+    <div class="row-main"><span class="desc">${escapeHtml(desc)}</span><span class="keys">${renderKeys(keys)}</span></div>
+    ${sample ? renderSample(sample) : ''}
   </div>`;
 }
 
-function renderPanel(tab, isActive) {
-  const note = tab.note ? `<div class="note">${tab.note}</div>` : '';
-  const groups = tab.groups.map(renderGroup).join('');
-  const divider = `<div class="panel-divider">${tab.label}</div>`;
-  return `<section id="panel-${tab.id}" class="panel${isActive ? ' active' : ''}" role="tabpanel" data-tab-label="${tab.label}">
-    ${divider}
-    ${note}
-    <div class="groups">${groups}</div>
+const renderGroup = (group, tab) => `<div class="group">
+    <div class="group-head"><h3>${escapeHtml(group.title)}</h3><span class="label">${escapeHtml(group.label)}</span></div>
+    ${group.rows.map(row => renderRow(row, `${tab.label} ${group.title} ${group.label}`)).join('')}
+  </div>`;
+
+const renderPanel = tab => `<section class="panel" id="panel-${tab.id}" style="--accent: var(--c-${tab.id})" role="tabpanel" aria-labelledby="tab-${tab.id}">
+    <h2>${escapeHtml(tab.label)}</h2>
+    ${tab.note ? `<div class="note">${tab.note}</div>` : ''}
+    <div class="groups">${tab.groups.map(group => renderGroup(group, tab)).join('')}</div>
   </section>`;
-}
 
-function renderTab(tab, idx, isActive) {
-  const num = String(idx + 1).padStart(2, '0');
-  return `<button class="tab${isActive ? ' active' : ''}" data-tab="${tab.id}" role="tab"><span class="num">${num}</span>${tab.label}</button>`;
-}
+const renderTab = (tab, i) => `<button class="tab" id="tab-${tab.id}" style="--accent: var(--c-${tab.id})" role="tab" aria-controls="panel-${tab.id}"><span class="num">${i + 1}</span>${escapeHtml(tab.label)}</button>`;
 
-function build() {
-  const initialId = (location.hash || '#shell').slice(1);
-  const initial = data.find(t => t.id === initialId) ? initialId : 'shell';
+/* ===================== TABS ===================== */
+const tabsEl = document.getElementById('tabs');
+const contentEl = document.getElementById('content');
+tabsEl.innerHTML = data.map(renderTab).join('');
+contentEl.insertAdjacentHTML('afterbegin', data.map(renderPanel).join(''));
 
-  document.getElementById('tabs').innerHTML =
-    data.map((t, i) => renderTab(t, i, t.id === initial)).join('');
-
-  document.getElementById('content').innerHTML =
-    data.map(t => renderPanel(t, t.id === initial)).join('');
-
-  // wire up click handlers
-  document.querySelectorAll('.tab').forEach(t => {
-    t.addEventListener('click', () => activate(t.dataset.tab));
+function activate(id) {
+  data.forEach(tab => {
+    const active = tab.id === id;
+    const button = document.getElementById('tab-' + tab.id);
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-selected', active);
+    document.getElementById('panel-' + tab.id).classList.toggle('active', active);
   });
+  history.replaceState(null, '', '#' + id);
+  window.scrollTo(0, 0);
 }
 
-function activate(name) {
-  document.querySelectorAll('.tab').forEach(t => {
-    t.classList.toggle('active', t.dataset.tab === name);
-  });
-  document.querySelectorAll('.panel').forEach(p => {
-    p.classList.toggle('active', p.id === 'panel-' + name);
-  });
-  history.replaceState(null, '', '#' + name);
-  window.scrollTo({ top: 0, behavior: 'instant' });
+function activateFromHash() {
+  const id = location.hash.slice(1);
+  activate(data.some(tab => tab.id === id) ? id : data[0].id);
 }
 
-build();
+tabsEl.addEventListener('click', e => {
+  const button = e.target.closest('.tab');
+  if (button) activate(button.id.slice('tab-'.length));
+});
+window.addEventListener('hashchange', activateFromHash);
+activateFromHash();
 
-/* ===== THEMES ===== */
-const themes = [
-  { id: 'paper',          label: 'Paper',          group: 'Light' },
-  { id: 'warm',           label: 'Warm',           group: 'Light' },
-  { id: 'mint',           label: 'Cool Mint',      group: 'Light' },
-  { id: 'sepia',          label: 'Sepia',          group: 'Light' },
-  { id: 'high-contrast',  label: 'High Contrast',  group: 'Light' },
-  { id: 'mono',           label: 'Monochrome',     group: 'Light' },
-  { id: 'slate',          label: 'Slate',          group: 'Dark' },
-  { id: 'solarized-dark', label: 'Solarized Dark', group: 'Dark' },
-  { id: 'github-dark',    label: 'GitHub Dark',    group: 'Dark' },
-  { id: 'tokyo-night',    label: 'Tokyo Night',    group: 'Dark' },
-];
-
-const themePicker = document.getElementById('themePicker');
-const themeButton = document.getElementById('themeButton');
-const themeMenu = document.getElementById('themeMenu');
-const themeLabel = document.getElementById('themeLabel');
-const themeSwatch = document.getElementById('themeSwatch');
-
-function readSavedTheme() {
-  try { return localStorage.getItem('cheatsheet-theme') || 'paper'; }
-  catch (e) { return 'paper'; }
-}
-function saveTheme(id) {
-  try { localStorage.setItem('cheatsheet-theme', id); } catch (e) {}
-}
+/* ===================== THEMES ===================== */
+const themes = {
+  Light: { paper: 'Paper', warm: 'Warm', mint: 'Cool Mint', sepia: 'Sepia', 'high-contrast': 'High Contrast', mono: 'Monochrome' },
+  Dark: { slate: 'Slate', 'solarized-dark': 'Solarized Dark', 'github-dark': 'GitHub Dark', 'tokyo-night': 'Tokyo Night' },
+};
+const themeEl = document.getElementById('theme');
+themeEl.innerHTML = Object.entries(themes).map(([group, entries]) =>
+  `<optgroup label="${group}">${Object.entries(entries).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</optgroup>`
+).join('');
 
 function applyTheme(id) {
-  document.documentElement.setAttribute('data-theme', id);
-  const theme = themes.find(t => t.id === id) || themes[0];
-  themeLabel.textContent = theme.label;
-  // build swatch from the 7 accent colors of the now-applied theme
-  // read computed values after applying so the swatch reflects the actual theme
-  requestAnimationFrame(() => {
-    const styles = getComputedStyle(document.documentElement);
-    const colors = ['--c-shell','--c-docker','--c-git','--c-tmux','--c-nvim','--c-gnome','--c-bridge']
-      .map(v => styles.getPropertyValue(v).trim());
-    themeSwatch.innerHTML = colors.map(c => `<span style="background:${c}"></span>`).join('');
-  });
-  // re-mark active item in menu
-  themeMenu.querySelectorAll('button').forEach(b => {
-    b.classList.toggle('active', b.dataset.themeId === id);
-  });
-  saveTheme(id);
+  document.documentElement.dataset.theme = id;
+  themeEl.value = id;
 }
 
-function buildThemeMenu() {
-  const groups = {};
-  themes.forEach(t => {
-    (groups[t.group] = groups[t.group] || []).push(t);
-  });
-  let html = '';
-  Object.keys(groups).forEach(g => {
-    html += `<div class="group-label">${g}</div>`;
-    groups[g].forEach(t => {
-      html += `<button data-theme-id="${t.id}">${t.label}</button>`;
-    });
-  });
-  themeMenu.innerHTML = html;
-  themeMenu.querySelectorAll('button').forEach(b => {
-    b.addEventListener('click', () => {
-      applyTheme(b.dataset.themeId);
-      themePicker.classList.remove('open');
-    });
-  });
-}
+// localStorage can be unavailable for a page opened as a file
+let savedTheme = null;
+try { savedTheme = localStorage.getItem('cheatsheet-theme'); } catch {}
+applyTheme([...themeEl.options].some(option => option.value === savedTheme) ? savedTheme : 'paper');
 
-themeButton.addEventListener('click', e => {
-  e.stopPropagation();
-  themePicker.classList.toggle('open');
-});
-document.addEventListener('click', e => {
-  if (!themePicker.contains(e.target)) {
-    themePicker.classList.remove('open');
-  }
+themeEl.addEventListener('change', () => {
+  applyTheme(themeEl.value);
+  try { localStorage.setItem('cheatsheet-theme', themeEl.value); } catch {}
 });
 
-buildThemeMenu();
-applyTheme(readSavedTheme());
-
-/* ===== TOOLTIP for truncated descriptions ===== */
-const tooltip = document.createElement('div');
-tooltip.className = 'tooltip';
-document.body.appendChild(tooltip);
-
-function isTruncated(el) {
-  return el.scrollWidth > el.clientWidth;
-}
-
-document.addEventListener('mouseover', e => {
-  const desc = e.target.closest('.desc');
-  if (!desc || !isTruncated(desc)) {
-    tooltip.classList.remove('visible');
-    return;
-  }
-  // use the element's text (with mark tags stripped, so a search-highlighted
-  // truncated row still shows clean text in tooltip)
-  tooltip.textContent = desc.textContent;
-  const rect = desc.getBoundingClientRect();
-  tooltip.style.left = rect.left + 'px';
-  tooltip.style.top = (rect.top - tooltip.offsetHeight - 8) + 'px';
-  // recompute after content set so positioning uses real height
-  requestAnimationFrame(() => {
-    tooltip.style.top = (rect.top - tooltip.offsetHeight - 8) + 'px';
-    tooltip.classList.add('visible');
-  });
-});
-
-document.addEventListener('mouseout', e => {
-  if (e.target.closest('.desc')) {
-    tooltip.classList.remove('visible');
-  }
-});
-
-document.addEventListener('scroll', () => tooltip.classList.remove('visible'), true);
-
-/* ===== SEARCH ===== */
-const searchInput = document.getElementById('search');
+/* ===================== SEARCH ===================== */
+const searchEl = document.getElementById('search');
 const statsEl = document.getElementById('stats');
-const searchHint = document.getElementById('searchHint');
-const allRows = document.querySelectorAll('.row');
-const allGroups = document.querySelectorAll('.group');
 
-function applySearch(query) {
-  const q = query.trim().toLowerCase();
-  const body = document.body;
-
-  if (!q) {
-    // clear search state
-    body.classList.remove('searching', 'empty');
-    allRows.forEach(r => {
-      r.classList.remove('hidden');
-      clearHighlights(r);
-    });
-    allGroups.forEach(g => g.classList.remove('hidden'));
-    document.querySelectorAll('.panel').forEach(p => p.style.display = '');
-    statsEl.textContent = '';
-    searchHint.textContent = '/';
-    return;
-  }
-
-  body.classList.add('searching');
-  searchHint.textContent = 'Esc';
-
-  let matchCount = 0;
-  // filter rows
-  allRows.forEach(r => {
-    const haystack = r.dataset.search || '';
-    const matches = haystack.includes(q);
-    r.classList.toggle('hidden', !matches);
-    if (matches) matchCount++;
-  });
-
-  // hide groups that have no visible rows
-  allGroups.forEach(g => {
-    const visible = g.querySelectorAll('.row:not(.hidden)').length;
-    g.classList.toggle('hidden', visible === 0);
-  });
-
-  // hide panels that have no visible groups
-  document.querySelectorAll('.panel').forEach(p => {
-    const visible = p.querySelectorAll('.group:not(.hidden)').length;
-    p.style.display = visible === 0 ? 'none' : '';
-  });
-
-  body.classList.toggle('empty', matchCount === 0);
-  statsEl.textContent = matchCount + ' match' + (matchCount === 1 ? '' : 'es');
-
-  // highlight matches in visible rows
-  highlightMatches(q);
-}
-
-function clearHighlights(root) {
-  root.querySelectorAll('mark').forEach(m => {
-    const parent = m.parentNode;
-    while (m.firstChild) parent.insertBefore(m.firstChild, m);
-    parent.removeChild(m);
+function clearHighlights() {
+  contentEl.querySelectorAll('mark').forEach(mark => {
+    const parent = mark.parentNode;
+    mark.replaceWith(mark.textContent);
     parent.normalize();
   });
 }
 
-function highlightMatches(q) {
-  if (!q) return;
-  // always clear previous highlights from visible rows before re-applying
-  document.querySelectorAll('.row:not(.hidden)').forEach(r => clearHighlights(r));
-
-  const escaped = escapeRegex(q);
-  document.querySelectorAll('.row:not(.hidden)').forEach(r => {
-    // highlight in description, sample, AND the keys (cmd labels, kbd text)
-    r.querySelectorAll('.desc, .sample, .keys kbd').forEach(el => {
-      walkAndHighlight(el, escaped);
-    });
-  });
-}
-
-function walkAndHighlight(node, escaped) {
-  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, {
-    acceptNode: n => {
-      // never re-highlight text already inside a <mark>
-      if (n.parentNode && n.parentNode.nodeName === 'MARK') return NodeFilter.FILTER_REJECT;
-      return NodeFilter.FILTER_ACCEPT;
-    }
-  });
-  const textNodes = [];
-  let n;
-  while ((n = walker.nextNode())) textNodes.push(n);
-
-  textNodes.forEach(textNode => {
-    const text = textNode.nodeValue;
-    // fresh regex per text node — avoids stateful lastIndex issues
-    const re = new RegExp(escaped, 'gi');
-    if (!re.test(text)) return;
-
-    re.lastIndex = 0;
-    const frag = document.createDocumentFragment();
-    let lastIdx = 0;
-    let m;
-    while ((m = re.exec(text)) !== null) {
-      if (m.index > lastIdx) {
-        frag.appendChild(document.createTextNode(text.slice(lastIdx, m.index)));
-      }
+function highlight(row, pattern) {
+  const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(node => {
+    const parts = node.data.split(pattern);   // odd entries are the matches
+    if (parts.length === 1) return;
+    node.replaceWith(...parts.map((part, i) => {
+      if (i % 2 === 0) return part;
       const mark = document.createElement('mark');
-      mark.textContent = m[0];
-      frag.appendChild(mark);
-      lastIdx = m.index + m[0].length;
-      if (m[0].length === 0) re.lastIndex++;
-    }
-    if (lastIdx < text.length) {
-      frag.appendChild(document.createTextNode(text.slice(lastIdx)));
-    }
-    textNode.parentNode.replaceChild(frag, textNode);
+      mark.textContent = part;
+      return mark;
+    }));
   });
 }
 
-function escapeRegex(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Every word has to occur somewhere in the row, its group title or its tab.
+function search() {
+  const words = searchEl.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const pattern = new RegExp(`(${words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+  let count = 0;
+
+  clearHighlights();
+  document.body.classList.toggle('searching', words.length > 0);
+  contentEl.querySelectorAll('.row').forEach(row => {
+    row.hidden = !words.every(word => row.dataset.search.includes(word));
+    if (row.hidden || !words.length) return;
+    count++;
+    highlight(row, pattern);
+  });
+  contentEl.querySelectorAll('.group, .panel').forEach(el => {
+    el.hidden = !el.querySelector('.row:not([hidden])');
+  });
+  document.body.classList.toggle('empty', words.length > 0 && count === 0);
+  statsEl.textContent = words.length ? `${count} match${count === 1 ? '' : 'es'}` : '';
 }
+searchEl.addEventListener('input', search);
 
-searchInput.addEventListener('input', e => applySearch(e.target.value));
-
-searchInput.addEventListener('keydown', e => {
+/* ===================== KEYBOARD ===================== */
+document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
-    searchInput.value = '';
-    applySearch('');
-    searchInput.blur();
+    searchEl.value = '';
+    search();
+    searchEl.blur();
+    return;
   }
-});
-
-// global keybindings
-document.addEventListener('keydown', (e) => {
-  // / focuses search (when not already in an input)
-  if (e.key === '/' && document.activeElement !== searchInput) {
+  if (e.target.matches('input, select') || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === '/') {
     e.preventDefault();
-    searchInput.focus();
-    searchInput.select();
-    return;
-  }
-  // Esc clears search and exits
-  if (e.key === 'Escape' && document.body.classList.contains('searching')) {
-    searchInput.value = '';
-    applySearch('');
-    searchInput.blur();
-    return;
-  }
-  // number-key tab switching (only when not searching and not in input)
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-  if (e.altKey || e.ctrlKey || e.metaKey) return;
-  if (document.body.classList.contains('searching')) return;
-  const idx = parseInt(e.key, 10);
-  if (!isNaN(idx) && idx >= 1 && idx <= data.length) {
-    activate(data[idx - 1].id);
+    searchEl.select();
+  } else if (data[e.key - 1] && !document.body.classList.contains('searching')) {
+    activate(data[e.key - 1].id);
   }
 });
 </script>

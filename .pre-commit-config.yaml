@@ -46,7 +46,7 @@ repos:
         types: [markdown]
 
       # Deliberately not Markdown or HTML: the README is markdownlint's, and
-      # letting Prettier at cheatsheet.html would reformat 90 KB of it in one
+      # letting Prettier at cheatsheet.html would reformat all of it in one
       # commit for no reason.
       - id: prettier
         name: prettier

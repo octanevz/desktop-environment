@@ -4,7 +4,8 @@ set -euo pipefail
 # =============================================================================
 # This script performs the following tasks:
 # - Installs Docker Engine and Containerd, with a size limit on container logs
-# - Installs Neovim and the tree-sitter CLI
+# - Installs Neovim, makes it the default editor of the shell, and installs
+#   the tree-sitter CLI
 # - Installs lazygit, lazydocker and dive
 # - Installs yq (the Go one) and its Zsh completion
 # - Installs hadolint, the Dockerfile linter
@@ -169,6 +170,17 @@ export PATH="$PATH:$NVIM_PREFIX/bin"
 mkdir -p "$HOME/.local/bin"
 ln -sfn "$NVIM_PREFIX/bin/nvim" "$HOME/.local/bin/nvim"
 log "Linked nvim into ~/.local/bin."
+
+# What the programs started from a shell open when they want something edited:
+# Claude Code on Ctrl-G, Ctrl-X Ctrl-E at the prompt, crontab -e. Git has its
+# own setting, see setup-07-git.sh. zsh switches to vi keys at the prompt when
+# EDITOR contains "vi", as this does, but Oh My Zsh sets the emacs ones again.
+if ! grep -qxF 'export EDITOR=nvim' ~/.zshrc; then
+    echo 'export EDITOR=nvim' >> ~/.zshrc
+    log "Made Neovim the default editor in .zshrc."
+else
+    log "Neovim is already the default editor in .zshrc."
+fi
 
 nvim --version | head -1
 
