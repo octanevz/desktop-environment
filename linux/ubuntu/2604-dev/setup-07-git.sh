@@ -7,6 +7,7 @@ set -euo pipefail
 # - Sets the Git behaviour this setup assumes (rebase on pull, prune on
 #   fetch, an upstream on the first push, and friends)
 # - Configures delta as the pager when it is installed
+# - Makes the diffs of Jupyter notebooks readable when nbdime is installed
 # - Registers the Git LFS filters when git-lfs is installed
 # - Registers the GitHub CLI as the credential helper for HTTPS remotes
 #
@@ -20,7 +21,7 @@ set -euo pipefail
 # commits that want it with "git commit -S" instead.
 #
 # Run this AFTER setup-00-packages.sh (git, git-delta, git-lfs),
-# setup-01-devtools.sh (Neovim as the editor, the GitHub CLI) and
+# setup-01-devtools.sh (Neovim as the editor, nbdime, the GitHub CLI) and
 # setup-06-configs.sh.
 #
 # Unlike the other scripts here, this one ASKS rather than assuming: the
@@ -280,6 +281,43 @@ if command -v delta > /dev/null 2>&1; then
 else
     log "delta is not installed - leaving the default pager in place."
     log "  Install it with: sudo apt install -y git-delta"
+fi
+
+# -----------------------------------------------------------------------------
+# Make the diffs of Jupyter notebooks readable
+# -----------------------------------------------------------------------------
+# A notebook is JSON with its images embedded, so its plain diff is unreadable.
+# With a textconv, Git compares what nbdime's nbshow prints instead: the source
+# and the outputs of each cell, with an image cut down to its checksum. Only
+# what is shown changes, not what is committed or merged.
+#
+# This rather than nbdime's own "nbdime config-git", which registers an
+# external diff program: delta drops nearly all of that one's output, and "git
+# log -p" does not call it. nbdiff-web is still there for a closer look.
+#
+# The cat is for what nbshow cannot read - a notebook with conflict markers in
+# it, say. A textconv that fails ends the whole "git diff", the other files
+# included. Git appends the file name to the command, hence the function.
+#
+# Which files it applies to can only be said in an attributes file, so this
+# adds a line to the global one, unless that already mentions *.ipynb.
+if command -v nbshow > /dev/null 2>&1; then
+    log "Configuring the notebook diffs..."
+    # shellcheck disable=SC2016 # $1 is for the shell Git runs this in
+    set_config diff.jupyternotebook.textconv \
+        'f() { nbshow --sources --outputs "$1" 2> /dev/null || cat "$1"; }; f'
+
+    ATTRIBUTES="$(git config --global --type=path --get core.attributesFile || true)"
+    ATTRIBUTES="${ATTRIBUTES:-${XDG_CONFIG_HOME:-$HOME/.config}/git/attributes}"
+    if ! grep -qsF '*.ipynb' "$ATTRIBUTES"; then
+        mkdir -p "$(dirname "$ATTRIBUTES")"
+        # The leading newline keeps a last line without one intact.
+        printf '\n*.ipynb diff=jupyternotebook\n' >> "$ATTRIBUTES"
+        log "  Added *.ipynb to $ATTRIBUTES"
+    fi
+else
+    log "nbdime is not installed - leaving the notebook diffs as they are."
+    log "  Install it with: uv tool install nbdime"
 fi
 
 # -----------------------------------------------------------------------------

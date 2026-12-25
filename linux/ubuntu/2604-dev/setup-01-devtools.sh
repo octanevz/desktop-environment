@@ -3,10 +3,11 @@ set -euo pipefail
 
 # =============================================================================
 # This script performs the following tasks:
-# - Installs Docker Engine and Containerd
+# - Installs Docker Engine and Containerd, with a size limit on container logs
 # - Installs Neovim and the tree-sitter CLI
 # - Installs lazygit, lazydocker and dive
 # - Installs yq (the Go one) and its Zsh completion
+# - Installs hadolint, the Dockerfile linter
 # - Installs Google Chrome
 # - Installs Visual Studio Code
 # - Installs Orca ADE
@@ -18,6 +19,7 @@ set -euo pipefail
 #   servers)
 # - Installs uv (Python packages, projects and interpreters) and Ruff, the
 #   Python linter and formatter, with their Zsh completions
+# - Installs nbdime (readable diffs of Jupyter notebooks)
 # - Installs the latest .NET LTS SDK and the latest .NET SDK with Microsoft's
 #   dotnet-install.sh, and the csharp-ls language server
 # - Installs Claude Code
@@ -96,6 +98,32 @@ sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin d
 # Post-installation steps: manage Docker as a non-root user
 sudo groupadd docker || true
 sudo usermod -aG docker "$USER"
+
+# Docker's default log driver, json-file, never trims what a container prints,
+# so a chatty training run or Jupyter server fills the disk over time. The
+# "local" driver keeps about 100 MB per container, compressed, and "docker
+# logs" works the same. A daemon.json that already says something about logs is
+# left alone, and any other setting in it is kept. It takes effect at the
+# reboot this script ends with, for containers created after it.
+#
+# The build cache needs no limit here: Docker keeps that in check itself.
+#
+# Checked with dockerd before it is installed, because a daemon.json that
+# dockerd rejects keeps Docker from starting at all.
+log "Limiting the size of the container logs..."
+DAEMON_JSON=/etc/docker/daemon.json
+DAEMON_CONFIG='{}'
+if sudo test -s "$DAEMON_JSON"; then
+    DAEMON_CONFIG="$(sudo cat "$DAEMON_JSON")"
+fi
+if jq -e 'has("log-driver") or has("log-opts")' <<< "$DAEMON_CONFIG" > /dev/null 2>&1; then
+    log "  $DAEMON_JSON already configures the logs - leaving it alone."
+else
+    jq '. + {"log-driver": "local"}' <<< "$DAEMON_CONFIG" > "$TMP_DIR/daemon.json"
+    dockerd --validate --config-file "$TMP_DIR/daemon.json"
+    sudo install -D -o root -g root -m 644 "$TMP_DIR/daemon.json" "$DAEMON_JSON"
+    rm -f "$TMP_DIR/daemon.json"
+fi
 
 # -----------------------------------------------------------------------------
 # Install Neovim
@@ -265,6 +293,22 @@ yq shell-completion zsh > "$ZSH_COMPLETIONS/_yq"
 chmod 644 "$ZSH_COMPLETIONS/_yq"
 
 yq --version
+
+# -----------------------------------------------------------------------------
+# Install hadolint
+# -----------------------------------------------------------------------------
+# hadolint is to Dockerfiles what shellcheck is to shell scripts, and applies
+# the rules of that to their RUN lines as well. A bare binary from its GitHub
+# releases, like yq above. update-all.sh refreshes it.
+step "Install hadolint"
+log "Installing hadolint..."
+
+HADOLINT_VERSION="$(github_latest hadolint/hadolint)"
+curl -fsSL -o "$TMP_DIR/hadolint" "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+sudo install -m 0755 "$TMP_DIR/hadolint" /usr/local/bin/hadolint
+rm -f "$TMP_DIR/hadolint"
+
+hadolint --version
 
 # -----------------------------------------------------------------------------
 # Install Google Chrome
@@ -531,6 +575,27 @@ ruff generate-shell-completion zsh > "$ZSH_COMPLETIONS/_ruff"
 chmod 644 "$ZSH_COMPLETIONS/_ruff"
 
 ruff --version
+
+# -----------------------------------------------------------------------------
+# Install nbdime
+# -----------------------------------------------------------------------------
+# nbdime understands Jupyter notebooks: nbdiff and nbdiff-web compare two of
+# them cell by cell, the latter in the browser with the images rendered, and
+# nbshow prints one as text. setup-07-git.sh has Git use nbshow, so that "git
+# diff" shows changed code instead of raw JSON.
+#
+# A uv tool like Ruff above, in an environment of its own, so nothing of it
+# gets near a project's packages. update-all.sh upgrades it.
+step "Install nbdime"
+log "Installing nbdime..."
+if uv tool list 2> /dev/null | grep -q '^nbdime '; then
+    uv tool upgrade nbdime
+else
+    uv tool install nbdime
+fi
+
+# Not "nbdime --version", which prints the version and then exits with 1.
+nbshow --version
 
 # -----------------------------------------------------------------------------
 # Install the .NET SDKs and csharp-ls

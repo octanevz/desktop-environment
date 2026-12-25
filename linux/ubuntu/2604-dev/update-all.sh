@@ -10,7 +10,7 @@ set -euo pipefail
 # - Updates nvm and Node.js 26, carrying the global packages over to the new
 #   version
 # - Updates the global npm packages
-# - Updates uv and the uv tools (Ruff)
+# - Updates uv and the uv tools (Ruff, nbdime)
 # - Updates csharp-ls
 # - Updates Claude Code and its plugins
 # - Updates the agent skills
@@ -18,10 +18,11 @@ set -euo pipefail
 # - Updates the Oh My Zsh custom plugins, Tmux Plugin Manager and the tmux
 #   plugins, and the Alacritty themes - the git clones the setup scripts make
 # - Updates the LazyVim plugins
-# - Updates lazygit, lazydocker, dive, yq and the tree-sitter CLI
+# - Updates lazygit, lazydocker, dive, yq, the tree-sitter CLI and hadolint
 # - Regenerates the Zsh completions of yq, uv, uvx, Ruff and herdr, so they
 #   never lag the version just installed
 # - Pulls the Docker images of setup-02-docker-images.sh, if the answer was yes
+# - Shows the disk space Docker uses
 #
 # Set PULL_DOCKER_IMAGES=1 or 0 to answer the Docker question beforehand. With
 # no terminal to ask on and the variable unset, the images are left alone.
@@ -327,9 +328,9 @@ uv self update || log "  Could not update uv - is it the one setup-01-devtools.s
 write_completion uv uv generate-shell-completion zsh
 write_completion uvx uvx --generate-shell-completion zsh
 
-# The tools uv installed, which is Ruff and whatever has been added by hand
+# The tools uv installed: Ruff, nbdime and whatever has been added by hand
 # since - they are versioned independently of uv itself and do not move with
-# it. --all rather than naming Ruff, so a tool added later is not forgotten
+# it. --all rather than naming them, so a tool added later is not forgotten
 # here.
 log "Updating the uv tools..."
 uv tool upgrade --all
@@ -582,6 +583,25 @@ else
 fi
 
 # -----------------------------------------------------------------------------
+# Update hadolint
+# -----------------------------------------------------------------------------
+# Installed by setup-01-devtools.sh from its GitHub releases, and updated the
+# same way as the five above. "hadolint --version" ends in the version. A
+# machine set up before that script installed it gets it here.
+step "Update hadolint"
+HADOLINT_LATEST="$(github_latest hadolint/hadolint)"
+HADOLINT_INSTALLED="$(hadolint --version 2> /dev/null | awk '{ print $NF }' || true)"
+
+if [ "$HADOLINT_INSTALLED" = "$HADOLINT_LATEST" ]; then
+    log "hadolint $HADOLINT_INSTALLED is up to date."
+else
+    log "Updating hadolint ${HADOLINT_INSTALLED:-(not installed)} -> $HADOLINT_LATEST..."
+    curl -fsSL -o "$TMP_DIR/hadolint" "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_LATEST}/hadolint-linux-x86_64"
+    sudo install -m 0755 "$TMP_DIR/hadolint" /usr/local/bin/hadolint
+    hadolint --version
+fi
+
+# -----------------------------------------------------------------------------
 # Update the Docker images
 # -----------------------------------------------------------------------------
 # Done by running setup-02-docker-images.sh, which holds the list of images and
@@ -590,8 +610,26 @@ fi
 step "Update the Docker images"
 if [ "$PULL_DOCKER_IMAGES" = "1" ]; then
     PULL_DOCKER_IMAGES=1 "$SETUP_DIR/setup-02-docker-images.sh" --force
-    log "Everything is up to date."
 else
     log "Left alone - answer yes at the start to update them."
-    log "Everything else is up to date."
+fi
+
+# -----------------------------------------------------------------------------
+# Show the disk space Docker uses
+# -----------------------------------------------------------------------------
+# Images, stopped containers and build cache pile up unnoticed. Only shown:
+# what can go is not for this script to decide. Not worth failing over
+# either, so a daemon that cannot be reached is just said.
+step "Show the disk space Docker uses"
+if docker system df; then
+    log "To free some: docker builder prune (build cache), docker image prune"
+    log "(untagged images), docker container prune (stopped containers)."
+else
+    log "Could not ask Docker - is it running?"
+fi
+
+if [ "$PULL_DOCKER_IMAGES" = "1" ]; then
+    log "Everything is up to date."
+else
+    log "Everything but the Docker images is up to date."
 fi
