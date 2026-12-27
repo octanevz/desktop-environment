@@ -6,14 +6,17 @@ set -euo pipefail
 # - Verifies Neovim and the LazyVim prerequisites installed by
 #   setup-00-packages.sh and setup-01-devtools.sh
 # - Installs the LazyVim starter into ~/.config/nvim
-# - Enables the lang.json and lang.markdown LazyVim extras plus the
-#   recommended ai.copilot, coding.yanky, editor.dial, editor.inc-rename,
-#   editor.snacks_explorer, editor.snacks_picker, test.core, util.dot and
-#   util.mini-hipatterns extras
+# - Enables the LazyVim extras for Python, C#, TypeScript, React, Angular,
+#   Tailwind, SQL, Solidity, Docker, JSON, YAML, TOML and Markdown, the
+#   debugger, ESLint and Prettier, and the ones LazyVim recommends
+# - Installs config/nvim/languages.lua: csharp-ls for C#, SQL dialects, and
+#   CSV files shown as columns
+# - Makes PostgreSQL the default SQL dialect of sqlfluff
 # - Sets spelllang to en_us
 # - Sets a longer git timeout and a lower headless concurrency in lazy.nvim,
 #   so the sync completes on a slow link instead of failing plugin by plugin
-# - Installs the plugins headlessly so the first real start is ready to go
+# - Installs the plugins, the language servers and the other tools headlessly,
+#   so the first real start is ready to go
 #
 # Run this AFTER setup-00-packages.sh, which installs the LazyVim
 # prerequisites (git, curl, unzip, ripgrep, fd, fzf, a C compiler, python3,
@@ -22,10 +25,14 @@ set -euo pipefail
 # lazygit for LazyVim's lazygit integration and Node.js for the Copilot
 # language server; this script verifies they are there.
 #
-# Everything is left at LazyVim defaults apart from the extras, spelllang and
-# the two lazy.nvim settings for a slow link. The extras are a plugin
-# SELECTION rather than configuration: without them the JSON and Markdown
-# tooling, Copilot and the rest are not installed at all.
+# Everything is left at LazyVim defaults apart from the extras, languages.lua,
+# spelllang and the two lazy.nvim settings for a slow link. The extras are a
+# plugin SELECTION rather than configuration: without them the tooling for the
+# languages, Copilot and the rest are not installed at all.
+#
+# Notebooks are left to VS Code and to JupyterLab in the Docker images: the
+# Neovim plugins for them need a kernel on this machine and a terminal that
+# shows images, which Alacritty does not.
 #
 # Copilot still has to be signed in once by hand: start nvim and run
 # :Copilot auth, which shows a device code to enter on GitHub.
@@ -178,15 +185,29 @@ rm -rf "$NVIM_STAGE/.git"
 # -----------------------------------------------------------------------------
 # Enable the LazyVim extras
 # -----------------------------------------------------------------------------
-# lazyvim.json is the file :LazyExtras writes. The two language extras are
-# enabled together with the extras :LazyExtras marks as recommended:
+# lazyvim.json is the file :LazyExtras writes. What the extras bring:
 #
 #   ai.copilot             GitHub Copilot suggestions (needs :Copilot auth)
 #   coding.yanky           yank history with a picker and put cycling
+#   dap.core               the debugger, with its keymaps under <leader>d; the
+#                          language extras add the adapter for each language
 #   editor.dial            <C-a>/<C-x> on dates, booleans, semver and more
 #   editor.inc-rename      incremental LSP rename with a live preview
 #   editor.snacks_explorer the snacks.nvim file explorer
 #   editor.snacks_picker   the snacks.nvim picker for files, grep and more
+#   formatting.prettier    Prettier for web files, JSON and YAML
+#   lang.angular           Angular templates
+#   lang.docker            Dockerfiles and Compose files, with hadolint
+#   lang.dotnet            C#: debugger, CSharpier, tests (see languages.lua)
+#   lang.python            Pyright, Ruff, debugger, pytest, virtualenv picker
+#   lang.solidity          Solidity; formats with Foundry's forge if installed
+#   lang.sql               a database browser under <leader>D, for PostgreSQL,
+#                          SQL Server, SQLite and others, and sqlfluff
+#   lang.tailwind          Tailwind CSS classes, in projects that use it
+#   lang.typescript        TypeScript, JavaScript and React
+#   lang.json, .markdown, .toml, .yaml
+#                          with schemas for the well-known JSON and YAML files
+#   linting.eslint         ESLint, in projects that configure it
 #   test.core              neotest and its keymaps under <leader>t
 #   util.dot               dotfile support (bash, zsh, tmux, ... treesitter)
 #   util.mini-hipatterns   highlights color codes like #ff0000 in their color
@@ -208,12 +229,25 @@ cat > "$NVIM_STAGE/lazyvim.json" << 'EOF'
   "extras": [
     "lazyvim.plugins.extras.ai.copilot",
     "lazyvim.plugins.extras.coding.yanky",
+    "lazyvim.plugins.extras.dap.core",
     "lazyvim.plugins.extras.editor.dial",
     "lazyvim.plugins.extras.editor.inc-rename",
     "lazyvim.plugins.extras.editor.snacks_explorer",
     "lazyvim.plugins.extras.editor.snacks_picker",
+    "lazyvim.plugins.extras.formatting.prettier",
+    "lazyvim.plugins.extras.lang.angular",
+    "lazyvim.plugins.extras.lang.docker",
+    "lazyvim.plugins.extras.lang.dotnet",
     "lazyvim.plugins.extras.lang.json",
     "lazyvim.plugins.extras.lang.markdown",
+    "lazyvim.plugins.extras.lang.python",
+    "lazyvim.plugins.extras.lang.solidity",
+    "lazyvim.plugins.extras.lang.sql",
+    "lazyvim.plugins.extras.lang.tailwind",
+    "lazyvim.plugins.extras.lang.toml",
+    "lazyvim.plugins.extras.lang.typescript",
+    "lazyvim.plugins.extras.lang.yaml",
+    "lazyvim.plugins.extras.linting.eslint",
     "lazyvim.plugins.extras.test.core",
     "lazyvim.plugins.extras.util.dot",
     "lazyvim.plugins.extras.util.mini-hipatterns"
@@ -221,6 +255,24 @@ cat > "$NVIM_STAGE/lazyvim.json" << 'EOF'
   "version": 8
 }
 EOF
+
+log "Installing languages.lua..."
+cp "$SETUP_DIR/config/nvim/languages.lua" "$NVIM_STAGE/lua/plugins/languages.lua"
+
+# -----------------------------------------------------------------------------
+# Set the default SQL dialect
+# -----------------------------------------------------------------------------
+# sqlfluff refuses to work without a dialect. This is the one for files outside
+# a project that names its own; a T-SQL project needs a .sqlfluff file with the
+# same two lines and "dialect = tsql". An existing file is left alone.
+SQLFLUFF_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/sqlfluff/.sqlfluff"
+if [ -e "$SQLFLUFF_CONFIG" ]; then
+    log "$SQLFLUFF_CONFIG already exists - leaving it untouched."
+else
+    log "Making PostgreSQL the default SQL dialect..."
+    mkdir -p "$(dirname "$SQLFLUFF_CONFIG")"
+    printf '[sqlfluff]\ndialect = postgres\n' > "$SQLFLUFF_CONFIG"
+fi
 
 # -----------------------------------------------------------------------------
 # Set spelllang to en_us
@@ -237,7 +289,7 @@ EOF
 # -----------------------------------------------------------------------------
 # Make lazy.nvim tolerate a slow link
 # -----------------------------------------------------------------------------
-# The plugin sync below is ~40 git clones from GitHub. lazy.nvim runs them all
+# The plugin sync below is ~60 git clones from GitHub. lazy.nvim runs them all
 # at once and kills any git process after two minutes, which on a slow link
 # (a few KiB/s per clone was seen in a VM) means the larger plugins never
 # finish and the sync reports them as failed. Two settings are added to the
@@ -275,19 +327,17 @@ log "Installed the configuration in $NVIM_CONFIG."
 # -----------------------------------------------------------------------------
 # "Lazy! sync" is lazy.nvim's documented headless entry point: it clones,
 # updates and cleans every plugin in the spec without opening a UI. Without it
-# the first interactive start spends its first minute cloning ~37 plugins.
+# the first interactive start spends its first minute cloning ~60 plugins.
 #
 # A clone that still hits the timeout above is retried once with
 # "Lazy! install", which only touches plugins that are not installed - on a
 # good link that pass returns at once. What is still missing after that is
 # listed by name, from lazy.nvim's own plugin state.
 #
-# The treesitter parsers and the Mason tools are downloaded on the first
-# interactive start instead: nvim-treesitter and mason.nvim fetch them once
-# they load, and in a headless sync they never load. mason logging that it
-# aborted an installation during this sync is expected and leaves nothing
-# behind. The same goes for copilot.lua's build step (:Copilot auth): it
-# cannot complete without you, so it is repeated by hand on the first start.
+# mason logging that it aborted an installation during this sync is expected
+# and leaves nothing behind: its tools are installed in the next step. The same
+# goes for copilot.lua's build step (:Copilot auth): it cannot complete without
+# you, so it is repeated by hand on the first start.
 #
 # The output is verbose and mixes in those abort notices, so it goes to a log
 # and is only shown if the sync actually fails. A failure is not fatal: the
@@ -318,6 +368,18 @@ else
     while IFS= read -r name; do
         log "  $name"
     done <<< "$MISSING_PLUGINS"
+fi
+
+# -----------------------------------------------------------------------------
+# Install the language servers and the other tools
+# -----------------------------------------------------------------------------
+# Language servers, linters, formatters and debuggers, more than 25, which
+# Neovim keeps to itself through mason.nvim. Left out, they would be downloaded
+# at the first start instead, so a failure here is not fatal either. The
+# treesitter parsers do come at the first start; they take a few seconds.
+log "Installing the language servers and other tools (a few minutes)..."
+if ! nvim --headless "+luafile $SETUP_DIR/config/nvim/mason-sync.lua"; then
+    log "Not all of them could be installed - :Mason inside Neovim shows which."
 fi
 
 # -----------------------------------------------------------------------------

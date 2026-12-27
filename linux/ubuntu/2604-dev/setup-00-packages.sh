@@ -18,8 +18,8 @@ set -euo pipefail
 # - Installs MesloLGM Nerd Font Mono, the terminal font
 # - Shims fdfind as fd and batcat as bat in ~/.local/bin
 # - Installs Tmux Plugin Manager
-# - Installs the VMware guest tools in a VMware VM, proprietary drivers on
-#   bare metal
+# - Installs the VMware guest tools for the desktop (open-vm-tools-desktop)
+#   in a VMware virtual machine, or the proprietary drivers on bare metal
 # - Removes the Firefox snap, only when asked to with REMOVE_FIREFOX_SNAP=1
 # - Reboots the system after installation
 # =============================================================================
@@ -83,6 +83,7 @@ sudo apt install -y \
     bash-completion \
     bat \
     btop \
+    bzip2 \
     build-essential \
     ca-certificates \
     cmake \
@@ -652,17 +653,18 @@ else
 fi
 
 # -----------------------------------------------------------------------------
-# Install the hardware-specific packages
+# Install the VMware guest tools or the hardware drivers
 # -----------------------------------------------------------------------------
-# What is worth installing depends on what the machine is: the VMware guest
-# tools only do anything under VMware, and ubuntu-drivers (an Ubuntu-only tool)
-# only makes sense on bare metal. systemd-detect-virt exits non-zero on bare
-# metal, hence the || true.
-step "Install the hardware-specific packages"
+# What is worth installing depends on what the machine is. In a VMware virtual
+# machine it is open-vm-tools-desktop, which adapts the resolution to the
+# window and shares the clipboard with the host. ubuntu-drivers (an Ubuntu-only
+# tool) only makes sense on bare metal. systemd-detect-virt exits non-zero on
+# bare metal, hence the || true.
+step "Install the VMware guest tools or the hardware drivers"
 VIRT="$(systemd-detect-virt || true)"
 case "$VIRT" in
     vmware)
-        log "VMware guest detected - installing open-vm-tools-desktop..."
+        log "VMware virtual machine detected - installing open-vm-tools-desktop..."
         sudo apt install -y open-vm-tools-desktop
         ;;
     none)

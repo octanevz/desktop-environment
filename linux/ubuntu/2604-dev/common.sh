@@ -12,6 +12,7 @@
 #   directory the generated Zsh completions go to
 # - NODE_MAJOR and TYPESCRIPT_PACKAGE, the versions setup-01-devtools.sh
 #   installs and update-all.sh keeps current
+# - ask_yes_no and ask_docker_images: ask a yes/no question
 # - github_latest: prints the version of a repository's latest release
 # - install_nvm, allow_npm_scripts, install_dotnet and install_orca: the steps
 #   those same two scripts share
@@ -164,13 +165,26 @@ sudo_keepalive() {
     SUDO_KEEPALIVE_PID=$!
 }
 
+# Asks the yes/no question it is given; succeeds for a yes and fails for
+# anything else, end of input included. With no terminal to ask on, the answer
+# is no.
+ask_yes_no() {
+    local answer=""
+    if [ -t 0 ]; then
+        read -r -p "$1 [y/N] " answer || {
+            echo
+            answer=""
+        }
+    fi
+    [[ "$answer" =~ ^[yY]([eE][sS])?$ ]]
+}
+
 # Asks the question it is given and sets PULL_DOCKER_IMAGES to 1 for a yes
 # and 0 for anything else, end of input included. Set to either beforehand,
 # the variable is the answer and nothing is asked; with no terminal to ask
 # on, the answer is no. setup-02-docker-images.sh and update-all.sh ask
 # through this, so that the answer means the same in both.
 ask_docker_images() {
-    local answer=""
     case "${PULL_DOCKER_IMAGES:-}" in
         0 | 1) return ;;
         "") ;;
@@ -179,16 +193,11 @@ ask_docker_images() {
             exit 1
             ;;
     esac
-    if [ -t 0 ]; then
-        read -r -p "$1 [y/N] " answer || {
-            echo
-            answer=""
-        }
+    if ask_yes_no "$1"; then
+        PULL_DOCKER_IMAGES=1
+    else
+        PULL_DOCKER_IMAGES=0
     fi
-    case "$answer" in
-        [yY] | [yY][eE][sS]) PULL_DOCKER_IMAGES=1 ;;
-        *) PULL_DOCKER_IMAGES=0 ;;
-    esac
 }
 
 # Call before the first download. Creates TMP_DIR, a private directory under

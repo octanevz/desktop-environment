@@ -1,0 +1,127 @@
+# Ubuntu 26.04 LTS
+
+The scripts are in [`linux/ubuntu/2604-dev/`](../linux/ubuntu/2604-dev/). Back to the [overview](../README.md).
+
+## Before you start
+
+- You need a fresh Ubuntu 26.04 LTS **Desktop** installation on x86-64, a user with `sudo` rights and an internet connection. [Create a virtual machine](virtual-machine.md) shows how to get there.
+- Make a backup of the fresh installation, so that you can return to it.
+- Leave room for Docker: its images can take tens of gigabytes.
+- The interface is set to English, with German formats and a German keyboard. To change that, edit the locale section of `setup-00-packages.sh` and `input-sources` in `config/dconf/gnome-settings.ini`.
+- Some choices can be made up front with environment variables:
+
+| Variable | Script | Effect |
+|----------|--------|--------|
+| `REMOVE_FIREFOX_SNAP=1` | `setup-00-packages.sh` | Removes the Firefox snap (kept by default) |
+| `PULL_DOCKER_IMAGES=1` or `0` | `setup-02-docker-images.sh`, `update-all.sh` | Pulls the Docker images or not, without asking |
+| `GIT_USER_NAME`, `GIT_USER_EMAIL` | `setup-07-git.sh` | Sets the Git identity without asking |
+
+## Installation
+
+Run everything from a terminal on the desktop, not over SSH, because the GNOME settings need a running session. Each block stops at the first script that fails.
+
+### 1. Clone the repository
+
+This installs Git first. HTTPS works without an SSH key.
+
+```bash
+sudo apt update && sudo apt install -y git &&
+  git clone https://github.com/octanevz/desktop-environment.git ~/github/octanevz/desktop-environment
+```
+
+### 2. Install the packages and the VMware guest tools
+
+This updates the system, installs the packages and sets up the shell. In a VMware virtual machine, it also installs the guest tools for the desktop (`open-vm-tools-desktop`), which adapt the resolution to the window and share the clipboard with the host. **Reboot when the script asks for it.**
+
+```bash
+cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
+  ./setup-00-packages.sh
+```
+
+### 3. Install the applications and dev tools
+
+**Reboot when the script asks for it.**
+
+```bash
+cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
+  ./setup-01-devtools.sh
+```
+
+### 4. Set up the terminal, the editor and the desktop
+
+The first script asks whether to pull the Docker images. The last one **logs you out** when you confirm it.
+
+```bash
+cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
+  ./setup-02-docker-images.sh &&
+  ./setup-03-alacritty.sh &&
+  ./setup-04-lazyvim.sh &&
+  ./setup-05-gnome-extensions.sh &&
+  ./setup-06-configs.sh
+```
+
+> [!NOTE]
+> From now on, `Ctrl+Alt+T` opens **Alacritty**, the new default terminal. It has no title bar: move it with `Super` and the mouse. Use it for the remaining steps.
+
+### 5. Configure Git, log in to GitHub and Azure
+
+The first script asks for your name and email and whether you want to log in to GitHub, the second whether you want to log in to Azure. Both logins are optional and open the browser.
+
+```bash
+cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
+  ./setup-07-git.sh &&
+  ./setup-08-azure.sh
+```
+
+To log in later, run `./setup-07-git.sh --force` for GitHub or `az login` for Azure.
+
+### 6. Set up the AI agents
+
+This logs in to Claude Code and Codex, then installs their plugins and skills.
+
+```bash
+cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
+  claude auth login &&
+  codex login &&
+  ./setup-agents.sh
+```
+
+## What remains to be done by hand
+
+- **SSH keys:** restore them into `~/.ssh`, then switch this clone to SSH:
+
+  ```bash
+  git -C ~/github/octanevz/desktop-environment remote set-url origin git@github.com:octanevz/desktop-environment.git
+  ```
+
+- **Copilot in Neovim:** run `:Copilot auth` once.
+- **Applications:** sign in to Chrome, Visual Studio Code (Settings Sync) and JetBrains Toolbox.
+
+After that, see [Updating](updating.md) for keeping it all current.
+
+## If something goes wrong
+
+- **A script stopped:** fix what it reports and run it again. It is safe to repeat.
+- **"already completed":** a finished script does nothing when run again. Use `--force` to repeat it.
+- **"has not completed yet":** the numbered scripts have to run in order. Run the one it names first.
+- **It ended as incomplete:** something did not go through, such as a login you had started. The script says what; fix that and run it again.
+- **A setting was replaced:** the old file is next to the new one as `<name>.bak-<timestamp>`. Backups of GNOME settings are in `~/.local/state/desktop-environment/`, where completed scripts are recorded as well.
+- **Nothing helps:** go back to the [backup of the fresh installation](virtual-machine.md#4-back-up-the-fresh-installation).
+
+## The scripts
+
+The comments at the top of each script describe in detail what it does and why.
+
+| Script | What it does |
+|--------|--------------|
+| `setup-00-packages.sh` | System update, packages, locale, Zsh and its tools, fonts; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
+| `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools, `update-*` aliases |
+| `setup-02-docker-images.sh` | Asks once whether to pull the Docker images (about 3 GB) |
+| `setup-03-alacritty.sh` | Builds Alacritty in a container and installs it |
+| `setup-04-lazyvim.sh` | LazyVim with its plugins, language servers, linters, formatters and debuggers |
+| `setup-05-gnome-extensions.sh` | The Caffeine and Tiling Shell extensions with their settings |
+| `setup-06-configs.sh` | Deploys `config/`: tmux, Alacritty, herdr, GNOME settings and the dock |
+| `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS; asks whether to log in to GitHub |
+| `setup-08-azure.sh` | Asks whether to log in to Azure |
+| `setup-agents.sh` | Plugins and skills for Claude Code, Codex and OpenCode; can be repeated at any time |
+| `update-sys.sh`, `update-all.sh` | See [Updating](updating.md) |

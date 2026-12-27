@@ -9,7 +9,8 @@ set -euo pipefail
 # - Configures delta as the pager when it is installed
 # - Makes the diffs of Jupyter notebooks readable when nbdime is installed
 # - Registers the Git LFS filters when git-lfs is installed
-# - Registers the GitHub CLI as the credential helper for HTTPS remotes
+# - Asks whether to log in to GitHub, unless the GitHub CLI already is, and
+#   registers it as the credential helper for HTTPS remotes
 #
 # It does NOT touch SSH: the keys are restored into ~/.ssh and added to the
 # agent by hand, which is a per-login matter rather than configuration. Put
@@ -62,9 +63,9 @@ GIT_EDITOR="nvim"
 
 # The steps that could not be carried out, as opposed to the ones deliberately
 # turned down. The script records itself as complete only when this is empty,
-# so a step that was blocked by something fixable - an unauthenticated gh -
-# is retried on the next plain run instead of needing --force that nobody
-# remembers to pass.
+# so a step that was blocked by something fixable - a login that did not go
+# through - is retried on the next plain run instead of needing --force that
+# nobody remembers to pass.
 #
 # A tool that is simply not installed does not land here - absent reads as
 # unwanted.
@@ -356,34 +357,48 @@ else
 fi
 
 # -----------------------------------------------------------------------------
-# Register the GitHub CLI as the credential helper
+# Log in to GitHub and register its CLI as the credential helper
 # -----------------------------------------------------------------------------
-# This is what makes an HTTPS remote work without a password prompt or a
-# personal access token in a file. It is skipped rather than attempted when gh
-# is not logged in, because "gh auth setup-git" writes a helper that then fails
-# on every push.
+# The credential helper is what makes an HTTPS remote work without a password
+# prompt or a personal access token in a file. It is only registered when gh is
+# logged in: otherwise it would fail on every push.
+#
+# The login is optional: a no completes the script like a yes does. A login
+# that was started and did not go through leaves it incomplete.
+#
+# Every call names the host: a bare "gh auth status" reports on every account
+# gh knows, so an unrelated expired login elsewhere would be taken for
+# github.com being unauthenticated.
+#
+# The login names every choice the wizard would otherwise ask about.
+# --git-protocol ssh, because the remotes here are SSH; --skip-ssh-key, because
+# with SSH chosen the wizard next offers to generate a key and upload it to
+# GitHub, while the keys here are restored into ~/.ssh by hand.
+step "Log in to GitHub (optional)"
+github_logged_in() {
+    gh auth status --hostname github.com > /dev/null 2>&1
+}
+
 if ! command -v gh > /dev/null 2>&1; then
-    log "The GitHub CLI is not installed - skipping the credential helper."
-elif gh auth status --hostname github.com > /dev/null 2>&1; then
-    log "Registering the GitHub CLI as the credential helper..."
-    # Both calls name the host: a bare "gh auth status" reports on every
-    # account gh knows, so an unrelated expired login elsewhere would be
-    # taken for github.com being unauthenticated.
-    gh auth setup-git --hostname github.com
-    log "  HTTPS remotes on github.com authenticate through gh."
+    log "The GitHub CLI is not installed - skipping the login."
 else
-    # Treated as a prerequisite, not as a choice: while gh is installed and
-    # unauthenticated this script reports itself incomplete on EVERY run.
-    # Authenticate, or remove gh if this machine is deliberately not using it.
-    #
-    # The suggested command names every choice the login wizard would
-    # otherwise ask about. --git-protocol ssh, because the remotes here are
-    # SSH and the keys are already in ~/.ssh; --skip-ssh-key, because with
-    # SSH chosen the wizard next offers to generate a key and upload it to
-    # GitHub - the key is there already, and a second one would only clutter
-    # the account.
-    log "The GitHub CLI is not logged in - skipping the credential helper."
-    INCOMPLETE+=("the GitHub CLI credential helper - run 'gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web'")
+    if github_logged_in; then
+        log "Already logged in to GitHub."
+    elif ask_yes_no "Log in to GitHub now?"; then
+        gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web ||
+            log "The login did not go through."
+        if ! github_logged_in; then
+            INCOMPLETE+=("the GitHub login - run this script again to retry it")
+        fi
+    else
+        log "Not logging in. To do it later: $0 --force"
+    fi
+
+    if github_logged_in; then
+        log "Registering the GitHub CLI as the credential helper..."
+        gh auth setup-git --hostname github.com
+        log "  HTTPS remotes on github.com authenticate through gh."
+    fi
 fi
 
 # -----------------------------------------------------------------------------

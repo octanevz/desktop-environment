@@ -14,6 +14,8 @@ set -euo pipefail
 # - Installs Orca ADE
 # - Installs JetBrains Toolbox
 # - Installs GitHub CLI
+# - Installs Azure CLI
+# - Installs sqlcmd, the SQL Server command line client
 # - Installs Node.js 26 using nvm
 # - Installs npm packages (Codex CLI, OpenCode, markdown-tree-parser,
 #   Prettier, markdownlint-cli2, the Pyright and TypeScript language
@@ -451,6 +453,49 @@ sudo apt update -y
 sudo apt install -y gh
 
 gh --version
+
+# -----------------------------------------------------------------------------
+# Install Azure CLI
+# -----------------------------------------------------------------------------
+# From Microsoft's apt repository, so update-sys and update-all keep it
+# current. Always installed; whether to log in is asked by setup-08-azure.sh.
+step "Install Azure CLI"
+
+# The key is the one Visual Studio Code's repository is signed with.
+install_keyring https://packages.microsoft.com/keys/microsoft.asc microsoft.asc
+
+sudo tee /etc/apt/sources.list.d/azure-cli.sources << EOF
+Types: deb
+URIs: https://packages.microsoft.com/repos/azure-cli/
+Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/microsoft.asc
+EOF
+
+sudo apt update -y
+sudo apt install -y azure-cli
+
+az version
+
+# -----------------------------------------------------------------------------
+# Install sqlcmd
+# -----------------------------------------------------------------------------
+# The command line client for SQL Server and Azure SQL, which Neovim's database
+# browser runs its T-SQL through, as it runs psql for PostgreSQL. This is the
+# Go version from its GitHub releases, a single binary, rather than the older
+# mssql-tools18 package, which needs the ODBC driver. update-all.sh refreshes
+# it.
+step "Install sqlcmd"
+log "Installing sqlcmd..."
+
+SQLCMD_VERSION="$(github_latest microsoft/go-sqlcmd)"
+curl -fsSL -o "$TMP_DIR/sqlcmd.tar.bz2" "https://github.com/microsoft/go-sqlcmd/releases/download/v${SQLCMD_VERSION}/sqlcmd-linux-amd64.tar.bz2"
+tar -C "$TMP_DIR" -xjf "$TMP_DIR/sqlcmd.tar.bz2" sqlcmd
+sudo install -m 0755 "$TMP_DIR/sqlcmd" /usr/local/bin/sqlcmd
+rm -f "$TMP_DIR/sqlcmd.tar.bz2" "$TMP_DIR/sqlcmd"
+
+sqlcmd --version
 
 # -----------------------------------------------------------------------------
 # Install Node.js using nvm

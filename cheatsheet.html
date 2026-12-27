@@ -650,7 +650,8 @@ const data = [
         ['Rebuild Alacritty', '`./setup-03-alacritty.sh --force`'],
       ]},
       { title: 'Logins', label: 'once per machine', rows: [
-        ['GitHub CLI', '`gh auth login`'],
+        ['GitHub (asks)', '`./setup-07-git.sh --force`'],
+        ['Azure', '`az login`', '# no browser? az login --use-device-code'],
         ['Test the SSH key for GitHub', '`ssh -T git@github.com`'],
         ['Claude Code / Codex', '`claude auth login` · `codex login`'],
         ['Copilot, inside Neovim', '`:Copilot auth`'],
@@ -783,6 +784,12 @@ const data = [
         ['Sync a directory', '`rsync -avh --progress src/ host:dst/`', '# the slash after src means: its contents\n# add --dry-run to preview, --delete to mirror'],
         ['Download a file', '`curl -fLO url`'],
         ['Call a JSON API', '`curl -s url | jq`'],
+      ]},
+      { title: 'Azure', label: 'az', rows: [
+        ['Which account and subscription', '`az account show`'],
+        ['List / switch subscription', '`az account list -o table` · `az account set -s name`'],
+        ['List resource groups', '`az group list -o table`'],
+        ['Find a command', '`az find "create vm"`'],
       ]},
       { title: 'Small helpers', label: 'worth knowing', rows: [
         ['Examples for a command', '`tldr tar`'],
@@ -920,6 +927,22 @@ const data = [
         ['Stage / reset the hunk', 'Space g h s · Space g h r'],
         ['Open the line on GitHub', 'Space g B'],
         ['Open pull requests', 'Space g p'],
+      ]},
+      { title: 'Debug', label: 'Python · C# · TypeScript', rows: [
+        ['Breakpoint on and off / with a condition', 'Space d b · Space d B'],
+        ['Start or continue', 'Space d c', '# C#: dotnet build first, then give the path of the .dll'],
+        ['Step over / into / out', 'Space d O · d i · d o'],
+        ['Run to the cursor', 'Space d C'],
+        ['Value under the cursor', 'Space d e'],
+        ['Show or hide the debugger', 'Space d u'],
+        ['Stop', 'Space d t'],
+        ['Debug the nearest test', 'Space t d'],
+      ]},
+      { title: 'Database, CSV, Python', label: 'dadbod · csvview', rows: [
+        ['Database browser', 'Space D', '# press A in it to add a connection:\npostgresql://postgres:dev@localhost/app\nsqlserver://sa:password@localhost/app?trustServerCertificate=1'],
+        ['Run the query', 'Space S'],
+        ['CSV as columns, on and off', 'Space u v'],
+        ['Choose the Python environment', 'Space c v'],
       ]},
       { title: 'Tests', label: 'neotest', rows: [
         ['Run the nearest / the file / all', 'Space t r · t · T'],

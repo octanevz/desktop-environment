@@ -17,8 +17,10 @@ set -euo pipefail
 # - Updates herdr and Orca ADE
 # - Updates the Oh My Zsh custom plugins, Tmux Plugin Manager and the tmux
 #   plugins, and the Alacritty themes - the git clones the setup scripts make
-# - Updates the LazyVim plugins
-# - Updates lazygit, lazydocker, dive, yq, the tree-sitter CLI and hadolint
+# - Updates the LazyVim plugins, and the language servers, linters, formatters
+#   and debuggers Neovim uses
+# - Updates lazygit, lazydocker, dive, yq, the tree-sitter CLI, hadolint and
+#   sqlcmd
 # - Regenerates the Zsh completions of yq, uv, uvx, Ruff and herdr, so they
 #   never lag the version just installed
 # - Pulls the Docker images of setup-02-docker-images.sh, if the answer was yes
@@ -474,6 +476,15 @@ if [ -f "$NVIM_CONFIG/lazyvim.json" ]; then
         cat "$TMP_DIR/lazy.log"
         log "The plugin update failed - start nvim and run :Lazy update by hand."
     fi
+
+    # The language servers, linters, formatters and debuggers, which
+    # mason.nvim installs and nothing else updates. Missing ones are installed.
+    log "Updating the tools Neovim installs..."
+    if "$HOME/.local/bin/nvim" --headless "+luafile $SETUP_DIR/config/nvim/mason-sync.lua"; then
+        log "The Neovim tools are up to date."
+    else
+        log "Not all of them could be updated - :Mason inside Neovim shows which."
+    fi
 else
     log "LazyVim is not installed - setup-04-lazyvim.sh installs it."
 fi
@@ -599,6 +610,26 @@ else
     curl -fsSL -o "$TMP_DIR/hadolint" "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_LATEST}/hadolint-linux-x86_64"
     sudo install -m 0755 "$TMP_DIR/hadolint" /usr/local/bin/hadolint
     hadolint --version
+fi
+
+# -----------------------------------------------------------------------------
+# Update sqlcmd
+# -----------------------------------------------------------------------------
+# Installed by setup-01-devtools.sh from its GitHub releases, and updated the
+# same way as the six above. "sqlcmd --version" prints "Version: x.y.z" among
+# other lines. A machine set up before that script installed it gets it here.
+step "Update sqlcmd"
+SQLCMD_LATEST="$(github_latest microsoft/go-sqlcmd)"
+SQLCMD_INSTALLED="$(sqlcmd --version 2> /dev/null | grep -Po '[Vv]ersion:? v?\K[0-9][0-9.]*' | head -1 || true)"
+
+if [ "$SQLCMD_INSTALLED" = "$SQLCMD_LATEST" ]; then
+    log "sqlcmd $SQLCMD_INSTALLED is up to date."
+else
+    log "Updating sqlcmd ${SQLCMD_INSTALLED:-(not installed)} -> $SQLCMD_LATEST..."
+    curl -fsSL -o "$TMP_DIR/sqlcmd.tar.bz2" "https://github.com/microsoft/go-sqlcmd/releases/download/v${SQLCMD_LATEST}/sqlcmd-linux-amd64.tar.bz2"
+    tar -C "$TMP_DIR" -xjf "$TMP_DIR/sqlcmd.tar.bz2" sqlcmd
+    sudo install -m 0755 "$TMP_DIR/sqlcmd" /usr/local/bin/sqlcmd
+    sqlcmd --version
 fi
 
 # -----------------------------------------------------------------------------

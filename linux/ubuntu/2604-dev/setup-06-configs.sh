@@ -28,7 +28,7 @@ set -euo pipefail
 # a step that could not reach dconf - over SSH, say - or a plugin fetch that
 # failed prints what to do by hand and leaves the marker unwritten, so the
 # next plain run retries it without --force. This is the same rule
-# setup-07-git.sh applies to an unauthenticated gh.
+# setup-07-git.sh applies to a login that did not go through.
 #
 # To capture your own desktop settings, change them in Settings or Tweaks
 # and dump them on the machine:
@@ -458,7 +458,7 @@ fi
 step "Log out to load the extensions"
 log "The session has to end for the GNOME extensions from the previous script"
 log "to load - on Wayland a full log out; restarting the shell is not enough."
-log "Continue with setup-07-git.sh from a new terminal after logging back in."
+log "Continue with setup-07-git.sh after logging back in. Ctrl+Alt+T now opens Alacritty."
 log ""
 if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] &&
     command -v gnome-session-quit > /dev/null 2>&1; then

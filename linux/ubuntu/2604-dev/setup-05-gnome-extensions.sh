@@ -35,7 +35,7 @@ set -euo pipefail
 # a step that could not reach dconf - over SSH, say - prints the command to
 # run inside the desktop and leaves the marker unwritten, so the next plain
 # run retries it without --force. This is the same rule setup-07-git.sh
-# applies to an unauthenticated gh.
+# applies to a login that did not go through.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
