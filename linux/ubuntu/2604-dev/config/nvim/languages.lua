@@ -12,6 +12,8 @@ vim.filetype.add({
   },
 })
 
+local has_rust = vim.fn.executable("rust-analyzer") == 1
+
 return {
   {
     "neovim/nvim-lspconfig",
@@ -35,9 +37,38 @@ return {
     opts = function(_, opts)
       opts.ensure_installed = vim.tbl_filter(function(tool)
         return tool ~= "fantomas" -- the F# formatter
+          and (has_rust or tool ~= "codelldb") -- the Rust debugger
       end, opts.ensure_installed or {})
       -- The Python debugger, otherwise only downloaded when first needed.
       table.insert(opts.ensure_installed, "debugpy")
+    end,
+  },
+
+  -- Rust is compiled in containers, so this machine has no toolchain. Without
+  -- rust-analyzer only the parts that work alone are used: highlighting and
+  -- the crate versions in Cargo.toml. Where it is installed, as in a
+  -- development container with this configuration, the rest comes with it.
+  {
+    "mrcjkb/rustaceanvim",
+    enabled = has_rust,
+    opts = {
+      server = {
+        default_settings = {
+          -- The extra turns on every feature of a crate at once. Those of a
+          -- Solana program exclude each other: "no-entrypoint" removes its
+          -- entry point, and a program that is never built would be checked.
+          ["rust-analyzer"] = { cargo = { allFeatures = false } },
+        },
+      },
+    },
+  },
+  {
+    "nvim-neotest/neotest",
+    optional = true,
+    opts = function(_, opts)
+      if not has_rust then
+        opts.adapters["rustaceanvim.neotest"] = nil
+      end
     end,
   },
 

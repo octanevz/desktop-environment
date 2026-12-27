@@ -29,7 +29,7 @@ Different folks, different needs. These scripts install the tools one developer 
 | **Editors** | Neovim with LazyVim, Visual Studio Code, JetBrains Toolbox | Visual Studio Code, JetBrains Toolbox (optional) |
 | **Containers** | Docker with Compose, `lazydocker`, `dive`, `hadolint` | Docker with Compose |
 | **Docker images** (optional) | Jupyter, PyTorch, PostgreSQL | Jupyter, PyTorch, PostgreSQL |
-| **Languages** | Python (`uv`, Ruff), Node.js LTS, latest .NET LTS and latest .NET | Node.js 24, .NET 10 |
+| **Languages** | Python (`uv`, Ruff), Node.js LTS, latest .NET; Neovim is set up for these and for Rust, SQL and Solidity | Node.js 24, .NET 10 |
 | **AI agents** | Claude Code, Codex, OpenCode and Orca ADE, with plugins and skills | Claude Code with plugins, Codex |
 | **Git and cloud** | `lazygit`, `delta`, GitHub CLI, Azure CLI, readable notebook diffs | |
 | **Desktop** | GNOME settings, tiling, dock, Google Chrome, GIMP | Google Chrome, GIMP |
@@ -45,6 +45,8 @@ pre-commit install
 ```
 
 The shell formatting style is in `.editorconfig`, so `shfmt -w <file>` needs no flags. When a shortcut changes in `config/`, change it in `cheatsheet.html` too.
+
+[`CLAUDE.md`](CLAUDE.md) and [`docs/memory-bank/`](docs/memory-bank/project-brief.md) give AI agents the context of the project: goals, decisions and next steps.
 
 ## License
 

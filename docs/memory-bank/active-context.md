@@ -1,0 +1,26 @@
+# Active Context
+
+Current work focus, recent changes, and next steps. This file changes most often — update it after each work session. Informed by [product-context.md](product-context.md), [system-patterns.md](system-patterns.md) and [tech-context.md](tech-context.md).
+
+## Current Focus (as of 2026-12-27)
+
+Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers, then the first complete run in a new VM.
+
+## Recent Changes
+
+- **VM without heavy toolchains** (2026-12-27): only the latest .NET SDK, no Rust or blockchain tools. Neovim keeps highlighting and crate versions for Rust, and turns the rest on where `rust-analyzer` exists.
+- **Cheatsheet** (2026-12-27): Blockchain tab (key `0`) and two Rust groups, for use in containers.
+- **Memory bank** (2026-12-27): created, together with `CLAUDE.md`.
+- **Docs and languages** (2026-12-27): guides split by system, VM guide with screenshots, Azure CLI, optional logins, Neovim language support.
+- **Refresh after three months** (2026-12-25): Node.js 26, all tools current, `update-all` covers everything, Docker images only when wanted.
+
+## Next Steps
+
+1. Complete run in a new VM. After cloning, switch to the branch: `git switch octanevz/ubuntu`.
+2. Fix what it shows, then open a pull request to `main`.
+3. Debian.
+
+## Open Decisions
+
+- How Debian and Ubuntu share their scripts.
+- Which side leads on versions, the VM or the images. This belongs to the image project but may change `common.sh` and `config/` here.

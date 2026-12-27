@@ -6,11 +6,11 @@ set -euo pipefail
 # - Verifies Neovim and the LazyVim prerequisites installed by
 #   setup-00-packages.sh and setup-01-devtools.sh
 # - Installs the LazyVim starter into ~/.config/nvim
-# - Enables the LazyVim extras for Python, C#, TypeScript, React, Angular,
-#   Tailwind, SQL, Solidity, Docker, JSON, YAML, TOML and Markdown, the
-#   debugger, ESLint and Prettier, and the ones LazyVim recommends
-# - Installs config/nvim/languages.lua: csharp-ls for C#, SQL dialects, and
-#   CSV files shown as columns
+# - Enables the LazyVim extras for Python, C#, Rust, TypeScript, React,
+#   Angular, Tailwind, SQL, Solidity, Docker, JSON, YAML, TOML and Markdown,
+#   the debugger, ESLint and Prettier, and the ones LazyVim recommends
+# - Installs config/nvim/languages.lua: csharp-ls for C#, Rust without its
+#   toolchain on this machine, SQL dialects, and CSV files shown as columns
 # - Makes PostgreSQL the default SQL dialect of sqlfluff
 # - Sets spelllang to en_us
 # - Sets a longer git timeout and a lower headless concurrency in lazy.nvim,
@@ -200,6 +200,9 @@ rm -rf "$NVIM_STAGE/.git"
 #   lang.docker            Dockerfiles and Compose files, with hadolint
 #   lang.dotnet            C#: debugger, CSharpier, tests (see languages.lua)
 #   lang.python            Pyright, Ruff, debugger, pytest, virtualenv picker
+#   lang.rust              Rust: crate versions in Cargo.toml; language server,
+#                          debugger and tests only where rust-analyzer is
+#                          installed (see languages.lua)
 #   lang.solidity          Solidity; formats with Foundry's forge if installed
 #   lang.sql               a database browser under <leader>D, for PostgreSQL,
 #                          SQL Server, SQLite and others, and sqlfluff
@@ -241,6 +244,7 @@ cat > "$NVIM_STAGE/lazyvim.json" << 'EOF'
     "lazyvim.plugins.extras.lang.json",
     "lazyvim.plugins.extras.lang.markdown",
     "lazyvim.plugins.extras.lang.python",
+    "lazyvim.plugins.extras.lang.rust",
     "lazyvim.plugins.extras.lang.solidity",
     "lazyvim.plugins.extras.lang.sql",
     "lazyvim.plugins.extras.lang.tailwind",

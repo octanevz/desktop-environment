@@ -5,7 +5,7 @@ set -euo pipefail
 # This script performs the following tasks:
 # - Asks whether to update the Docker images as well
 # - Runs update-sys.sh (apt packages and snaps)
-# - Updates the latest .NET LTS SDK and the latest .NET SDK, and prunes the
+# - Updates to the latest .NET SDK, and prunes the
 #   older SDKs and runtimes
 # - Updates nvm and Node.js 26, carrying the global packages over to the new
 #   version
@@ -155,14 +155,13 @@ step "Update the system packages"
 "$SETUP_DIR/update-sys.sh"
 
 # -----------------------------------------------------------------------------
-# Update the .NET SDKs
+# Update the .NET SDK
 # -----------------------------------------------------------------------------
-# setup-01-devtools.sh installs the SDKs with dotnet-install.sh into ~/.dotnet,
+# setup-01-devtools.sh installs the SDK with dotnet-install.sh into ~/.dotnet,
 # outside apt, so the same call - common.sh's install_dotnet - is repeated
-# here. It resolves the latest .NET and the latest LTS one, so a new release
-# is installed as soon as it is out, and is a no-op for an SDK that is already
-# there.
-step "Update the .NET SDKs"
+# here. It resolves the latest .NET, so a new release is installed as soon as
+# it is out, and is a no-op for an SDK that is already there.
+step "Update the .NET SDK"
 install_dotnet
 dotnet --list-sdks
 

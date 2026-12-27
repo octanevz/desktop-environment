@@ -23,8 +23,8 @@ set -euo pipefail
 # - Installs uv (Python packages, projects and interpreters) and Ruff, the
 #   Python linter and formatter, with their Zsh completions
 # - Installs nbdime (readable diffs of Jupyter notebooks)
-# - Installs the latest .NET LTS SDK and the latest .NET SDK with Microsoft's
-#   dotnet-install.sh, and the csharp-ls language server
+# - Installs the csharp-ls language server and the latest .NET SDK it needs,
+#   with Microsoft's dotnet-install.sh
 # - Installs Claude Code
 # - Installs herdr and its Zsh completion
 # - Registers update-sys and update-all aliases in .zshrc
@@ -655,19 +655,19 @@ fi
 nbshow --version
 
 # -----------------------------------------------------------------------------
-# Install the .NET SDKs and csharp-ls
+# Install the .NET SDK and csharp-ls
 # -----------------------------------------------------------------------------
 # Installed with Microsoft's dotnet-install.sh rather than the archive's
 # dotnet-sdk-10.0: Ubuntu tracks the 1xx SDK feature band, while the script
 # resolves the newest band of the channel (currently 4xx), so the latest
 # tooling is available the day Microsoft publishes it. The price is that apt
 # knows nothing about it - update-all.sh re-runs the same install to keep up.
-# Which versions, and why two, is in common.sh.
+# Which version, and what it is for, is in common.sh.
 #
 # Everything lands under ~/.dotnet, which is why DOTNET_ROOT and the PATH
 # entries below are needed. libicu and libssl, which the runtime needs, come
 # from setup-00-packages.sh.
-step "Install the .NET SDKs and csharp-ls"
+step "Install the .NET SDK and csharp-ls"
 
 # An archive SDK from an earlier version of this script is removed: it is
 # redundant next to the user-local one, and would shadow it in every shell

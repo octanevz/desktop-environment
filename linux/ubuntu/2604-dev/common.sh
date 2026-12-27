@@ -65,7 +65,7 @@ ZSH_COMPLETIONS="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/completions"
 # that TypeScript 7, the native port, no longer ships, and refuses to start
 # without it. Its README asks for typescript@6 for the same reason.
 #
-# .NET is not here: install_dotnet looks up which versions are current.
+# .NET is not here: install_dotnet looks up which version is current.
 # shellcheck disable=SC2034 # used by the scripts that source this file
 NODE_MAJOR=26
 # shellcheck disable=SC2034 # used by the scripts that source this file
@@ -251,52 +251,33 @@ allow_npm_scripts() {
     npm config set allow-scripts=opencode-ai --location=user
 }
 
-# Prints the .NET versions to install, newest first, one per line: the latest
-# release and the latest LTS release - 11.0 and 10.0 at the time of writing, a
-# single line whenever the latest release is itself the LTS one. Read from
-# Microsoft's release index, so a new .NET is picked up without an edit here.
-# Previews and versions out of support do not count.
-dotnet_channels() {
-    local index channels
-    index="$(curl -fsSL https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)"
-    channels="$(jq -r '
-        [."releases-index"[] | select(."support-phase" == "active" or ."support-phase" == "maintenance")]
-        | sort_by(."channel-version" | tonumber) | reverse
-        | [first, first(.[] | select(."release-type" == "lts"))]
-        | map(."channel-version") | unique_by(tonumber) | reverse[]' <<< "$index")"
-    if [ -z "$channels" ]; then
-        echo "Could not read the current .NET versions from Microsoft's release index." >&2
-        return 1
-    fi
-    printf '%s\n' "$channels"
-}
-
-# Installs the newest SDK of the latest .NET and of the latest LTS one into
-# ~/.dotnet with Microsoft's dotnet-install.sh; a version already there is a
-# no-op. The LTS is what projects target; the latest is there because tools
-# move to it early - csharp-ls needs the 11 SDK from 0.29 on - and it builds
-# projects for the LTS as well. A version that is no longer either of the two
-# stays installed, for the projects that still target it, but gets no more
-# updates from here.
+# Installs the newest SDK of the latest .NET release into ~/.dotnet with
+# Microsoft's dotnet-install.sh; a version already there is a no-op. Which
+# release is the latest is read from Microsoft's index, so a new .NET is
+# picked up without an edit here. Previews do not count.
+#
+# One version is enough: projects are built in containers with the SDK they
+# need. This one is for csharp-ls, the C# language server, which moves to a
+# new .NET early (it needs the 11 SDK from 0.29 on) and also loads projects
+# for older ones.
 #
 # --install-dir names ~/.dotnet outright, although it is the installer's
 # default: the installer takes an inherited DOTNET_INSTALL_DIR over that
 # default, and one exported for some project would send the SDK there while
 # DOTNET_ROOT and the PATH entries name ~/.dotnet.
-#
-# The versions share one "dotnet" executable, which each install would
-# overwrite with its own. It has to be the newest one's, so that version goes
-# first and the other leaves the existing executable alone.
 install_dotnet() {
-    local channel channels installer
-    local -a extra=()
-    channels="$(dotnet_channels)"
+    local channel index installer
+    index="$(curl -fsSL https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)"
+    channel="$(jq -r '
+        [."releases-index"[] | select(."support-phase" == "active" or ."support-phase" == "maintenance")
+            | ."channel-version"] | max_by(tonumber) // empty' <<< "$index")"
+    if [ -z "$channel" ]; then
+        echo "Could not read the current .NET version from Microsoft's release index." >&2
+        return 1
+    fi
     installer="$(curl -fsSL https://dot.net/v1/dotnet-install.sh)"
-    for channel in $channels; do
-        log "Installing the newest .NET $channel SDK..."
-        bash -s -- --channel "$channel" --install-dir "$HOME/.dotnet" "${extra[@]}" <<< "$installer"
-        extra=(--skip-non-versioned-files)
-    done
+    log "Installing the newest .NET $channel SDK..."
+    bash -s -- --channel "$channel" --install-dir "$HOME/.dotnet" <<< "$installer"
 }
 
 # Installs the latest Orca ADE release, or upgrades to it. Orca ships as a

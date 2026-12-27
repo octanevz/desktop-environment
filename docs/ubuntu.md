@@ -99,6 +99,19 @@ cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
 
 After that, see [Updating](updating.md) for keeping it all current.
 
+## Developing in containers
+
+This machine is meant for editing code and controlling Docker; projects are built, run and tested in containers. That is why large toolchains such as Rust are not installed.
+
+The language servers of Neovim run on the machine and only see libraries on its disk:
+
+- **JavaScript and TypeScript:** keep `node_modules` in the project folder.
+- **Python:** keep the environment in the project folder as `.venv` and add a `pyrightconfig.json` with `{ "venvPath": ".", "venv": ".venv" }`.
+- **C#:** projects for older .NET versions can be edited and built here, but only run in a container that has their version.
+- **Rust:** you get highlighting and crate versions. For everything else, run Neovim in a container that has `rust-analyzer`; the configuration turns the rest on by itself.
+
+VS Code avoids the question with its Dev Containers extension, which works entirely inside the container.
+
 ## If something goes wrong
 
 - **A script stopped:** fix what it reports and run it again. It is safe to repeat.
