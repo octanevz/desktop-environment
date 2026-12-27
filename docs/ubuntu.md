@@ -22,11 +22,12 @@ Run everything from a terminal on the desktop, not over SSH, because the GNOME s
 
 ### 1. Clone the repository
 
-This installs Git first. HTTPS works without an SSH key.
+This installs Git first and puts a link to the cheatsheet on the desktop. HTTPS works without an SSH key.
 
 ```bash
 sudo apt update && sudo apt install -y git &&
-  git clone https://github.com/octanevz/desktop-environment.git ~/github/octanevz/desktop-environment
+  git clone https://github.com/octanevz/desktop-environment.git ~/github/octanevz/desktop-environment &&
+  ln -sf ~/github/octanevz/desktop-environment/cheatsheet.html "$(xdg-user-dir DESKTOP)/"
 ```
 
 ### 2. Install the packages and the VMware guest tools
