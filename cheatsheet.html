@@ -647,7 +647,7 @@ const data = [
   /* ===================== THIS SETUP ===================== */
   {
     id: 'setup', label: 'Setup',
-    note: '<strong>Scripts</strong>They live in <kbd>linux/ubuntu/2604-dev</kbd> of the <em>desktop-environment</em> repository. Run the <kbd>./setup-…</kbd> commands below from there.',
+    note: '<strong>Scripts</strong>They live in <kbd>linux/ubuntu/2604-dev</kbd> of the <em>dev-workstation</em> repository. Run the <kbd>./setup-…</kbd> commands below from there.',
     groups: [
       { title: 'Updating and cleaning', label: 'aliases', rows: [
         ['Update everything', '`update-all`', '# asks at the start whether to update the Docker images too'],
@@ -670,7 +670,7 @@ const data = [
       ]},
       { title: 'Rerunning a script', label: 'setup-NN', rows: [
         ['Run a completed script again', '`--force`', '$ ./setup-06-configs.sh --force\n# deploys config/ again and backs up what it replaces'],
-        ['See what has completed', '`ls ~/.local/state/desktop-environment`'],
+        ['See what has completed', '`ls ~/.local/state/dev-workstation`'],
         ['Find the backups of replaced files', '`fd -H -g "*.bak-*" ~`'],
       ]},
       { title: 'Where the settings are', label: 'files', rows: [

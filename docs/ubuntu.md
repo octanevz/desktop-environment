@@ -26,8 +26,8 @@ This installs Git first and puts a link to the cheatsheet on the desktop. HTTPS 
 
 ```bash
 sudo apt update && sudo apt install -y git &&
-  git clone https://github.com/octanevz/desktop-environment.git ~/github/octanevz/desktop-environment &&
-  ln -sf ~/github/octanevz/desktop-environment/cheatsheet.html "$(xdg-user-dir DESKTOP)/"
+  git clone https://github.com/octanevz/dev-workstation.git ~/github/octanevz/dev-workstation &&
+  ln -sf ~/github/octanevz/dev-workstation/cheatsheet.html "$(xdg-user-dir DESKTOP)/"
 ```
 
 ### 2. Install the packages and the VMware guest tools
@@ -35,7 +35,7 @@ sudo apt update && sudo apt install -y git &&
 This updates the system, installs the packages and sets up the shell. In a VMware virtual machine, it also installs the guest tools for the desktop (`open-vm-tools-desktop`), which adapt the resolution to the window and share the clipboard with the host. **Reboot when the script asks for it.**
 
 ```bash
-cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
+cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
   ./setup-00-packages.sh
 ```
 
@@ -44,7 +44,7 @@ cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
 **Reboot when the script asks for it.**
 
 ```bash
-cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
+cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
   ./setup-01-devtools.sh
 ```
 
@@ -53,7 +53,7 @@ cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
 The first script asks whether to pull the Docker images. The last one **logs you out** when you confirm it.
 
 ```bash
-cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
+cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
   ./setup-02-docker-images.sh &&
   ./setup-03-alacritty.sh &&
   ./setup-04-lazyvim.sh &&
@@ -69,7 +69,7 @@ cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
 The first script asks for your name and email and whether you want to log in to GitHub, the second whether you want to log in to Azure. Both logins are optional and open the browser.
 
 ```bash
-cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
+cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
   ./setup-07-git.sh &&
   ./setup-08-azure.sh
 ```
@@ -81,7 +81,7 @@ To log in later, run `./setup-07-git.sh --force` for GitHub or `az login` for Az
 This logs in to Claude Code and Codex, then installs their plugins and skills.
 
 ```bash
-cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
+cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
   claude auth login &&
   codex login &&
   ./setup-agents.sh
@@ -92,7 +92,7 @@ cd ~/github/octanevz/desktop-environment/linux/ubuntu/2604-dev &&
 - **SSH keys:** restore them into `~/.ssh`, then switch this clone to SSH:
 
   ```bash
-  git -C ~/github/octanevz/desktop-environment remote set-url origin git@github.com:octanevz/desktop-environment.git
+  git -C ~/github/octanevz/dev-workstation remote set-url origin git@github.com:octanevz/dev-workstation.git
   ```
 
 - **Copilot in Neovim:** run `:Copilot auth` once.
@@ -119,7 +119,7 @@ VS Code avoids the question with its Dev Containers extension, which works entir
 - **"already completed":** a finished script does nothing when run again. Use `--force` to repeat it.
 - **"has not completed yet":** the numbered scripts have to run in order. Run the one it names first.
 - **It ended as incomplete:** something did not go through, such as a login you had started. The script says what; fix that and run it again.
-- **A setting was replaced:** the old file is next to the new one as `<name>.bak-<timestamp>`. Backups of GNOME settings are in `~/.local/state/desktop-environment/`, where completed scripts are recorded as well.
+- **A setting was replaced:** the old file is next to the new one as `<name>.bak-<timestamp>`. Backups of GNOME settings are in `~/.local/state/dev-workstation/`, where completed scripts are recorded as well.
 - **Nothing helps:** go back to the [backup of the fresh installation](virtual-machine.md#4-back-up-the-fresh-installation).
 
 ## The scripts

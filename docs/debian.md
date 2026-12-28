@@ -15,7 +15,7 @@ This installs Git first. HTTPS works without an SSH key.
 
 ```bash
 sudo apt update && sudo apt install -y git &&
-  git clone https://github.com/octanevz/desktop-environment.git ~/github/octanevz/desktop-environment
+  git clone https://github.com/octanevz/dev-workstation.git ~/github/octanevz/dev-workstation
 ```
 
 ### 2. Install the packages and the VMware guest tools
@@ -23,7 +23,7 @@ sudo apt update && sudo apt install -y git &&
 This updates the system, installs the packages, including the VMware guest tools for the desktop (`open-vm-tools-desktop`), and sets up Zsh. **Reboot when the script asks for it.**
 
 ```bash
-cd ~/github/octanevz/desktop-environment/linux/debian/13-trixie-dev &&
+cd ~/github/octanevz/dev-workstation/linux/debian/13-trixie-dev &&
   ./setup_0_packages.sh
 ```
 
@@ -32,7 +32,7 @@ cd ~/github/octanevz/desktop-environment/linux/debian/13-trixie-dev &&
 **Reboot when the script asks for it.**
 
 ```bash
-cd ~/github/octanevz/desktop-environment/linux/debian/13-trixie-dev &&
+cd ~/github/octanevz/dev-workstation/linux/debian/13-trixie-dev &&
   ./setup_1_devtools.sh
 ```
 

@@ -15,7 +15,7 @@ Three things are left out on purpose:
 - **Alacritty:** raise `ALACRITTY_VERSION` in `setup-03-alacritty.sh` and run it with `--force`.
 - **Nerd Fonts:** they stay as installed.
 
-If a Neovim plugin breaks after an update, copy `~/.local/state/desktop-environment/lazyvim/lazy-lock.json.previous` over `~/.config/nvim/lazy-lock.json` and run `:Lazy restore` in Neovim.
+If a Neovim plugin breaks after an update, copy `~/.local/state/dev-workstation/lazyvim/lazy-lock.json.previous` over `~/.config/nvim/lazy-lock.json` and run `:Lazy restore` in Neovim.
 
 ### Freeing disk space
 

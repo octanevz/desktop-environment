@@ -1,4 +1,4 @@
-# Desktop Environment Setup Scripts
+# Dev Workstation
 
 An opinionated setup that turns a fresh Ubuntu or Debian installation into a complete development workstation, with as little manual work as possible.
 
@@ -12,7 +12,7 @@ Different folks, different needs. These scripts install the tools one developer 
 > [!WARNING]
 > The scripts have only been tested in virtual machines in VMware Workstation, never on a PC or laptop that runs Linux directly. A virtual machine is therefore the recommended way to use them. If something goes wrong, you go back to a backup and nothing else is affected.
 
-**Which tools do you use?** I'd be happy to hear what works for you and what is worth adding here, whether tools, settings or anything else. [Open an issue](https://github.com/octanevz/desktop-environment/issues) and tell me.
+**Which tools do you use?** I'd be happy to hear what works for you and what is worth adding here, whether tools, settings or anything else. [Open an issue](https://github.com/octanevz/dev-workstation/issues) and tell me.
 
 ## Getting started
 

@@ -45,7 +45,7 @@
 # TMP_DIR; no script sets an EXIT trap of its own, which would replace it.
 # =============================================================================
 
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/desktop-environment"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dev-workstation"
 SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SETUP_NAME="$(basename "$0" .sh)"
 

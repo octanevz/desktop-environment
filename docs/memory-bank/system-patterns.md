@@ -21,7 +21,7 @@ linux/debian/        the Debian scripts
 
 ## Conventions of the Ubuntu Scripts
 
-- **Completion markers** in `~/.local/state/desktop-environment/`: a numbered script requires all lower ones and does nothing when it has already completed; `--force` repeats it. `setup_begin`, `setup_invalidate` and `setup_end` in `common.sh` handle this.
+- **Completion markers** in `~/.local/state/dev-workstation/`: a numbered script requires all lower ones and does nothing when it has already completed; `--force` repeats it. `setup_begin`, `setup_invalidate` and `setup_end` in `common.sh` handle this.
 - **Setup and update share code.** What both `setup-01-devtools.sh` and `update-all.sh` do is a function in `common.sh`.
 - **Header and comments:** each script starts with a list of its tasks; each section has a comment that explains why, then `step "…"`.
 - **`.zshrc` lines** are added only if the exact line is missing.
