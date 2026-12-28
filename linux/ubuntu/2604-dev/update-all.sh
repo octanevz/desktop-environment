@@ -652,7 +652,7 @@ fi
 # either, so a daemon that cannot be reached is just said.
 step "Show the disk space Docker uses"
 if docker system df; then
-    log "To free some: docker builder prune (build cache), docker image prune"
+    log "To free some: clean-tmp (asks about the build cache), docker image prune"
     log "(untagged images), docker container prune (stopped containers)."
 else
     log "Could not ask Docker - is it running?"

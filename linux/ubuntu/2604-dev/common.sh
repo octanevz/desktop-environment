@@ -12,6 +12,8 @@
 #   directory the generated Zsh completions go to
 # - NODE_MAJOR and TYPESCRIPT_PACKAGE, the versions setup-01-devtools.sh
 #   installs and update-all.sh keeps current
+# - ALACRITTY_SRC and ALACRITTY_CACHE_VOLUME, where setup-03-alacritty.sh
+#   builds and clean-tmp.sh cleans up
 # - ask_yes_no and ask_docker_images: ask a yes/no question
 # - github_latest: prints the version of a repository's latest release
 # - install_nvm, allow_npm_scripts, install_dotnet and install_orca: the steps
@@ -34,9 +36,10 @@
 # that is replaced is backed up next to itself as <name>.bak-<timestamp>.
 #
 # The scripts that are meant to run repeatedly - setup-agents.sh,
-# update-sys.sh and update-all.sh - source this file for log, step,
-# sudo_keepalive, tmp_dir and the directories, and never call setup_begin,
-# setup_invalidate or setup_end, so they carry no marker and run every time.
+# update-sys.sh, update-all.sh and clean-tmp.sh - source this file for log,
+# step, sudo_keepalive, tmp_dir and the directories, and never call
+# setup_begin, setup_invalidate or setup_end, so they carry no marker and run
+# every time.
 #
 # Sourcing this file sets the EXIT trap that ends the sudo loop and removes
 # TMP_DIR; no script sets an EXIT trap of its own, which would replace it.
@@ -70,6 +73,15 @@ ZSH_COMPLETIONS="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/completions"
 NODE_MAJOR=26
 # shellcheck disable=SC2034 # used by the scripts that source this file
 TYPESCRIPT_PACKAGE="typescript@6"
+
+# Where setup-03-alacritty.sh keeps the Alacritty source tree, and the Docker
+# volume holding the cargo/rustup caches, so that building again does not
+# download the toolchain again. clean-tmp.sh removes the volume and the build
+# output in the tree.
+# shellcheck disable=SC2034 # used by the scripts that source this file
+ALACRITTY_SRC="${ALACRITTY_SRC:-$HOME/alacritty}"
+# shellcheck disable=SC2034 # used by the scripts that source this file
+ALACRITTY_CACHE_VOLUME="alacritty-rust-cache"
 
 # Set by sudo_keepalive and tmp_dir; the trap below reads them.
 SUDO_KEEPALIVE_PID=""

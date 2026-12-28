@@ -14,6 +14,7 @@ linux/ubuntu/2604-dev/
   setup-agents.sh    plugins and skills, after the agent logins
   update-sys.sh      apt and snap
   update-all.sh      everything
+  clean-tmp.sh       temporary files, download caches, Docker build cache
   config/            files that are deployed to the home directory
 linux/debian/        the Debian scripts
 ```
@@ -37,3 +38,4 @@ linux/debian/        the Debian scripts
 - **`csharp-ls` instead of OmniSharp**, the same server Claude Code uses.
 - **Docker images are asked for once** in `setup-02-docker-images.sh` and once in `update-all.sh`.
 - **Docker logs** are limited in size.
+- **`clean-tmp` removes only what can be downloaded or built again**, through each tool's own command, and skips what is in use. `systemd-tmpfiles` cleans `/tmp` by age, because running programs keep files there. Images and volumes are never cleaned, except the volume Alacritty is built with.

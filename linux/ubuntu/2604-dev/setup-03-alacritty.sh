@@ -40,15 +40,12 @@ set -euo pipefail
 # to compare against.
 ALACRITTY_VERSION="${ALACRITTY_VERSION:-v0.17.0}"
 
-# Where the source tree lives on the host (bind-mounted into the container).
-ALACRITTY_SRC="${ALACRITTY_SRC:-$HOME/alacritty}"
-
 # Build image - must match the target distribution, see the header.
 BUILD_IMAGE="ubuntu:26.04"
 
-# Docker volume holding the cargo/rustup caches, so re-runs do not download
-# the toolchain again. Remove it with: docker volume rm alacritty-rust-cache
-CACHE_VOLUME="alacritty-rust-cache"
+# ALACRITTY_SRC, the source tree on the host that is bind-mounted into the
+# container, and ALACRITTY_CACHE_VOLUME, the Docker volume with the toolchain,
+# are set in common.sh.
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -260,7 +257,7 @@ setup_invalidate
 
 log "Building Alacritty $ALACRITTY_VERSION in a $BUILD_IMAGE container..."
 
-docker volume create "$CACHE_VOLUME" > /dev/null
+docker volume create "$ALACRITTY_CACHE_VOLUME" > /dev/null
 
 # The container runs as root because it has to apt install its build
 # dependencies, so everything it writes into the bind mount lands as root.
@@ -273,7 +270,7 @@ docker run --rm -i \
     -e CARGO_HOME=/opt/rust/cargo \
     -e RUSTUP_HOME=/opt/rust/rustup \
     -v "$ALACRITTY_SRC:/build" \
-    -v "$CACHE_VOLUME:/opt/rust" \
+    -v "$ALACRITTY_CACHE_VOLUME:/opt/rust" \
     -w /build \
     "$BUILD_IMAGE" bash -euo pipefail -s << 'CONTAINER_SCRIPT'
 

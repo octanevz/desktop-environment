@@ -1,6 +1,6 @@
 # Updating
 
-The setup scripts register two commands per system. Open a new terminal and run one of them; back to the [overview](../README.md).
+The setup scripts register commands that keep the system up to date. Open a new terminal and run one of them; back to the [overview](../README.md).
 
 ## Ubuntu
 
@@ -16,6 +16,17 @@ Three things are left out on purpose:
 - **Nerd Fonts:** they stay as installed.
 
 If a Neovim plugin breaks after an update, copy `~/.local/state/desktop-environment/lazyvim/lazy-lock.json.previous` over `~/.config/nvim/lazy-lock.json` and run `:Lazy restore` in Neovim.
+
+### Freeing disk space
+
+`clean-tmp` removes what is only temporary and gets downloaded or built again when needed:
+
+- files in `/tmp` and `/var/tmp` that nobody has used for three days
+- the download caches of apt, nvm, npm and uv, and old Orca installers
+- the Rust toolchain and build files Alacritty was built with
+- the Docker build cache, if you say yes at the start; the next image builds take longer afterwards
+
+Docker images, containers, your other volumes, the trash and your project files are not touched.
 
 ## Debian
 

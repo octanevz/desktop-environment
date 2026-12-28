@@ -129,7 +129,7 @@ The comments at the top of each script describe in detail what it does and why.
 | Script | What it does |
 |--------|--------------|
 | `setup-00-packages.sh` | System update, packages, locale, Zsh and its tools, fonts; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
-| `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools, `update-*` aliases |
+| `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools, `update-*` and `clean-tmp` aliases |
 | `setup-02-docker-images.sh` | Asks once whether to pull the Docker images (about 3 GB) |
 | `setup-03-alacritty.sh` | Builds Alacritty in a container and installs it |
 | `setup-04-lazyvim.sh` | LazyVim with its plugins, language servers, linters, formatters and debuggers |
@@ -138,4 +138,4 @@ The comments at the top of each script describe in detail what it does and why.
 | `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS; asks whether to log in to GitHub |
 | `setup-08-azure.sh` | Asks whether to log in to Azure |
 | `setup-agents.sh` | Plugins and skills for Claude Code, Codex and OpenCode; can be repeated at any time |
-| `update-sys.sh`, `update-all.sh` | See [Updating](updating.md) |
+| `update-sys.sh`, `update-all.sh`, `clean-tmp.sh` | See [Updating](updating.md) |

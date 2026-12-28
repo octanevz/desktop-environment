@@ -1,0 +1,161 @@
+#!/bin/bash
+set -euo pipefail
+
+# =============================================================================
+# This script performs the following tasks:
+# - Asks whether to remove the Docker build cache as well
+# - Removes files nobody has used for TMP_MAX_AGE from /tmp and /var/tmp, and
+#   the installers Orca downloaded for its own updates
+# - Empties the download caches of apt, nvm, npm and uv
+# - Removes what building Alacritty left behind
+# - Removes the Docker build cache, if the answer was yes
+# - Shows the free disk space before and after
+#
+# Everything it removes is downloaded or built again when it is needed. With
+# no terminal to ask on, the Docker build cache is left alone.
+#
+# Not touched: Docker images, containers and volumes other than the one
+# Alacritty is built with, the trash, logs, the *.bak-* backups of the setup
+# scripts, node_modules, .venv and other project files, and the caches of
+# desktop programs such as Chrome, which limit these themselves.
+#
+# Registered as the clean-tmp alias by setup-01-devtools.sh.
+# =============================================================================
+
+# How long a file in a temporary directory must have been unused. Long enough
+# for a program or an agent session left open over a weekend.
+TMP_MAX_AGE="3d"
+
+# shellcheck source=common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+
+# -----------------------------------------------------------------------------
+# Ask about the Docker build cache
+# -----------------------------------------------------------------------------
+# Asked before anything else, the sudo password included, so that the rest
+# runs unattended. It is a question because the next build of every image
+# starts from scratch without it, which can take long. Not asked when Docker
+# cannot be reached or has nothing to remove.
+DOCKER_CACHE="$(docker system df --format '{{if eq .Type "Build Cache"}}{{.Reclaimable}}{{end}}' 2> /dev/null | tr -d '[:space:]' || true)"
+CLEAN_DOCKER=0
+if [ -n "$DOCKER_CACHE" ] && [ "$DOCKER_CACHE" != "0B" ]; then
+    if ask_yes_no "Remove the Docker build cache too ($DOCKER_CACHE; the next builds take longer)?"; then
+        CLEAN_DOCKER=1
+    fi
+fi
+
+sudo_keepalive
+
+# The tools below must not take settings from the project the terminal happens
+# to be in; update-all.sh explains this and the PATH in detail.
+cd /
+export PATH="$HOME/.local/bin:$PATH"
+export NVM_DIR="$HOME/.nvm"
+
+free_space() {
+    df -h --output=avail "$HOME" | tail -n 1 | tr -d ' '
+}
+FREE_BEFORE="$(free_space)"
+
+# -----------------------------------------------------------------------------
+# Clean the temporary directories
+# -----------------------------------------------------------------------------
+# With systemd-tmpfiles, which Ubuntu runs every day to remove files after 10
+# days in /tmp and 30 in /var/tmp; this only shortens the time. Unlike an
+# "rm -rf /tmp/*" it goes by when each file was last read or changed, and
+# leaves alone the sockets programs are listening on and everything mounted
+# there, such as a running AppImage. /tmp is held in memory on Ubuntu, so
+# cleaning it frees memory rather than disk space.
+#
+# The x lines are exceptions: the sockets and lock files of the display
+# server, and the private directories of services and snaps, which a running
+# one still needs when they are old and empty.
+#
+# Orca downloads each update of itself, over 250 MB, and keeps the file. The
+# line for a directory that does not exist has no effect.
+step "Clean the temporary directories"
+show_tmp() {
+    sudo du -xsh /tmp /var/tmp 2> /dev/null || true
+}
+log "Before:"
+show_tmp
+sudo systemd-tmpfiles --clean - << CONFIG
+e /tmp - - - $TMP_MAX_AGE
+e /var/tmp - - - $TMP_MAX_AGE
+e "${XDG_CACHE_HOME:-$HOME/.cache}/orca-updater/pending" - - - $TMP_MAX_AGE
+x /tmp/.*-unix
+x /tmp/.X*-lock
+x /tmp/snap-private-tmp
+x /tmp/systemd-private-*
+x /var/tmp/systemd-private-*
+CONFIG
+log "After removing what was unused for $TMP_MAX_AGE:"
+show_tmp
+
+# -----------------------------------------------------------------------------
+# Empty the download caches
+# -----------------------------------------------------------------------------
+# Each through the tool's own command. A tool that is not installed is skipped.
+step "Empty the download caches"
+log "apt..."
+sudo apt-get clean
+
+# shellcheck disable=SC1091 # created by the nvm installer in setup-01
+if [ -s "$NVM_DIR/nvm.sh" ]; then
+    # --no-use: the default version is selected below, not one an .nvmrc or
+    # the calling shell names.
+    \. "$NVM_DIR/nvm.sh" --no-use
+    log "nvm..."
+    nvm cache clear
+    if nvm use default > /dev/null 2>&1; then
+        # npm wants --force because it considers its cache self-healing and
+        # never in need of cleaning; the reason here is its size. Programs
+        # started with npx live in another directory, which stays.
+        log "npm..."
+        npm cache clean --force --loglevel=error
+    fi
+fi
+
+# uv waits for its other processes to finish before it empties the cache, and
+# a tool started with uvx counts as one for as long as it runs. So it is given
+# a few seconds and then skipped.
+if command -v uv > /dev/null 2>&1; then
+    log "uv..."
+    if ! UV_LOCK_TIMEOUT=5 uv cache clean; then
+        log "Skipped the uv cache - see the message above."
+    fi
+fi
+
+# -----------------------------------------------------------------------------
+# Remove the build files of Alacritty
+# -----------------------------------------------------------------------------
+# The Rust toolchain in a Docker volume and the build output in the source
+# tree, about 2 GB together. setup-03-alacritty.sh fetches the toolchain again
+# the next time a new version is built. Docker refuses to remove a volume that
+# is in use: then a build is running, and its output stays as well.
+step "Remove the build files of Alacritty"
+if docker volume inspect "$ALACRITTY_CACHE_VOLUME" > /dev/null 2>&1 &&
+    ! docker volume rm "$ALACRITTY_CACHE_VOLUME"; then
+    log "The volume is in use - left alone."
+else
+    rm -rf -- "$ALACRITTY_SRC/target"
+    log "Done."
+fi
+
+# -----------------------------------------------------------------------------
+# Remove the Docker build cache
+# -----------------------------------------------------------------------------
+# --all includes the layers that are still valid, not only the outdated ones.
+# What an existing image shares with the cache stays with the image. The list
+# of what was removed can be hundreds of lines long, so only its total is
+# shown.
+step "Remove the Docker build cache"
+if [ "$CLEAN_DOCKER" = "1" ]; then
+    docker builder prune --all --force | tail -n 1
+elif [ -n "$DOCKER_CACHE" ] && [ "$DOCKER_CACHE" != "0B" ]; then
+    log "Left alone ($DOCKER_CACHE)."
+else
+    log "Nothing to remove, or Docker cannot be reached."
+fi
+
+log "Free disk space: $FREE_BEFORE before, $(free_space) now."

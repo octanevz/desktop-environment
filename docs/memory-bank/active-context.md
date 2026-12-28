@@ -2,12 +2,13 @@
 
 Current work focus, recent changes, and next steps. This file changes most often — update it after each work session. Informed by [product-context.md](product-context.md), [system-patterns.md](system-patterns.md) and [tech-context.md](tech-context.md).
 
-## Current Focus (as of 2026-12-27)
+## Current Focus (as of 2026-12-28)
 
 Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers, then the first complete run in a new VM.
 
 ## Recent Changes
 
+- **`clean-tmp`** (2026-12-28): new script and alias that frees disk space; asks about the Docker build cache.
 - **VM without heavy toolchains** (2026-12-27): only the latest .NET SDK, no Rust or blockchain tools. Neovim keeps highlighting and crate versions for Rust, and turns the rest on where `rust-analyzer` exists.
 - **Cheatsheet** (2026-12-27): Blockchain tab (key `0`) and two Rust groups, for use in containers.
 - **Memory bank** (2026-12-27): created, together with `CLAUDE.md`.

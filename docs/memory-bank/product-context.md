@@ -16,7 +16,7 @@ A development machine takes days to set up by hand, and nobody remembers every s
 
 1. Create a VM, install the system and back it up ([guide](../virtual-machine.md)).
 2. Run the numbered scripts in order ([Ubuntu](../ubuntu.md), [Debian](../debian.md)).
-3. Run `update-all` now and then ([updating](../updating.md)).
+3. Run `update-all` now and then ([updating](../updating.md)), and `clean-tmp` when disk space runs low.
 4. Look up shortcuts and commands in [`cheatsheet.html`](../../cheatsheet.html), which works offline.
 
 ## User Experience Goals
