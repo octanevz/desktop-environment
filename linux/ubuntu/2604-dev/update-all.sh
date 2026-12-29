@@ -270,100 +270,19 @@ run_step "the .NET SDK" "" update_dotnet
 # Update nvm and Node.js
 # -----------------------------------------------------------------------------
 # setup-01-devtools.sh installs Node.js with nvm, which apt knows nothing
-# about, so the same install is repeated here: "nvm install" with the major
-# version common.sh names resolves the newest release of it and is a no-op
-# when that is already there. A new version starts
-# with an empty global package tree, so when one arrives the packages are
-# carried over from the version that was the default and the default is
-# moved. All of it before the npm step below, which then updates the packages
+# about, so the same install - common.sh's install_node - is repeated here. It
+# carries the global packages over to a new version before that becomes the
+# default. All of it before the npm step below, which then updates the packages
 # under the new version.
-#
-# The default alias is set to the exact version, as setup-01-devtools.sh sets
-# it, never to a floating "26": that would resolve to the newest installed
-# 26.x the moment the install lands, so a carry-over that failed halfway
-# would find "before" and "after" equal on the next run and never be
-# retried. With the exact version, the alias moves only once the packages
-# have moved. A machine set up by an earlier version of setup-01-devtools.sh
-# still carries the floating alias, and its completion marker keeps that
-# script from setting it again, so the alias is pinned to what it resolves
-# to right here, before the install - a no-op where it is exact already.
-#
-# The superseded version is NOT removed. Every open terminal has its bin
-# directory on PATH - nvm puts the exact version there - and deleting it
-# would leave node, npm and the global tools failing in all of them until
-# they are restarted. The command to remove it is printed instead.
 #
 # nvm itself goes first. It has no update command; its installer is what moves
 # an existing copy to a newer release. PROFILE=/dev/null, because the lines
 # that load nvm are in .zshrc already.
-
-# The names of the global packages of one Node.js version, sorted, one per
-# line - npm's own list, which is what nvm reinstall-packages copies. --json
-# rather than --parseable, whose paths would need the scope put back on;
-# jq comes from setup-00-packages.sh, and rejects anything that is not JSON.
-# LC_ALL=C so that comm below, which compares under the locale, sees the
-# order it expects. Always called in a plain assignment, never inside a
-# process substitution: a failure there - npm broken under one version - is
-# invisible to set -e, and an empty list would then read as "nothing to
-# carry over".
-global_packages() {
-    nvm exec --silent "$1" npm ls -g --depth=0 --json |
-        jq -r '.dependencies // {} | keys[]' | LC_ALL=C sort
-}
-
 update_node() {
     PROFILE=/dev/null install_nvm
     # shellcheck disable=SC1091 # created by the nvm installer
     \. "$NVM_DIR/nvm.sh"
-
-    log "Updating Node.js..."
-    NODE_BEFORE="$(nvm version default)"
-    nvm alias default "$NODE_BEFORE" > /dev/null
-    nvm install "$NODE_MAJOR"
-    NODE_AFTER="$(nvm version "$NODE_MAJOR")"
-    if [ "$NODE_BEFORE" != "$NODE_AFTER" ]; then
-        nvm reinstall-packages "$NODE_BEFORE"
-        # nvm reports the carry-over as done whatever npm said: its exit status
-        # is that of the message it prints last, not of the npm install behind
-        # it, so a package that failed to install would go unnoticed and the
-        # default would move without it. So the result is checked here instead:
-        # every global package of the old version has to be in the new one
-        # before the default moves. When one is missing the default stays where
-        # it is, and the next run - before and after then still differ -
-        # carries the packages over again. Each list in its own assignment, so
-        # that set -e ends the step when npm cannot produce one. The old
-        # version's list can never be empty - npm itself is a global package -
-        # so an empty one is a failure too.
-        #
-        # corepack does not count as missing: it is bundled with Node.js rather
-        # than installed, nvm never carries it over, and Node.js 25 and later
-        # no longer ship it - so a move there from 24 would never pass the
-        # check.
-        PACKAGES_BEFORE="$(global_packages "$NODE_BEFORE")"
-        PACKAGES_AFTER="$(global_packages "$NODE_AFTER")"
-        if [ -z "$PACKAGES_BEFORE" ]; then
-            echo "npm under Node.js $NODE_BEFORE lists no global packages, not even npm" >&2
-            echo "itself - its output above is not to be trusted. The default stays on" >&2
-            echo "$NODE_BEFORE." >&2
-            exit 1
-        fi
-        MISSING_PACKAGES="$(LC_ALL=C comm -23 <(printf '%s\n' "$PACKAGES_BEFORE") <(printf '%s\n' "$PACKAGES_AFTER" corepack | LC_ALL=C sort -u))"
-        if [ -n "$MISSING_PACKAGES" ]; then
-            echo "Not every global package made it to Node.js $NODE_AFTER:" >&2
-            while IFS= read -r name; do
-                echo "  $name" >&2
-            done <<< "$MISSING_PACKAGES"
-            echo "The default stays on $NODE_BEFORE. Fix the npm error above, then run" >&2
-            echo "update-all again - it carries the packages over once more." >&2
-            exit 1
-        fi
-        nvm alias default "$NODE_AFTER"
-        nvm use default > /dev/null
-        log "Node.js $NODE_BEFORE -> $NODE_AFTER; the global packages were carried over."
-        log "Once the terminals that were open are restarted, remove the old version with:"
-        log "  nvm uninstall $NODE_BEFORE"
-    fi
-    node -v
+    install_node
 }
 run_step "nvm and Node.js" "" update_node
 

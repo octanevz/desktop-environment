@@ -518,18 +518,9 @@ install_nvm
 # shellcheck disable=SC1091 # created by the nvm installer just above
 \. "$NVM_DIR/nvm.sh"
 
-# Download and install Node.js. The first install on a machine becomes nvm's
-# default on its own; a re-run over an nvm that already has an older default
-# does not move it, and the next shell would then start on the old version
-# and miss the packages installed under 26 below - so the default is set
-# explicitly either way. To the exact version rather than a floating "26":
-# update-all.sh moves it when it installs a newer one, and only once the
-# global packages have been carried over - see there.
-nvm install "$NODE_MAJOR"
-nvm alias default "$(nvm version "$NODE_MAJOR")"
-
-# Verify the Node.js version
-node -v
+# Download and install Node.js. On a re-run with --force that brings a newer
+# version, the global packages move along, those added by hand too.
+install_node
 
 # Verify npm version
 npm -v
