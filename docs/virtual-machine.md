@@ -34,31 +34,31 @@ Choose **File** > **New Virtual Machine** and go through the wizard:
 
 | 1. Choose **Custom (advanced)**. | 2. Keep the newest **hardware compatibility**. |
 |---|---|
-| ![New Virtual Machine Wizard with Custom selected](../screenshots/vm/screenshot_00_wizard_custom.png) | ![Hardware compatibility set to Workstation 25H2 or later](../screenshots/vm/screenshot_01_hardware_compatibility.png) |
+| ![New Virtual Machine Wizard with Custom selected](screenshots/vm/screenshot_00_wizard_custom.png) | ![Hardware compatibility set to Workstation 25H2 or later](screenshots/vm/screenshot_01_hardware_compatibility.png) |
 | 3. Choose to **install the operating system later**. Otherwise VMware may run its own automatic installation. | 4. Choose **Linux** and **Ubuntu 64-bit**, or for Debian the newest **Debian 64-bit** entry. |
-| ![I will install the operating system later selected](../screenshots/vm/screenshot_02_install_os_later.png) | ![Guest operating system Linux, version Ubuntu 64-bit](../screenshots/vm/screenshot_03_guest_os.png) |
+| ![I will install the operating system later selected](screenshots/vm/screenshot_02_install_os_later.png) | ![Guest operating system Linux, version Ubuntu 64-bit](screenshots/vm/screenshot_03_guest_os.png) |
 | 5. Pick a **name** and a **location** with enough free space, ideally on an SSD. | 6. Set the **processors**: one processor with several cores. Leave some for Windows. |
-| ![Virtual machine name and location](../screenshots/vm/screenshot_04_vm_name_and_location.png) | ![One processor with 12 cores](../screenshots/vm/screenshot_05_processors.png) |
+| ![Virtual machine name and location](screenshots/vm/screenshot_04_vm_name_and_location.png) | ![One processor with 12 cores](screenshots/vm/screenshot_05_processors.png) |
 | 7. Set the **memory**. 16 GB is comfortable, more helps with large Docker containers. Leave enough for Windows. | 8. Keep **NAT** for the network. |
-| ![Memory set to 32768 MB](../screenshots/vm/screenshot_06_memory.png) | ![Network type NAT selected](../screenshots/vm/screenshot_07_network_nat.png) |
+| ![Memory set to 32768 MB](screenshots/vm/screenshot_06_memory.png) | ![Network type NAT selected](screenshots/vm/screenshot_07_network_nat.png) |
 | 9. Keep the recommended **I/O controller**. | 10. Choose **NVMe** as the disk type. |
-| ![I/O controller LSI Logic selected](../screenshots/vm/screenshot_08_io_controller.png) | ![Virtual disk type NVMe selected](../screenshots/vm/screenshot_09_disk_type_nvme.png) |
+| ![I/O controller LSI Logic selected](screenshots/vm/screenshot_08_io_controller.png) | ![Virtual disk type NVMe selected](screenshots/vm/screenshot_09_disk_type_nvme.png) |
 | 11. **Create a new virtual disk**. | 12. Set the **size** and store the disk as a **single file**. It starts small and grows with its content, so be generous. |
-| ![Create a new virtual disk selected](../screenshots/vm/screenshot_10_create_virtual_disk.png) | ![Maximum disk size 1024 GB, stored as a single file](../screenshots/vm/screenshot_11_disk_capacity.png) |
+| ![Create a new virtual disk selected](screenshots/vm/screenshot_10_create_virtual_disk.png) | ![Maximum disk size 1024 GB, stored as a single file](screenshots/vm/screenshot_11_disk_capacity.png) |
 | 13. Keep the name of the **disk file**. | 14. Check the summary and click **Customize Hardware**. |
-| ![Name of the disk file](../screenshots/vm/screenshot_12_disk_file.png) | ![Summary of the virtual machine settings](../screenshots/vm/screenshot_13_summary.png) |
+| ![Name of the disk file](screenshots/vm/screenshot_12_disk_file.png) | ![Summary of the virtual machine settings](screenshots/vm/screenshot_13_summary.png) |
 
 **Customize Hardware** opens a window with all devices:
 
 | 15. Optional: select the **Sound Card** and click **Remove** if you don't need sound. | 16. Under **Display**, turn on **Accelerate 3D graphics**. Then click **Close** and **Finish**. |
 |---|---|
-| ![Hardware window with the sound card selected](../screenshots/vm/screenshot_14_remove_sound_card.png) | ![Display settings with Accelerate 3D graphics turned on](../screenshots/vm/screenshot_15_display_3d_graphics.png) |
+| ![Hardware window with the sound card selected](screenshots/vm/screenshot_14_remove_sound_card.png) | ![Display settings with Accelerate 3D graphics turned on](screenshots/vm/screenshot_15_display_3d_graphics.png) |
 
 The virtual machine now exists, but has no system yet. Open **VM** > **Settings** to connect the installer:
 
 | 17. Under **Hardware** > **CD/DVD**, choose **Use ISO image file** and select the ISO you downloaded. **Connect at power on** has to be on. | 18. Under **Options** > **Advanced**, make sure the firmware type is **UEFI**. |
 |---|---|
-| ![CD/DVD drive with the Ubuntu ISO image selected](../screenshots/vm/screenshot_16_iso_image.png) | ![Advanced options with the firmware type UEFI selected](../screenshots/vm/screenshot_17_firmware_uefi.png) |
+| ![CD/DVD drive with the Ubuntu ISO image selected](screenshots/vm/screenshot_16_iso_image.png) | ![Advanced options with the firmware type UEFI selected](screenshots/vm/screenshot_17_firmware_uefi.png) |
 
 Click **OK**.
 
