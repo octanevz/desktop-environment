@@ -27,6 +27,7 @@ linux/debian/        the Debian scripts
 - **`.zshrc` lines** are added only if the exact line is missing.
 - **Tools from GitHub releases** go to `/usr/local/bin`, always in their latest version.
 - **Commands run from `/`** where a tool would otherwise read the settings of the current project.
+- **Failed updates are never swallowed:** a step of `update-all.sh` that fails without ending the script goes into `FAILED`, which is listed at the end. `apt update` always runs with `--error-on=any`.
 - **Optional parts** ask first; a no completes the script as well. Without a terminal, the answer is no.
 - **Replaced files** are kept as `<name>.bak-<timestamp>`.
 

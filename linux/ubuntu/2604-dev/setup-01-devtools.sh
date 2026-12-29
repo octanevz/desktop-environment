@@ -93,7 +93,7 @@ Components: stable
 Signed-By: /etc/apt/keyrings/docker.asc
 EOF
 
-sudo apt update -y
+sudo apt update -y --error-on=any
 
 # Install latest version of Docker Engine and containerd
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
@@ -342,7 +342,7 @@ Architectures: amd64
 Signed-By: /etc/apt/keyrings/google-chrome.asc
 EOF
 
-sudo apt update -y
+sudo apt update -y --error-on=any
 
 log "Installing Google Chrome (stable)..."
 sudo apt install -y google-chrome-stable
@@ -377,7 +377,7 @@ Signed-By: /etc/apt/keyrings/microsoft.asc
 EOF
 
 # Update package lists and install VS Code
-sudo apt update -y
+sudo apt update -y --error-on=any
 sudo apt install -y code
 
 # -----------------------------------------------------------------------------
@@ -449,7 +449,7 @@ Architectures: amd64
 Signed-By: /etc/apt/keyrings/githubcli-archive-keyring.gpg
 EOF
 
-sudo apt update -y
+sudo apt update -y --error-on=any
 sudo apt install -y gh
 
 gh --version
@@ -473,7 +473,7 @@ Architectures: amd64
 Signed-By: /etc/apt/keyrings/microsoft.asc
 EOF
 
-sudo apt update -y
+sudo apt update -y --error-on=any
 sudo apt install -y azure-cli
 
 az version

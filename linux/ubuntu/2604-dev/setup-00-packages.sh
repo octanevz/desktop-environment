@@ -72,9 +72,11 @@ sudo add-apt-repository -y -n universe
 #
 # Separate statements rather than one && chain: set -e ignores a failure
 # anywhere but the last link of a chain, so a failed upgrade would otherwise
-# go unnoticed.
+# go unnoticed. --error-on=any for a similar reason: without it, apt update
+# exits with 0 even when it could not reach a package source. The other scripts
+# pass it as well.
 log "Updating the OS and installing the required packages..."
-sudo apt update -y
+sudo apt update -y --error-on=any
 sudo apt upgrade -y
 sudo apt install -y \
     apt-transport-https \

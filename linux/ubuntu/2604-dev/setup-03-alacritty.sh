@@ -276,7 +276,7 @@ docker run --rm -i \
 
 # Build dependencies. scdoc is included because the man pages are generated
 # from extra/man/*.scd, which keeps scdoc off the host as well.
-apt update -y
+apt update -y --error-on=any
 apt install -y \
     build-essential \
     ca-certificates \

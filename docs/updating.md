@@ -9,6 +9,8 @@ The setup scripts register commands that keep the system up to date. Open a new 
 | `update-sys` | Ubuntu packages and snaps, which includes Chrome, Visual Studio Code, Docker and the GitHub and Azure CLI |
 | `update-all` | The same, plus the dev tools, languages and agents, the shell and Neovim plugins and the tools Neovim uses. Asks at the start whether to update the Docker images too |
 
+When something could not be updated, `update-all` lists it at the end. Run it again later, or use the command it names.
+
 Three things are left out on purpose:
 
 - **Neovim:** run `setup-01-devtools.sh --force`.

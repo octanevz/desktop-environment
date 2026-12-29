@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **Honest updates** (2026-12-29): `update-all` lists what failed and exits with 1; every `apt update` fails when a package source cannot be reached.
 - **herdr instead of tmux** (2026-12-29): tmux and its plugins are gone; `setup-agents.sh` installs the herdr integrations, which reopen agent conversations after a restart.
 - **`clean-tmp`** (2026-12-28): new script and alias that frees disk space; asks about the Docker build cache.
 - **VM without heavy toolchains** (2026-12-27): only the latest .NET SDK, no Rust or blockchain tools. Neovim keeps highlighting and crate versions for Rust, and turns the rest on where `rust-analyzer` exists.

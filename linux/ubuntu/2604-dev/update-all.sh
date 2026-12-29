@@ -25,6 +25,7 @@ set -euo pipefail
 #   never lag the version just installed
 # - Pulls the Docker images of setup-02-docker-images.sh, if the answer was yes
 # - Shows the disk space Docker uses
+# - Lists what could not be updated, and then exits with 1
 #
 # Set PULL_DOCKER_IMAGES=1 or 0 to answer the Docker question beforehand. With
 # no terminal to ask on and the variable unset, the images are left alone.
@@ -98,6 +99,10 @@ if [ -s "$NVM_DIR/nvm.sh" ]; then
     fi
 fi
 
+# The updates that failed without ending the script. They are listed at the
+# end, where a message from the middle of a long run would have scrolled away.
+FAILED=()
+
 # -----------------------------------------------------------------------------
 # Regenerate one Zsh completion
 # -----------------------------------------------------------------------------
@@ -150,9 +155,10 @@ pull_clone() {
 # -----------------------------------------------------------------------------
 # Done by running update-sys.sh rather than repeating what it does, so the two
 # stay in step. Resolved through common.sh's SETUP_DIR, so it works no matter
-# where it is called from.
+# where it is called from. When it fails, the rest is still updated: one
+# package source that cannot be reached is no reason to skip everything else.
 step "Update the system packages"
-"$SETUP_DIR/update-sys.sh"
+"$SETUP_DIR/update-sys.sh" || FAILED+=("the system packages - update-sys")
 
 # -----------------------------------------------------------------------------
 # Update the .NET SDK
@@ -325,7 +331,10 @@ npm install -g "$TYPESCRIPT_PACKAGE"
 # else, and saying so beats aborting the rest of the updates.
 step "Update uv"
 log "Updating uv..."
-uv self update || log "  Could not update uv - is it the one setup-01-devtools.sh installed?"
+if ! uv self update; then
+    log "  Could not update uv - is it the one setup-01-devtools.sh installed?"
+    FAILED+=("uv - uv self update")
+fi
 write_completion uv uv generate-shell-completion zsh
 write_completion uvx uvx --generate-shell-completion zsh
 
@@ -374,8 +383,10 @@ else
     while IFS= read -r plugin; do
         [ -n "$plugin" ] || continue
         # Its own stdin, or it would read the rest of the list.
-        claude plugin update "$plugin" < /dev/null ||
+        if ! claude plugin update "$plugin" < /dev/null; then
             log "  Could not update $plugin."
+            FAILED+=("the Claude Code plugin $plugin - claude plugin update $plugin")
+        fi
     done <<< "$CLAUDE_PLUGINS"
 fi
 
@@ -406,8 +417,10 @@ log "Updating the herdr agent integrations..."
 HERDR_INTEGRATIONS="$(herdr integration status | awk -F: '!/: not installed/ { print $1 }')"
 while IFS= read -r agent; do
     [ -n "$agent" ] || continue
-    herdr integration install "$agent" < /dev/null ||
+    if ! herdr integration install "$agent" < /dev/null; then
         log "  Could not update the integration for $agent."
+        FAILED+=("the herdr integration for $agent - herdr integration install $agent")
+    fi
 done <<< "$HERDR_INTEGRATIONS"
 
 # -----------------------------------------------------------------------------
@@ -447,13 +460,13 @@ pull_clone "The Alacritty themes" "$HOME/.config/alacritty/themes/alacritty-them
 # -----------------------------------------------------------------------------
 # Update the LazyVim plugins
 # -----------------------------------------------------------------------------
-# lazy.nvim checks for plugin updates on its own but only applies them on
-# :Lazy update, whose headless form this is. The lock file, which records the
-# commit of every plugin, is copied first: should an update break something,
-# put the copy back over ~/.config/nvim/lazy-lock.json and run :Lazy restore.
-# A failure is reported rather than ending the script, as in
-# setup-04-lazyvim.sh. Only a LazyVim configuration is touched, and Neovim
-# itself is not.
+# lazy.nvim checks for plugin updates on its own but only applies them on :Lazy
+# update, which config/nvim/lazy-update.lua runs headlessly and checks for
+# failures. The lock file, which records the commit of every plugin, is copied
+# first: should an update break something, put the copy back over
+# ~/.config/nvim/lazy-lock.json and run :Lazy restore. A failure is reported
+# rather than ending the script, as in setup-04-lazyvim.sh. Only a LazyVim
+# configuration is touched, and Neovim itself is not.
 step "Update the LazyVim plugins"
 NVIM_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
 if [ -f "$NVIM_CONFIG/lazyvim.json" ]; then
@@ -464,11 +477,12 @@ if [ -f "$NVIM_CONFIG/lazyvim.json" ]; then
     fi
     log "Updating the LazyVim plugins..."
     tmp_dir
-    if "$HOME/.local/bin/nvim" --headless "+Lazy! update" +qa > "$TMP_DIR/lazy.log" 2>&1; then
+    if "$HOME/.local/bin/nvim" --headless "+luafile $SETUP_DIR/config/nvim/lazy-update.lua" > "$TMP_DIR/lazy.log" 2>&1; then
         log "The LazyVim plugins are up to date."
     else
         cat "$TMP_DIR/lazy.log"
         log "The plugin update failed - start nvim and run :Lazy update by hand."
+        FAILED+=("the LazyVim plugins - :Lazy update inside Neovim")
     fi
 
     # The language servers, linters, formatters and debuggers, which
@@ -478,6 +492,7 @@ if [ -f "$NVIM_CONFIG/lazyvim.json" ]; then
         log "The Neovim tools are up to date."
     else
         log "Not all of them could be updated - :Mason inside Neovim shows which."
+        FAILED+=("the tools Neovim installs - :Mason inside Neovim")
     fi
 else
     log "LazyVim is not installed - setup-04-lazyvim.sh installs it."
@@ -651,6 +666,19 @@ if docker system df; then
     log "(untagged images), docker container prune (stopped containers)."
 else
     log "Could not ask Docker - is it running?"
+fi
+
+# Exits with 1, so that whatever runs this can tell as well.
+if [ "${#FAILED[@]}" -gt 0 ]; then
+    echo >&2
+    echo "Not everything could be updated:" >&2
+    for item in "${FAILED[@]}"; do
+        echo "  - $item" >&2
+    done
+    echo >&2
+    echo "The errors are further up. Run update-all again to retry, or what is" >&2
+    echo "named after the dash." >&2
+    exit 1
 fi
 
 if [ "$PULL_DOCKER_IMAGES" = "1" ]; then
