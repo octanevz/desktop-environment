@@ -14,7 +14,7 @@ set -euo pipefail
 # - Updates csharp-ls
 # - Updates Claude Code and its plugins
 # - Updates the agent skills
-# - Updates herdr with its agent integrations, and Orca ADE
+# - Updates herdr with its agent integrations, and Orca ADE with its skills
 # - Updates the Oh My Zsh custom plugins and the Alacritty themes - the git
 #   clones the setup scripts make
 # - Updates the LazyVim plugins, and the language servers, linters, formatters
@@ -393,10 +393,11 @@ fi
 # -----------------------------------------------------------------------------
 # Update the agent skills
 # -----------------------------------------------------------------------------
-# The skills setup-agents.sh installed globally with the skills
-# CLI, for Claude Code, Codex and OpenCode alike. Run through npx like the
-# install, so the CLI itself is always current too. Nothing to do until that
-# script has been run, which the CLI reports rather than fails on.
+# The skills installed globally with the skills CLI, for Claude Code, Codex and
+# OpenCode alike. Run through npx like the install in setup-agents.sh, so the
+# CLI itself is always current too. Nothing to do until that script has been
+# run, which the CLI reports rather than fails on. The Orca skills are updated
+# together with Orca, below.
 step "Update the agent skills"
 log "Updating the agent skills..."
 npx -y skills update -g -y
@@ -430,10 +431,26 @@ done <<< "$HERDR_INTEGRATIONS"
 # same .deb from the same releases. A running Orca keeps the old version until
 # it is restarted. Skipped when Orca has been removed, which install_orca
 # would otherwise take for a first install.
+#
+# The skills setup-agents.sh installs from Orca come with the app, so they are
+# brought to its version right after. Orca leaves a copy alone that differs
+# from its own and still exits with 0, so its JSON output is checked for that.
 step "Update Orca ADE"
 if dpkg-query -W -f='${Status}' orca-ide 2> /dev/null | grep -q '^install ok installed'; then
     install_orca
     log "If Orca is running, restart it to use a version just installed."
+
+    log "Updating the Orca skills..."
+    if ORCA_RESULT="$(orca-ide skills update --all --json)"; then
+        jq -r '.summary.skills[]? | "  \(.name): \(.line)"' <<< "$ORCA_RESULT"
+        ORCA_SKIPPED="$(jq -r '[.summary.skills[]? | select(.leftAlone | length > 0) | .name] | join(", ")' <<< "$ORCA_RESULT")"
+        if [ -n "$ORCA_SKIPPED" ]; then
+            FAILED+=("the Orca skills $ORCA_SKIPPED - setup-agents.sh")
+        fi
+    else
+        log "  Could not update the Orca skills."
+        FAILED+=("the Orca skills - orca-ide skills update --all")
+    fi
 else
     log "Orca ADE is not installed - setup-01-devtools.sh installs it."
 fi

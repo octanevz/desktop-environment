@@ -94,49 +94,46 @@ claude plugin install codex-debate@octanevz
 # -----------------------------------------------------------------------------
 # Install agent skills for Claude Code, Codex and OpenCode
 # -----------------------------------------------------------------------------
-# Skills are shared between the agents, so they are installed once with the
-# skills CLI (https://skills.sh) rather than per agent: it puts them under
-# ~/.agents/skills, which Codex and OpenCode read directly, and symlinks them
-# into ~/.claude/skills for Claude Code. Run through npx so nothing has to be
-# installed or updated - update-all.sh runs "skills update" the same way.
+# Skills are shared between the agents: each is stored once under
+# ~/.agents/skills, which Codex and OpenCode read directly, and linked into
+# ~/.claude/skills for Claude Code.
 #
-# Each entry is a GitHub repository followed by the skills to take from it.
-# The Orca ones are the three Orca ADE itself installs on first launch;
-# find-skills is the skills CLI's own discovery skill. -a and -s are
-# repeated per value - the CLI does not split comma-separated lists.
+# find-skills finds and installs more of them. It comes through its own skills
+# CLI (https://skills.sh), run through npx so nothing has to be installed or
+# updated - update-all.sh runs "skills update" the same way.
 step "Install the agent skills"
-log "Installing the skills for Claude Code, Codex and OpenCode..."
-SKILL_AGENTS=(claude-code codex opencode)
-SKILL_SOURCES=(
-    "stablyai/orca orca-computer-use orca-cli orchestration"
-    "vercel-labs/skills find-skills"
-)
+log "Installing find-skills..."
+npx -y skills add vercel-labs/skills -g -y -a claude-code -a codex -a opencode -s find-skills
 
-AGENT_ARGS=()
-for agent in "${SKILL_AGENTS[@]}"; do
-    AGENT_ARGS+=(-a "$agent")
-done
-
-# Orca renamed computer-use to orca-computer-use, and neither "skills add" nor
-# "skills update" follows a rename: the old copy would stay behind, frozen,
-# next to the new one. Only a copy the skills CLI recorded as Orca's is
-# removed.
-SKILL_LOCK="$HOME/.agents/.skill-lock.json"
-if [ -f "$SKILL_LOCK" ] &&
-    [ "$(jq -r '.skills["computer-use"].source // empty' "$SKILL_LOCK")" = "stablyai/orca" ]; then
-    log "Removing the computer-use skill, which Orca renamed to orca-computer-use..."
-    npx -y skills remove -g -y -s computer-use
-fi
-
-for source in "${SKILL_SOURCES[@]}"; do
-    read -r repo skills <<< "$source"
-    SKILL_ARGS=()
-    for skill in $skills; do
-        SKILL_ARGS+=(-s "$skill")
+# The Orca skills come from Orca itself. It carries the versions that match the
+# app and only updates copies it recognizes as its own; the skills CLI would
+# fetch the newest ones from GitHub, which Orca then leaves alone.
+#
+# Earlier versions of this script did use the skills CLI. What it recorded as
+# Orca's is removed first, or its next "skills update" would overwrite the
+# copies from Orca. computer-use is the former name of orca-computer-use.
+ORCA_SKILLS=(orca-cli orca-computer-use orchestration)
+if command -v orca-ide > /dev/null 2>&1; then
+    SKILL_LOCK="$HOME/.agents/.skill-lock.json"
+    for skill in computer-use "${ORCA_SKILLS[@]}"; do
+        if [ -f "$SKILL_LOCK" ] &&
+            [ "$(jq -r --arg skill "$skill" '.skills[$skill].source // empty' "$SKILL_LOCK")" = "stablyai/orca" ]; then
+            log "Removing the $skill skill the skills CLI installed..."
+            npx -y skills remove -g -y -s "$skill"
+        fi
     done
-    log "Installing $skills from $repo for ${SKILL_AGENTS[*]}..."
-    npx -y skills add "$repo" -g -y "${AGENT_ARGS[@]}" "${SKILL_ARGS[@]}"
-done
+
+    # --force also replaces a copy that differs from Orca's. Orca keeps the old
+    # one in ~/.agents/.orca-skill-backups.
+    log "Installing the Orca skills..."
+    ORCA_ARGS=()
+    for skill in "${ORCA_SKILLS[@]}"; do
+        ORCA_ARGS+=(--skill "$skill")
+    done
+    orca-ide skills install "${ORCA_ARGS[@]}" --agent claude,codex,opencode --force
+else
+    log "Orca ADE is not installed, so its skills are left out."
+fi
 
 # -----------------------------------------------------------------------------
 # Install the herdr integrations

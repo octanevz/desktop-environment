@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **Orca skills from Orca** (2026-12-29): `orca-ide skills install` instead of the skills CLI, whose copies Orca does not update; only `find-skills` still comes through npx.
 - **No login needed for `setup-agents.sh`** (2026-12-29): plugins, skills and integrations install without an account; a missing login is only pointed out at the end.
 - **Honest updates** (2026-12-29): `update-all` lists what failed and exits with 1; every `apt update` fails when a package source cannot be reached.
 - **herdr instead of tmux** (2026-12-29): tmux and its plugins are gone; `setup-agents.sh` installs the herdr integrations, which reopen agent conversations after a restart.
