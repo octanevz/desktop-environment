@@ -6,8 +6,9 @@ The scripts are in [`linux/ubuntu/2604-dev/`](../linux/ubuntu/2604-dev/). Back t
 
 - You need a fresh Ubuntu 26.04 LTS **Desktop** installation on x86-64, a user with `sudo` rights and an internet connection. [Create a virtual machine](virtual-machine.md) shows how to get there.
 - Make a backup of the fresh installation, so that you can return to it.
-- Leave room for Docker: its images can take tens of gigabytes.
-- The interface is set to English, with German formats and a German keyboard. To change that, edit the locale section of `setup-00-packages.sh` and `input-sources` in `config/dconf/gnome-settings.ini`.
+- Leave room on the disk, see [what you need](../README.md#what-you-need-and-what-changes). Docker images alone can take tens of gigabytes.
+- The interface is set to English, with German formats and a German keyboard. To change that, edit `UI_LOCALE` and `FORMATS_LOCALE` in `lists.sh` and `input-sources` in `config/dconf/gnome-settings.ini`.
+- `lists.sh` holds everything that gets installed. Remove what you don't want before you start; [the tools guide](tools.md) says what each is for.
 - Some choices can be made up front with environment variables:
 
 | Variable | Script | Effect |
@@ -84,16 +85,70 @@ cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
 
 ## What remains to be done by hand
 
-- **SSH keys:** restore them into `~/.ssh`, then switch this clone to SSH:
+Skip what you don't use. The order matters only for the first and the last step.
 
-  ```bash
-  git -C ~/github/octanevz/dev-workstation remote set-url origin git@github.com:octanevz/dev-workstation.git
-  ```
+### 1. SSH keys
 
-- **Copilot in Neovim:** run `:Copilot auth` once.
-- **Applications:** sign in to Chrome, Visual Studio Code (Settings Sync) and JetBrains Toolbox.
+Copy your keys from your backup into `~/.ssh`. SSH refuses private keys that others can read, so set the permissions:
 
-After that, see [Updating](updating.md) for keeping it all current.
+```bash
+chmod 700 ~/.ssh && chmod 600 ~/.ssh/* && chmod 644 ~/.ssh/*.pub
+```
+
+If you have no key yet, create one with `ssh-keygen -t ed25519` and [add the public key to GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account).
+
+Add the key to the SSH agent, so that you enter its passphrase only once, and test the connection. GitHub answers with your user name. If `ssh-add` finds no agent, log out and in once.
+
+```bash
+ssh-add ~/.ssh/id_ed25519
+ssh -T git@github.com
+```
+
+Then switch this clone to SSH:
+
+```bash
+git -C ~/github/octanevz/dev-workstation remote set-url origin git@github.com:octanevz/dev-workstation.git
+```
+
+### 2. Google Chrome
+
+Start it and sign in, then turn on sync. It brings your bookmarks, passwords and extensions. Do this first among the applications, because the other logins open in Chrome.
+
+### 3. Visual Studio Code
+
+Click the gear at the bottom left, choose **Backup and Sync Settings** and sign in with GitHub or Microsoft. This brings your settings and extensions. Without a backup, install at least the extensions **Dev Containers** and **Docker**.
+
+### 4. JetBrains Toolbox and the IDEs
+
+1. Open **JetBrains Toolbox** and log in with your JetBrains account.
+2. Install the IDEs you need from its list, for example Rider or PyCharm. Toolbox keeps them up to date.
+3. Turn on settings sync in the first IDE you start.
+
+If the icon of Toolbox is missing in the dock, open it from the application list, right-click its icon and pin it. Don't run `setup-06-configs.sh --force` for that: it replaces the whole dock.
+
+### 5. Orca
+
+1. Start **Orca** and add a repository from your disk.
+2. Choose the agent it starts by default. It finds Claude Code, Codex and OpenCode, and uses their logins.
+
+### 6. Logins in the terminal
+
+| What | Command |
+|------|---------|
+| Claude Code and Codex, if you skipped them | `claude auth login`, `codex login` |
+| OpenCode | `opencode auth login` |
+| GitHub Copilot in Neovim | `nvim`, then `:Copilot auth` |
+| Azure, if you skipped it | `az login` |
+
+### 7. Check the result
+
+Open a new terminal and run:
+
+```bash
+check-setup
+```
+
+It lists what does not work yet. After that, make [a second backup](virtual-machine.md#back-up-the-finished-setup), and see [Updating](updating.md) for keeping it all current.
 
 ## Developing in containers
 
@@ -110,7 +165,12 @@ VS Code avoids the question with its Dev Containers extension, which works entir
 
 ## The sandbox of the agents
 
-Claude Code and Codex run their shell commands in a sandbox: these can write only to the project and a few caches, and need your permission to reach the network. That catches mistakes, but it is no protection from a malicious repository.
+Claude Code and Codex run their shell commands in a sandbox: these can write only to the project and a few caches, and Claude Code asks before they reach a new address in the network. That catches mistakes, but it is no protection from a malicious repository.
+
+Two limits you should know:
+
+- **If the sandbox cannot start, Claude Code runs the commands without it.** `/status` and `check-setup` tell you. If you would rather have Claude Code refuse to start then, set `"failIfUnavailable": true` under `"sandbox"` in `~/.claude/settings.json`.
+- **Some permission modes do not ask before using the network.** With `bypassPermissions`, a command connects to any address. In `auto` mode, a classifier decides instead of you.
 
 Docker does not work in the sandbox of Claude Code, so it asks each time. That is intended: whoever may use Docker is as good as root. To have Compose always run outside the sandbox in one project, where only the usual permissions apply, add this to its `.claude/settings.local.json`:
 
@@ -126,6 +186,8 @@ Run `check-setup`. It starts every tool, compares the settings and lists the pro
 
 - **"Not everything could be set up":** the list names what is missing; the errors are further up. Fix what it says, or just try again if it was the network, and run the script again without `--force`. Until everything is there, it does not count as completed and ends with exit code 1.
 - **"skipped, because … is missing":** a program from an earlier script is not there. Run that script again first.
+- **"There is no usable checksum" or "does not match its checksum":** the file was not installed. Usually the network or GitHub had a problem; try again later.
+- **"has a key that is not known here":** a vendor signs its packages with a new key. Check on its website that the key is real, then add its fingerprint to `APT_KEYS` in `lists.sh`.
 - **What happened?** The scripts 00 to 04, `update-sys` and `update-all` record each run in `~/.local/state/dev-workstation/logs/`; show one with `less -R`. The last ten of each are kept.
 - **"already completed":** a finished script does nothing when run again. Use `--force` to repeat it.
 - **A setting was replaced:** the old file is next to the new one as `<name>.bak-<timestamp>`. Backups of GNOME settings are in `~/.local/state/dev-workstation/`, where completed scripts are recorded as well.
@@ -133,12 +195,12 @@ Run `check-setup`. It starts every tool, compares the settings and lists the pro
 
 ## The scripts
 
-The comments at the top of each script describe in detail what it does and why.
+The comments at the top of each script describe in detail what it does and why. `lists.sh` holds what they install, `common.sh` the functions they share.
 
 | Script | What it does |
 |--------|--------------|
-| `setup-00-packages.sh` | System update, packages, locale, Zsh and its tools, fonts; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
-| `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools, `update-*`, `clean-tmp` and `check-setup` aliases |
+| `setup-00-packages.sh` | System update, packages, locale, Zsh and Bash with their tools and aliases, fonts; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
+| `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools |
 | `setup-02-docker-images.sh` | Asks once whether to pull the Docker images (about 3 GB) |
 | `setup-03-alacritty.sh` | Builds Alacritty in a container and installs it |
 | `setup-04-lazyvim.sh` | LazyVim with its plugins, language servers, linters, formatters and debuggers |

@@ -11,6 +11,21 @@ From nothing to a fresh, backed-up Linux in VMware Workstation, ready for the se
 | or Debian 13 | [debian.org/download](https://www.debian.org/download), the amd64 network installer |
 | 7-Zip | [7-zip.org](https://www.7-zip.org/), for the backup |
 
+### Check the image
+
+Compare the checksum of the ISO file before you use it. That shows whether the download is complete and unchanged. In PowerShell, with the name of your file:
+
+```powershell
+Get-FileHash -Algorithm SHA256 "$HOME\Downloads\ubuntu-26.04.1-desktop-amd64.iso"
+```
+
+The result must be the same as the one next to the file name in the publisher's list; upper and lower case make no difference:
+
+- Ubuntu: [releases.ubuntu.com/26.04/SHA256SUMS](https://releases.ubuntu.com/26.04/SHA256SUMS)
+- Debian: [cdimage.debian.org, SHA256SUMS](https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/SHA256SUMS)
+
+If it differs, delete the file and download it again.
+
 ## 2. Create the virtual machine
 
 The screenshots show VMware Workstation Pro 26H1 on Windows and an Ubuntu machine with 12 cores, 32 GB of memory and a disk of up to 1 TB. Adapt these numbers to your computer.
@@ -108,6 +123,14 @@ I recommend an archive rather than VMware's snapshots. With a snapshot, the virt
 
 Keep the archive on another drive if you can.
 
+### Back up the finished setup
+
+When the setup scripts are done and everything works, a second backup saves you from repeating them. Follow the same steps, but **give the archive another name**. With the same name, 7-Zip would change the first backup:
+
+```powershell
+& "C:\Program Files\7-Zip\7z.exe" a -mx=1 "D:\Backup\ubuntu-2604-ready.7z" "C:\VMware\NZ-UBUNTU-2604"
+```
+
 ### Restore the backup
 
 1. Shut the virtual machine down and close its tab.
@@ -118,4 +141,4 @@ Keep the archive on another drive if you can.
 
 ## Next step
 
-Run the setup scripts for [Ubuntu](ubuntu.md) or [Debian](debian.md). When they are done, a second backup saves you from repeating them.
+Run the setup scripts for [Ubuntu](ubuntu.md) or [Debian](debian.md). When they are done, make [a second backup](#back-up-the-finished-setup).

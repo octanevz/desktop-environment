@@ -1,5 +1,9 @@
 # Dev Workstation
 
+Scope, conventions, decisions, testing and open points:
+
+@docs/project-context.md
+
 ## Checks
 
 Run these after changing the files they cover:
@@ -8,13 +12,11 @@ Run these after changing the files they cover:
   `shellcheck -x --source-path=SCRIPTDIR *.sh`
 - Markdown: `markdownlint-cli2 <file>`; the config is `.markdownlint-cli2.yaml`
 
-## Git
+## Rules
 
 - Commit and push only when asked.
-
-## Memory Bank
-
-Memory bank instructions live in `memory-bank.md` at the repo root,
-imported below so they load every session:
-
-@memory-bank.md
+- The repository is public: no secrets, no email addresses, no names or
+  details of private projects.
+- When a decision, convention or open point changes, update
+  `docs/project-context.md`. Keep it short: no history, no repetition of the
+  guides or comments.

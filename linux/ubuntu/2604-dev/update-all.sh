@@ -3,7 +3,9 @@ set -euo pipefail
 
 # =============================================================================
 # This script performs the following tasks:
-# - Asks whether to update the Docker images as well
+# - Asks whether to update the Docker images as well, and Neovim, Alacritty and
+#   the Nerd Fonts when there is a newer version
+# - Brings the settings of Zsh and Bash up to date with config/shell
 # - Runs update-sys.sh (apt packages and snaps)
 # - Updates the tldr pages
 # - Updates to the latest .NET SDK, and prunes the
@@ -16,41 +18,80 @@ set -euo pipefail
 # - Updates Claude Code and its plugins
 # - Updates the agent skills
 # - Updates herdr with its agent integrations, and Orca ADE with its skills
-# - Updates the Oh My Zsh custom plugins and the Alacritty themes - the git
+# - Updates Oh My Zsh, its custom plugins and the Alacritty themes - the git
 #   clones the setup scripts make
+# - Updates Neovim, Alacritty and the Nerd Fonts, if the answer was yes
 # - Updates the LazyVim plugins, and the language servers, linters, formatters
 #   and debuggers Neovim uses
 # - Updates lazygit, lazydocker, dive, yq, the tree-sitter CLI, hadolint and
 #   sqlcmd
-# - Regenerates the Zsh completions of yq, uv, uvx, Ruff and herdr, so they
+# - Regenerates the completions of yq, uv, uvx, Ruff and herdr, so they
 #   never lag the version just installed
 # - Pulls the Docker images of setup-02-docker-images.sh, if the answer was yes
 # - Shows the disk space Docker uses
-# - Says whether a reboot is needed and a newer Neovim or Alacritty is out
+# - Says whether a reboot is needed and a newer Node.js LTS is out
 # - Lists what could not be updated, and then exits with 1. A step that fails
 #   does not keep the others from running
 #
-# Set PULL_DOCKER_IMAGES=1 or 0 to answer the Docker question beforehand. With
-# no terminal to ask on and the variable unset, the images are left alone.
+# Each question can be answered beforehand, with 1 or 0 in PULL_DOCKER_IMAGES,
+# UPDATE_NEOVIM, UPDATE_ALACRITTY and UPDATE_FONTS. With no terminal to ask on
+# and the variable unset, the answer is no.
 #
-# Not updated here: Neovim (setup-01-devtools.sh --force moves it), Alacritty
-# (setup-03-alacritty.sh) and the Nerd Fonts. JetBrains Toolbox and the GNOME
-# extensions update themselves, and Oh My Zsh asks about every two weeks when a
-# terminal opens ("omz update" does it at once).
+# JetBrains Toolbox and the GNOME extensions update themselves.
 #
-# Registered as the update-all alias by setup-01-devtools.sh.
+# There is an alias for it, see config/shell/interactive.sh.
 # =============================================================================
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 log_run "$@"
+collect_failures
 use_local_docker
 
-# Asked before anything else, the sudo password included, so that the rest
-# runs unattended. The images are pulled at the very end.
-ask_docker_images "Update the Docker images too (can be several GB)?"
+# As in setup-04-lazyvim.sh.
+export NVIM_APPNAME=nvim
 
-sudo_keepalive
+# -----------------------------------------------------------------------------
+# Ask what to update
+# -----------------------------------------------------------------------------
+# Asked before anything else, the sudo password included, so that the rest
+# runs unattended.
+#
+# Neovim, Alacritty and the fonts are not updated unasked: a new Neovim can
+# break plugins, Alacritty is built for some minutes, and the fonts are over
+# 100 MB. offer sets NEWER_<name> to the version that is out, and UPDATE_<name>
+# to the answer. A program that is not installed is not offered.
+offer() {
+    local variable="$1" name="$2" installed="$3" repo="$4" hint="$5" latest from
+    printf -v "NEWER_$variable" ''
+    if [ -z "$installed" ]; then
+        printf -v "UPDATE_$variable" 0
+        return
+    fi
+    if ! latest="$(github_latest "$repo")"; then
+        failed "the check for a newer version of $name"
+        printf -v "UPDATE_$variable" 0
+    elif dpkg --compare-versions "$installed" lt "$latest"; then
+        printf -v "NEWER_$variable" '%s' "$latest"
+        from="$installed"
+        if [ "$from" = "0" ]; then
+            from="an unknown version"
+        fi
+        ask_once "UPDATE_$variable" "Update $name from $from to $latest too ($hint)?"
+    else
+        printf -v "UPDATE_$variable" 0
+    fi
+}
+ask_once PULL_DOCKER_IMAGES "Update the Docker images too (can be several GB)?"
+offer NEOVIM Neovim "$(neovim_version)" neovim/neovim "a new version can break plugins"
+offer ALACRITTY Alacritty "$(/usr/local/bin/alacritty --version 2> /dev/null | awk '{ print $2 }' || true)" \
+    alacritty/alacritty "it is built for some minutes"
+offer FONTS "the Nerd Fonts" "$(nerd_fonts_version)" ryanoasis/nerd-fonts "over 100 MB"
+
+# Without the password, the steps that need it are skipped, see need_root.
+if ! sudo_keepalive; then
+    failed "what needs the password for sudo"
+fi
 
 # -----------------------------------------------------------------------------
 # Select the default Node.js, and run from a directory no project can reach
@@ -59,8 +100,8 @@ sudo_keepalive
 # Node.js version is already active in the calling shell - an "nvm use 22" for
 # some project, say - so the default is selected outright: it is the default's
 # global packages that setup-01-devtools.sh installed and this script updates.
-# No default means that script has not run, which is said rather than left to
-# the npm step to trip over.
+# No default means that script has not run; the steps that need npm are skipped
+# then.
 #
 # The script runs from /. Some of the tools updated below take settings from
 # the directory they are started in and its parents: dotnet obeys a
@@ -86,13 +127,7 @@ load_node() {
         fi
     fi
 }
-load_node || exit 1
-
-# Also creates TMP_DIR, which all steps share.
-collect_failures
-
-# In case the clone was moved and this was started from its new place.
-repair_aliases
+load_node || true
 
 # -----------------------------------------------------------------------------
 # Run one step
@@ -105,25 +140,6 @@ run_step() {
     shift 2
     step "Update $what"
     attempt "$what${retry:+ - $retry}" "$@"
-}
-
-# -----------------------------------------------------------------------------
-# Regenerate one Zsh completion
-# -----------------------------------------------------------------------------
-# The completions setup-01-devtools.sh generates - _yq, _uv, _uvx, _ruff and
-# _herdr - are each produced by the tool itself, so they describe the version
-# that wrote them. This script is what moves those versions, so each is
-# written again right after its tool is updated, into the directory
-# common.sh's ZSH_COMPLETIONS names and with the same mode
-# setup-01-devtools.sh uses. Called with the completion's name and the
-# command that prints it.
-write_completion() {
-    local name=$1
-    shift
-    mkdir -p "$ZSH_COMPLETIONS"
-    "$@" > "$ZSH_COMPLETIONS/_$name"
-    chmod 644 "$ZSH_COMPLETIONS/_$name"
-    log "  Regenerated the $name Zsh completion."
 }
 
 # -----------------------------------------------------------------------------
@@ -159,7 +175,19 @@ pull_clone() {
 # Done by running update-sys.sh rather than repeating what it does, so the two
 # stay in step. Resolved through common.sh's SETUP_DIR, so it works no matter
 # where it is called from.
-run_step "the system packages" "update-sys" "$SETUP_DIR/update-sys.sh"
+update_system() {
+    need_root
+    "$SETUP_DIR/update-sys.sh"
+}
+run_step "the system packages" "update-sys" update_system
+
+# -----------------------------------------------------------------------------
+# Update the settings of Zsh and Bash
+# -----------------------------------------------------------------------------
+# The files in config/shell are copies in ~/.config, see common.sh. This also
+# corrects the aliases after the clone was moved and this was started from its
+# new place.
+run_step "the settings of Zsh and Bash" "" install_shell_config
 
 # -----------------------------------------------------------------------------
 # Update the tldr pages
@@ -170,24 +198,26 @@ run_step "the tldr pages" "tldr --update" tldr --update
 # -----------------------------------------------------------------------------
 # Update the .NET SDK
 # -----------------------------------------------------------------------------
-# setup-01-devtools.sh installs the SDK with dotnet-install.sh into ~/.dotnet,
-# outside apt, so the same call - common.sh's install_dotnet - is repeated
-# here. It resolves the latest .NET, so a new release is installed as soon as
-# it is out, and is a no-op for an SDK that is already there. It fails unless
-# that SDK starts, and nothing is pruned then.
+# setup-01-devtools.sh installs the SDK into ~/.dotnet, outside apt, so the
+# same call - common.sh's install_dotnet - is repeated here. It resolves the
+# latest .NET, so a new release is installed as soon as it is out, and is a
+# no-op for an SDK that is already there. It fails unless that SDK starts, and
+# nothing is pruned then.
 #
 # The installer adds the new version next to the old ones and never removes
 # anything, so every versioned directory under ~/.dotnet is pruned: the SDKs,
-# the shared runtimes (Microsoft.NETCore.App and Microsoft.AspNetCore.App),
-# the host resolver, the targeting packs and the templates. Pruned to the
-# newest entry OF EACH MAJOR VERSION, not to the newest entry outright: a
-# runtime of another major put under ~/.dotnet by hand - an 8.0 for a tool
-# that targets net8.0, say - is not something this script installed, and a
-# framework-dependent program never rolls forward across a major, so
-# removing it would stop that program from starting. Only the superseded
-# patches of each major go. Only ~/.dotnet is touched - an SDK from apt
-# lives elsewhere. Note that a project whose global.json pins an older SDK
-# patch would stop building after this; none here do.
+# the shared runtimes (Microsoft.NETCore.App and Microsoft.AspNetCore.App), the
+# host resolver, the targeting packs and the templates. Pruned to the newest
+# entry OF EACH MAJOR VERSION, not to the newest entry outright: a runtime of
+# another major put under ~/.dotnet by hand - an 8.0 for a tool that targets
+# net8.0, say - is not something this script installed, and a
+# framework-dependent program never rolls forward across a major, so removing
+# it would stop that program from starting. Only the superseded patches of each
+# major go. Only ~/.dotnet is touched - an SDK from apt lives elsewhere. A
+# preview does not count as the newest while there is a release of that major,
+# and one that is newer than the release stays: you have put it there yourself.
+# Note that a project whose global.json pins an older SDK patch would stop
+# building after this; none here do.
 prune_versions() {
     local dir="$1"
     [ -d "$dir" ] || return 0
@@ -197,12 +227,16 @@ prune_versions() {
     [ -n "$versions" ] || return 0
     local version major newest
     while IFS= read -r version; do
-        # The newest of this version's major: the last sorted entry under it.
+        # The newest of this version's major: the last release under it, or the
+        # last entry when there are only previews.
         major="${version%%.*}"
-        newest="$(printf '%s\n' "$versions" | grep "^$major\." | tail -n 1)"
-        [ "$version" = "$newest" ] && continue
-        rm -rf "${dir:?}/$version"
-        log "  Removed ${dir#"$DOTNET_ROOT/"}/$version (kept $newest)."
+        newest="$(grep "^$major\." <<< "$versions" | grep -v -- - | tail -n 1 || true)"
+        newest="${newest:-$(grep "^$major\." <<< "$versions" | tail -n 1)}"
+        # Sorted, so what comes after it is newer.
+        if sed "/^${newest//./\\.}\$/,\$d" <<< "$versions" | grep -qxF -- "$version"; then
+            rm -rf "${dir:?}/$version"
+            log "  Removed ${dir#"$DOTNET_ROOT/"}/$version (kept $newest)."
+        fi
     done <<< "$versions"
 }
 
@@ -229,12 +263,10 @@ run_step "the .NET SDK" "" update_dotnet
 # default. All of it before the npm step below, which then updates the packages
 # under the new version.
 #
-# nvm itself goes first. It has no update command; its installer is what moves
-# an existing copy to a newer release. PROFILE=/dev/null, because the lines
-# that load nvm are in .zshrc already.
+# nvm itself goes first. It has no update command.
 update_node() {
-    PROFILE=/dev/null install_nvm
-    # shellcheck disable=SC1091 # created by the nvm installer
+    install_nvm
+    # shellcheck disable=SC1091 # created by install_nvm
     \. "$NVM_DIR/nvm.sh"
     install_node
 }
@@ -249,15 +281,17 @@ load_node || failed "the default Node.js version - setup-01-devtools.sh --force"
 # Codex CLI, the language servers and the rest of what setup-01-devtools.sh
 # installs with npm. "npm update -g" takes every package to its latest version
 # whatever range it was installed with, and would move TypeScript past the
-# major version it is held at - see common.sh. So everything else is updated by
+# major version it is held at - see lists.sh. So everything else is updated by
 # name, and TypeScript on its own within that version.
 update_npm_packages() {
+    local packages
+    need npm
     log "Updating the global npm packages..."
     allow_npm_scripts
-    NPM_PACKAGES="$(npm ls -g --depth=0 --json | jq -r '.dependencies // {} | keys[] | select(. != "typescript")')"
-    readarray -t npm_packages <<< "$NPM_PACKAGES"
-    npm update -g "${npm_packages[@]}"
-    npm install -g "$TYPESCRIPT_PACKAGE"
+    packages="$(npm ls -g --depth=0 --json | jq -r '.dependencies // {} | keys[] | select(. != "typescript")')"
+    readarray -t packages <<< "$packages"
+    npm update -g "${packages[@]}"
+    npm install -g "typescript@$TYPESCRIPT_MAJOR"
 }
 run_step "the global npm packages" "" update_npm_packages
 
@@ -269,13 +303,14 @@ run_step "the global npm packages" "" update_npm_packages
 # a uv from apt or pip refuses - so a failure here means uv came from somewhere
 # else, and saying so beats aborting the rest of the updates.
 update_uv() {
+    need uv
     log "Updating uv..."
     if ! uv self update; then
         log "  Could not update uv - is it the one setup-01-devtools.sh installed?"
         failed "uv - uv self update"
     fi
-    write_completion uv uv generate-shell-completion zsh
-    write_completion uvx uvx --generate-shell-completion zsh
+    write_completion uv uv generate-shell-completion @
+    write_completion uvx uvx --generate-shell-completion @
 
     # The tools uv installed: Ruff, nbdime, nbstripout and whatever has been
     # added by hand since - they are versioned independently of uv itself and
@@ -283,7 +318,7 @@ update_uv() {
     # is not forgotten here.
     log "Updating the uv tools..."
     uv tool upgrade --all
-    write_completion ruff ruff generate-shell-completion zsh
+    write_completion ruff ruff generate-shell-completion @
 }
 run_step "uv and its tools" "uv tool upgrade --all" update_uv
 
@@ -312,12 +347,13 @@ run_step "Claude Code" "claude update" claude update
 # only the ones from a configured marketplace are taken. A plugin that fails
 # is reported rather than ending the step.
 update_claude_plugins() {
+    need claude
     CLAUDE_MARKETPLACES="$(claude plugin marketplace list --json | jq -c '[.[].name]')"
     if [ "$CLAUDE_MARKETPLACES" = "[]" ]; then
         log "  No plugin marketplace is configured - setup-agents.sh adds them."
     else
         claude plugin marketplace update
-        CLAUDE_PLUGINS="$(claude plugin list --json |
+        INSTALLED_PLUGINS="$(claude plugin list --json |
             jq -r --argjson known "$CLAUDE_MARKETPLACES" \
                 '.[] | select(.scope == "user") | .id | select((split("@") | last) as $from | $known | index($from))')"
         while IFS= read -r plugin; do
@@ -327,7 +363,7 @@ update_claude_plugins() {
                 log "  Could not update $plugin."
                 failed "the Claude Code plugin $plugin - claude plugin update $plugin"
             fi
-        done <<< "$CLAUDE_PLUGINS"
+        done <<< "$INSTALLED_PLUGINS"
     fi
 }
 run_step "the Claude Code plugins" "" update_claude_plugins
@@ -340,7 +376,11 @@ run_step "the Claude Code plugins" "" update_claude_plugins
 # CLI itself is always current too. Nothing to do until that script has been
 # run, which the CLI reports rather than fails on. The Orca skills are updated
 # together with Orca, below.
-run_step "the agent skills" "npx skills update -g" npx -y skills update -g -y
+update_skills() {
+    need npx
+    npx -y skills update -g -y
+}
+run_step "the agent skills" "npx skills update -g" update_skills
 
 # -----------------------------------------------------------------------------
 # Update herdr
@@ -350,9 +390,12 @@ run_step "the agent skills" "npx skills update -g" npx -y skills update -g -y
 # bring new ones; installing one again replaces it. Only those already there
 # are renewed, and one that fails is reported rather than ending the step.
 update_herdr() {
+    need herdr
     log "Updating herdr..."
-    herdr update
-    write_completion herdr herdr completion zsh
+    if ! herdr update; then
+        failed "herdr - herdr update"
+    fi
+    write_completion herdr herdr completion @
 
     log "Updating the herdr agent integrations..."
     HERDR_INTEGRATIONS="$(herdr integration status | awk -F: '!/: not installed/ { print $1 }')"
@@ -400,11 +443,17 @@ update_orca() {
 run_step "Orca ADE" "" update_orca
 
 # -----------------------------------------------------------------------------
-# Update the Oh My Zsh custom plugins
+# Update Oh My Zsh and its custom plugins
 # -----------------------------------------------------------------------------
-# setup-00-packages.sh clones them from GitHub. Oh My Zsh's own updater pulls
-# the framework only and leaves custom/plugins alone, so they are pulled here.
-for plugin in fzf-tab zsh-autosuggestions zsh-syntax-highlighting; do
+# Its own updater pulls the framework only and leaves custom/plugins alone, so
+# the plugins setup-00-packages.sh clones are pulled here. The question Oh My
+# Zsh asks by itself about every two weeks is turned off in .zshrc.
+update_oh_my_zsh() {
+    need zsh "$HOME/.oh-my-zsh/tools/upgrade.sh"
+    ZSH="$HOME/.oh-my-zsh" zsh -f "$HOME/.oh-my-zsh/tools/upgrade.sh" -v minimal
+}
+run_step "Oh My Zsh" "omz update" update_oh_my_zsh
+for plugin in "${ZSH_PLUGINS[@]%%|*}"; do
     run_step "$plugin" "" pull_clone "$plugin" "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/$plugin"
 done
 
@@ -417,16 +466,40 @@ done
 run_step "the Alacritty themes" "" pull_clone "The Alacritty themes" "$HOME/.config/alacritty/themes/alacritty-theme"
 
 # -----------------------------------------------------------------------------
+# Update Neovim, Alacritty and the Nerd Fonts
+# -----------------------------------------------------------------------------
+# Only after a yes at the start. Neovim goes before its plugins, so that they
+# are updated for the new version.
+if [ "$UPDATE_NEOVIM" = "1" ]; then
+    run_step "Neovim" "setup-01-devtools.sh --force" install_neovim
+fi
+update_alacritty() {
+    need_root
+    ALACRITTY_VERSION="v$NEWER_ALACRITTY" "$SETUP_DIR/setup-03-alacritty.sh" --force
+}
+if [ "$UPDATE_ALACRITTY" = "1" ]; then
+    run_step "Alacritty" "setup-03-alacritty.sh --force" update_alacritty
+fi
+if [ "$UPDATE_FONTS" = "1" ]; then
+    step "Update the Nerd Fonts"
+    install_nerd_fonts
+fi
+
+# -----------------------------------------------------------------------------
 # Update the LazyVim plugins
 # -----------------------------------------------------------------------------
 # lazy.nvim checks for plugin updates on its own but only applies them on :Lazy
 # update, which config/nvim/lazy-update.lua runs headlessly and checks for
 # failures. The lock file, which records the commit of every plugin, is copied
-# first: should an update break something, put the copy back over
-# ~/.config/nvim/lazy-lock.json and run :Lazy restore. A failure is reported
+# first. Should an update break something, the guide docs/updating.md describes
+# the way back. Only copies from before a change are kept, the last five: the
+# next run must not replace the last good versions with the broken ones. A
+# failure is reported
 # rather than ending the step, as in setup-04-lazyvim.sh. Only a LazyVim
 # configuration is touched, and Neovim itself is not.
+LOCKS_KEPT=5
 update_lazyvim() {
+    local saved="" old
     NVIM_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
     # The file setup-04-lazyvim.sh leaves there until all plugins are in.
     if [ -e "$NVIM_CONFIG/.setup-04-unfinished" ]; then
@@ -435,8 +508,8 @@ update_lazyvim() {
     elif [ -f "$NVIM_CONFIG/lazyvim.json" ]; then
         if [ -f "$NVIM_CONFIG/lazy-lock.json" ]; then
             mkdir -p "$STATE_DIR/lazyvim"
-            cp "$NVIM_CONFIG/lazy-lock.json" "$STATE_DIR/lazyvim/lazy-lock.json.previous"
-            log "Saved the previous plugin versions -> $STATE_DIR/lazyvim/lazy-lock.json.previous"
+            saved="$STATE_DIR/lazyvim/lazy-lock-$(date +%Y%m%d-%H%M%S).json"
+            cp "$NVIM_CONFIG/lazy-lock.json" "$saved"
         fi
         log "Updating the LazyVim plugins..."
         if "$HOME/.local/bin/nvim" --headless "+luafile $SETUP_DIR/config/nvim/lazy-update.lua" > "$TMP_DIR/lazy.log" 2>&1; then
@@ -445,6 +518,16 @@ update_lazyvim() {
             cat "$TMP_DIR/lazy.log"
             log "The plugin update failed - start nvim and run :Lazy update by hand."
             failed "the LazyVim plugins - :Lazy update inside Neovim"
+        fi
+        if [ -n "$saved" ] && cmp -s "$saved" "$NVIM_CONFIG/lazy-lock.json"; then
+            rm -f "$saved"
+        elif [ -n "$saved" ]; then
+            log "The versions from before are in $saved."
+            # The names sort by date.
+            old=("$STATE_DIR"/lazyvim/lazy-lock-*.json)
+            if [ ${#old[@]} -gt "$LOCKS_KEPT" ]; then
+                rm -f -- "${old[@]:0:${#old[@]}-LOCKS_KEPT}"
+            fi
         fi
 
         # The language servers, linters, formatters and debuggers, which
@@ -469,15 +552,13 @@ run_step "the LazyVim plugins" "" update_lazyvim
 # The ones setup-01-devtools.sh installs with the same function of common.sh,
 # which leaves a current one alone. A machine set up before that script
 # installed one of them gets it here.
-for tool in lazygit lazydocker dive tree-sitter hadolint sqlcmd; do
+for tool in "${GITHUB_TOOLS[@]}"; do
     run_step "$tool" "" install_github_tool "$tool"
 done
 
-update_yq() {
-    install_github_tool yq
-    write_completion yq yq shell-completion zsh
-}
-run_step "yq" "" update_yq
+if command -v yq > /dev/null 2>&1; then
+    write_completion yq yq shell-completion @
+fi
 
 # -----------------------------------------------------------------------------
 # Update the Docker images
@@ -511,28 +592,24 @@ fi
 # -----------------------------------------------------------------------------
 # Say what else is left to do
 # -----------------------------------------------------------------------------
-# Neovim and Alacritty are not updated here, and nothing else would mention a
-# new release of them. The reboot is what Ubuntu itself asks for, after a new
-# kernel for example. Only shown, and a check that fails is just said.
-say_if_newer() {
-    local name=$1 installed=$2 repo=$3 hint=$4 latest
-    if [ -z "$installed" ]; then
-        return
-    fi
-    if ! latest="$(github_latest "$repo")"; then
-        log "Could not check for a newer $name."
-    elif dpkg --compare-versions "$installed" lt "$latest"; then
-        log "$name $latest is out, installed is $installed. To update it:"
-        log "  $hint"
-    else
-        log "$name $installed is up to date."
+# The reboot is what Ubuntu itself asks for, after a new kernel for example.
+#
+# The Node.js line only changes when lists.sh is edited, about once a year, and
+# nothing else would say so. Only shown, and a check that fails is just said.
+say_if_newer_node() {
+    local latest
+    latest="$(fetch https://nodejs.org/dist/index.json |
+        jq -r 'first(.[] | select(.lts)) | .version | ltrimstr("v") | split(".")[0]' || true)"
+    if [ -z "$latest" ]; then
+        log "Could not check for a newer Node.js LTS."
+    elif [ "$latest" -gt "$NODE_MAJOR" ]; then
+        log "Node.js $latest is the new LTS, installed is $NODE_MAJOR. To move to it, change"
+        log "NODE_MAJOR in lists.sh and run update-all again. Then look there, too,"
+        log "whether TypeScript still has to stay on $TYPESCRIPT_MAJOR."
     fi
 }
 step "Say what else is left to do"
-say_if_newer Neovim "$("$HOME/.local/bin/nvim" --version 2> /dev/null | sed -n '1s/^NVIM v//p' || true)" \
-    neovim/neovim "setup-01-devtools.sh --force"
-say_if_newer Alacritty "$(/usr/local/bin/alacritty --version 2> /dev/null | awk '{ print $2 }' || true)" \
-    alacritty/alacritty "ALACRITTY_VERSION=v<version> setup-03-alacritty.sh --force"
+say_if_newer_node
 if [ -e /run/reboot-required ]; then
     log "Ubuntu needs a reboot to finish its updates."
 else
@@ -546,8 +623,22 @@ if show_failures "Not everything could be updated:"; then
     exit 1
 fi
 
-if [ "$PULL_DOCKER_IMAGES" = "1" ]; then
-    log "Everything is up to date."
-else
-    log "Everything but the Docker images is up to date."
+LEFT_OUT=()
+if [ "$PULL_DOCKER_IMAGES" = "0" ]; then
+    LEFT_OUT+=("the Docker images")
+fi
+if [ -n "$NEWER_NEOVIM" ] && [ "$UPDATE_NEOVIM" = "0" ]; then
+    LEFT_OUT+=("Neovim $NEWER_NEOVIM")
+fi
+if [ -n "$NEWER_ALACRITTY" ] && [ "$UPDATE_ALACRITTY" = "0" ]; then
+    LEFT_OUT+=("Alacritty $NEWER_ALACRITTY")
+fi
+if [ -n "$NEWER_FONTS" ] && [ "$UPDATE_FONTS" = "0" ]; then
+    LEFT_OUT+=("the Nerd Fonts $NEWER_FONTS")
+fi
+log "Everything this script updates is up to date. JetBrains Toolbox and the GNOME"
+log "extensions update themselves."
+if [ "${#LEFT_OUT[@]}" -gt 0 ]; then
+    printf -v LEFT_OUT_TEXT '%s, ' "${LEFT_OUT[@]}"
+    log "Left out: ${LEFT_OUT_TEXT%, }."
 fi

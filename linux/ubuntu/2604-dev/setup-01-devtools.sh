@@ -5,10 +5,9 @@ set -euo pipefail
 # This script performs the following tasks:
 # - Installs Docker Engine and Containerd, with a size limit on container logs
 # - Raises the limit for file watchers (inotify)
-# - Installs Neovim, makes it the default editor of the shell, and installs
-#   the tree-sitter CLI
+# - Installs Neovim and the tree-sitter CLI
 # - Installs lazygit, lazydocker and dive
-# - Installs yq (the Go one) and its Zsh completion
+# - Installs yq (the Go one)
 # - Installs hadolint, the Dockerfile linter
 # - Installs Google Chrome
 # - Installs Visual Studio Code
@@ -22,15 +21,17 @@ set -euo pipefail
 #   Prettier, markdownlint-cli2, the Pyright and TypeScript language
 #   servers, the Dev Containers CLI)
 # - Installs uv (Python packages, projects and interpreters) and Ruff, the
-#   Python linter and formatter, with their Zsh completions
+#   Python linter and formatter
 # - Installs nbdime (readable diffs of Jupyter notebooks) and nbstripout
 #   (commits without their outputs, where turned on)
-# - Installs the csharp-ls language server and the latest .NET SDK it needs,
-#   with Microsoft's dotnet-install.sh
+# - Installs the csharp-ls language server and the latest .NET SDK it needs
 # - Installs Claude Code
-# - Installs herdr and its Zsh completion
-# - Registers the update-sys, update-all, clean-tmp and check-setup aliases in
-#   .zshrc
+# - Installs herdr
+# - Writes the completions of these tools for Zsh and Bash
+#
+# PATH, the variables and the aliases for them are in config/shell, which
+# setup-00-packages.sh has set up.
+#
 # - Lists what failed, and leaves it to the next run. A part that fails does
 #   not keep the others from running
 # - Reboots the system after installation
@@ -45,8 +46,8 @@ sudo_keepalive
 
 # What nearly every part below needs. Everything else is tested where it is
 # used.
-for name in curl jq "$HOME/.zshrc"; do
-    if ! command -v "$name" > /dev/null 2>&1 && [ ! -f "$name" ]; then
+for name in curl gpg jq; do
+    if ! command -v "$name" > /dev/null 2>&1; then
         echo "$name is missing. Run setup-00-packages.sh first." >&2
         exit 1
     fi
@@ -72,17 +73,6 @@ setup_invalidate
 # changes. update-all.sh does the same.
 cd /
 
-# Downloads an apt signing key into /etc/apt/keyrings. apt accepts armored
-# (.asc) and binary (.gpg) keys alike in Signed-By, so nothing is dearmored.
-# The download is staged in TMP_DIR and only installed once it succeeded,
-# so a failed download can never truncate a keyring that is already in use.
-install_keyring() {
-    local url=$1 name=$2
-    curl -fsSL -o "$TMP_DIR/$name" "$url"
-    sudo install -D -o root -g root -m 644 "$TMP_DIR/$name" "/etc/apt/keyrings/$name"
-    rm -f "$TMP_DIR/$name"
-}
-
 # Reads the package lists of one source, named by its file in
 # /etc/apt/sources.list.d. Not of all of them: --error-on=any fails when any
 # source cannot be reached, and one broken repository would then keep
@@ -103,13 +93,17 @@ install_tool() {
 # -----------------------------------------------------------------------------
 # Install Docker Engine and Containerd
 # -----------------------------------------------------------------------------
+# Before the first apt command: with an outdated key, apt update fails for the
+# source, also in a run with --force.
+renew_apt_keys
+
 install_docker() {
     step "Install Docker Engine and Containerd"
     # uninstall all conflicting packages
     for pkg in docker.io docker-doc docker-compose docker-compose-v2 podman-docker containerd runc; do sudo apt remove -y $pkg || true; done
 
     # Add Docker's official GPG key:
-    install_keyring https://download.docker.com/linux/ubuntu/gpg docker.asc
+    install_apt_key docker.asc
 
     # Add the repository to Apt sources. UBUNTU_CODENAME is used rather than
     # VERSION_CODENAME so the correct suite is picked on Ubuntu derivatives
@@ -201,61 +195,14 @@ attempt "the limit for file watchers" raise_watcher_limit
 # -----------------------------------------------------------------------------
 # Install Neovim
 # -----------------------------------------------------------------------------
-# The Ubuntu archive freezes Neovim at the version available at release time,
-# which goes stale long before the next LTS, so the official upstream
-# "stable" tarball is installed to /opt instead of the apt package. Re-run
-# this script with --force to move it to a newer stable - the completion
-# marker stops a plain re-run at once; update-all.sh leaves it alone so that
-# a Neovim bump cannot break the LazyVim plugins unannounced.
-install_neovim() {
+# From its GitHub releases, with common.sh's install_neovim. update-all.sh asks
+# before it moves it to a newer one, which can break the LazyVim plugins.
+install_neovim_step() {
     step "Install Neovim"
-    log "Installing Neovim (stable) from the official tarball..."
-
-    NVIM_TARBALL="nvim-linux-x86_64.tar.gz"
-    NVIM_PREFIX="/opt/nvim-linux-x86_64"
-
-    github_download neovim/neovim stable "$NVIM_TARBALL" "$TMP_DIR/$NVIM_TARBALL"
-    sudo rm -rf "$NVIM_PREFIX"
-    sudo tar -C /opt -xzf "$TMP_DIR/$NVIM_TARBALL"
-    rm -f "$TMP_DIR/$NVIM_TARBALL"
-
-    # Matched as the exact line, the way setup-00-packages.sh matches its PATH
-    # entry, so a commented-out or otherwise different mention of the directory
-    # does not pass for the entry.
-    NVIM_PATH_LINE="export PATH=\"\$PATH:$NVIM_PREFIX/bin\""
-    if ! grep -qxF "$NVIM_PATH_LINE" ~/.zshrc; then
-        echo "$NVIM_PATH_LINE" >> ~/.zshrc
-        log "Added Neovim to PATH in .zshrc."
-    else
-        log "Neovim already on PATH in .zshrc."
-    fi
-
-    # The .zshrc entry above only reaches an interactive zsh. So nvim is linked
-    # into ~/.local/bin as well, next to orca-ide, uv, ruff, claude, herdr and
-    # the file-picker of setup-06-configs.sh: one directory to put on PATH for
-    # whatever else wants these - a hook, cron, an editor's settings, and
-    # common.sh for the scripts here - rather than /opt and each installer's
-    # own place. This is what lets setup-07-git.sh set core.editor to a bare
-    # "nvim" for Git run from a shell.
-    mkdir -p "$HOME/.local/bin"
-    ln -sfn "$NVIM_PREFIX/bin/nvim" "$HOME/.local/bin/nvim"
-    log "Linked nvim into ~/.local/bin."
-
-    # What the programs started from a shell open when they want something
-    # edited: Claude Code on Ctrl-G, Ctrl-X Ctrl-E at the prompt, crontab -e.
-    # Git has its own setting, see setup-07-git.sh. zsh switches to vi keys at
-    # the prompt when EDITOR contains "vi", as this does, but Oh My Zsh sets
-    # the emacs ones again.
-    if ! grep -qxF 'export EDITOR=nvim' ~/.zshrc; then
-        echo 'export EDITOR=nvim' >> ~/.zshrc
-        log "Made Neovim the default editor in .zshrc."
-    else
-        log "Neovim is already the default editor in .zshrc."
-    fi
-
+    install_neovim
     nvim --version | head -1
 }
-attempt "Neovim" install_neovim
+attempt "Neovim" install_neovim_step
 
 # -----------------------------------------------------------------------------
 # Install the tree-sitter CLI
@@ -336,12 +283,7 @@ install_yq() {
 
     install_github_tool yq
 
-    # Generated by yq itself, into the Oh My Zsh completions directory
-    # common.sh's ZSH_COMPLETIONS names - see there for why it has to be that
-    # one.
-    mkdir -p "$ZSH_COMPLETIONS"
-    yq shell-completion zsh > "$ZSH_COMPLETIONS/_yq"
-    chmod 644 "$ZSH_COMPLETIONS/_yq"
+    write_completion yq yq shell-completion @
 }
 attempt "yq" install_yq
 
@@ -360,7 +302,7 @@ install_chrome() {
     step "Install Google Chrome"
     # Add Google signing key and repository
     log "Installing the Google signing key and repository..."
-    install_keyring https://dl.google.com/linux/linux_signing_key.pub google-chrome.asc
+    install_apt_key google-chrome.asc
 
     sudo tee /etc/apt/sources.list.d/google-chrome.sources << EOF
 Types: deb
@@ -396,7 +338,7 @@ install_vscode() {
     # update-sys/update-all keep it current together with everything else.
 
     # Import the Microsoft GPG key
-    install_keyring https://packages.microsoft.com/keys/microsoft.asc microsoft.asc
+    install_apt_key microsoft.asc
 
     # Add the VS Code repository to the sources list
     sudo tee /etc/apt/sources.list.d/vscode.sources << EOF
@@ -450,14 +392,24 @@ attempt "Orca ADE" install_orca_ade
 # -----------------------------------------------------------------------------
 # Install JetBrains Toolbox
 # -----------------------------------------------------------------------------
-# Through the community installer, pinned to a commit. CI=1 stops it from
-# launching Toolbox itself: it does so with a bare "&", leaving the app
-# attached to the terminal, so its output lands on the prompt and, worse,
-# whatever captures this script's output (a pipe, tee, a log) waits until
-# Toolbox exits. The launch happens below instead, detached.
+# Downloaded directly, because JetBrains has no installer of its own. An
+# installation that is there is left alone: Toolbox updates itself.
 install_toolbox() {
+    local dir="$HOME/.local/share/JetBrains/Toolbox" release url checksum
     step "Install JetBrains Toolbox"
-    curl -fsSL https://raw.githubusercontent.com/nagygergo/jetbrains-toolbox-install/4184247d1d12888024181f27dea7b7868d8f9e81/jetbrains-toolbox.sh | CI=1 bash
+    if [ -x "$dir/bin/jetbrains-toolbox" ]; then
+        log "JetBrains Toolbox is already installed."
+    else
+        release="$(fetch 'https://data.services.jetbrains.com/products/releases?code=TBA&latest=true&type=release')"
+        read -r url checksum <<< "$(jq -r '.TBA[0].downloads.linux | "\(.link) \(.checksumLink)"' <<< "$release")"
+        checksum="$(fetch "$checksum" | cut -d' ' -f1)"
+        download "$url" "$TMP_DIR/jetbrains-toolbox.tar.gz"
+        verify_checksum "$TMP_DIR/jetbrains-toolbox.tar.gz" "$checksum"
+        mkdir -p "$dir" "$HOME/.local/bin"
+        tar -C "$dir" --strip-components=1 -xzf "$TMP_DIR/jetbrains-toolbox.tar.gz"
+        rm -f "$TMP_DIR/jetbrains-toolbox.tar.gz"
+        ln -sfn "$dir/bin/jetbrains-toolbox" "$HOME/.local/bin/jetbrains-toolbox"
+    fi
 
     # The first launch is what writes the .desktop file (setup-06-configs.sh
     # pins it to the dock) and the autostart entry, so it has to happen. setsid
@@ -465,7 +417,7 @@ install_toolbox() {
     # and the redirections cut it off the terminal - nothing is left to press
     # Enter for.
     log "Launching JetBrains Toolbox for its first-time setup..."
-    setsid -f "$HOME/.local/share/JetBrains/Toolbox/bin/jetbrains-toolbox" \
+    setsid -f "$dir/bin/jetbrains-toolbox" \
         < /dev/null > /dev/null 2>&1
 }
 attempt "JetBrains Toolbox" install_toolbox
@@ -479,7 +431,7 @@ install_github_cli() {
     # used.
 
     log "Installing the GitHub CLI signing key and repository..."
-    install_keyring https://cli.github.com/packages/githubcli-archive-keyring.gpg githubcli-archive-keyring.gpg
+    install_apt_key githubcli-archive-keyring.gpg
 
     sudo tee /etc/apt/sources.list.d/github-cli.sources << EOF
 Types: deb
@@ -505,7 +457,7 @@ attempt "the GitHub CLI" install_github_cli
 install_azure_cli() {
     step "Install Azure CLI"
     # The key is the one Visual Studio Code's repository is signed with.
-    install_keyring https://packages.microsoft.com/keys/microsoft.asc microsoft.asc
+    install_apt_key microsoft.asc
 
     sudo tee /etc/apt/sources.list.d/azure-cli.sources << EOF
 Types: deb
@@ -540,68 +492,12 @@ install_nodejs() {
     step "Install Node.js $NODE_MAJOR using nvm"
     log "Installing Node.js..."
 
-    # The installer defaults to $XDG_CONFIG_HOME/nvm when that variable is set
-    # and to ~/.nvm otherwise. common.sh pins NVM_DIR to ~/.nvm either way, for
-    # all scripts. The installer refuses an NVM_DIR that does not exist yet
-    # unless it is its own default, hence the mkdir.
-    mkdir -p "$NVM_DIR"
+    # Loading nvm in every new shell would take about 0.3 seconds each time, in
+    # every herdr pane, too. config/shell puts the default Node.js on PATH
+    # directly instead, and loads nvm when it is first called.
+    install_nvm
 
-    # Download and install nvm. PROFILE=/dev/null, because the lines for .zshrc
-    # come from below.
-    PROFILE=/dev/null install_nvm
-
-    # The installer's own lines load nvm in every new shell, which takes about
-    # 0.3 seconds each time - in every herdr pane, too. So the default Node.js
-    # goes on PATH directly, and nvm is only loaded when it is called. The
-    # lines an earlier version of this script had the installer add are taken
-    # out.
-    #
-    # The default is read when the shell starts, so it follows update-all.sh
-    # and "nvm alias default". Both scripts write an exact version there; for
-    # anything else, such as lts/*, nvm is loaded to work it out. A version
-    # that is on PATH already stays, so that a shell started after "nvm use"
-    # keeps it, as with the lines from nvm.
-    if grep -qxF '# nvm, loaded when it is first used' ~/.zshrc; then
-        log "nvm is already set up in .zshrc."
-    else
-        # shellcheck disable=SC2016 # matched as they are in .zshrc
-        grep -vxF \
-            -e 'export NVM_DIR="$HOME/.nvm"' \
-            -e '[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm' \
-            -e '[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion' \
-            ~/.zshrc > "$TMP_DIR/zshrc" || true
-        cat >> "$TMP_DIR/zshrc" << 'EOF'
-
-# nvm, loaded when it is first used
-export NVM_DIR="$HOME/.nvm"
-if [ -s "$NVM_DIR/nvm.sh" ]; then
-    nvm() {
-        unfunction nvm
-        \. "$NVM_DIR/nvm.sh"
-        \. "$NVM_DIR/bash_completion"
-        nvm "$@"
-    }
-    () {
-        local dir
-        for dir in ${(M)path:#$NVM_DIR/versions/node/*/bin}; do
-            [ -d "$dir" ] && return
-        done
-        dir="$NVM_DIR/versions/node/$(cat "$NVM_DIR/alias/default" 2> /dev/null)/bin"
-        if [ -d "$dir" ]; then
-            path=("$dir" $path)
-        else
-            nvm use default > /dev/null 2>&1
-        fi
-    }
-fi
-EOF
-        # Written into the file rather than moved over it: it may be a link.
-        cat "$TMP_DIR/zshrc" > ~/.zshrc
-        rm -f "$TMP_DIR/zshrc"
-        log "Set up nvm in .zshrc."
-    fi
-
-    # shellcheck disable=SC1091 # created by the nvm installer just above
+    # shellcheck disable=SC1091 # created by install_nvm just above
     \. "$NVM_DIR/nvm.sh"
 
     # Download and install Node.js. On a re-run with --force that brings a
@@ -625,25 +521,14 @@ set_user_path
 # has its own installer below. pyright and typescript-language-server (with
 # typescript) are the servers the pyright-lsp and typescript-lsp Claude Code
 # plugins from setup-agents.sh expect to find on PATH. TypeScript is held at
-# the major version common.sh names - see there.
+# the major version lists.sh names - see there.
 #
 # The Dev Containers CLI starts the container a project describes in its
 # devcontainer.json and runs commands in it, from a terminal or an agent; VS
 # Code uses the same file.
 #
 # As with the packages of apt, one that fails would keep npm from installing
-# any, so they are then installed one by one.
-NPM_PACKAGES=(
-    @openai/codex
-    opencode-ai
-    @kayvan/markdown-tree-parser
-    prettier
-    markdownlint-cli2
-    pyright
-    typescript-language-server
-    @devcontainers/cli
-    "$TYPESCRIPT_PACKAGE"
-)
+# any, so they are then installed one by one. The list is in lists.sh.
 install_npm_packages() {
     local package
     step "Install npm packages"
@@ -675,28 +560,26 @@ attempt "the npm packages" install_npm_packages
 # static binary that updates itself with "uv self update", which update-all.sh
 # runs, while the archive version would be frozen for the life of the release.
 #
+# The installer compares the checksum of uv itself.
 # INSTALLER_NO_MODIFY_PATH=1 because the installer would otherwise append its
 # own PATH line to the shell profile. It installs into ~/.local/bin, which
-# setup-00-packages.sh has already put on PATH, so that line would be a
+# config/shell/env.sh already puts on PATH, so that line would be a
 # duplicate entry pointing at the same directory.
 install_uv() {
+    local version
     step "Install uv"
     if command -v uv > /dev/null 2>&1; then
         log "uv is already installed ($(uv --version)). Skipping the installer."
         log "Update it with: uv self update"
     else
         log "Installing uv..."
-        curl -LsSf https://astral.sh/uv/install.sh | env INSTALLER_NO_MODIFY_PATH=1 sh
+        version="$(github_latest astral-sh/uv)"
+        github_download astral-sh/uv "$version" uv-installer.sh "$TMP_DIR/uv-installer.sh"
+        INSTALLER_NO_MODIFY_PATH=1 sh "$TMP_DIR/uv-installer.sh"
     fi
 
-    # Generated by uv itself, into the Oh My Zsh completions directory
-    # common.sh's ZSH_COMPLETIONS names, like the yq one above. uv and uvx
-    # carry separate completions.
-    log "Installing the uv Zsh completions..."
-    mkdir -p "$ZSH_COMPLETIONS"
-    uv generate-shell-completion zsh > "$ZSH_COMPLETIONS/_uv"
-    uvx --generate-shell-completion zsh > "$ZSH_COMPLETIONS/_uvx"
-    chmod 644 "$ZSH_COMPLETIONS/_uv" "$ZSH_COMPLETIONS/_uvx"
+    write_completion uv uv generate-shell-completion @
+    write_completion uvx uvx --generate-shell-completion @
 
     uv --version
 }
@@ -727,10 +610,7 @@ install_ruff() {
         uv tool install ruff
     fi
 
-    # Generated by Ruff itself, into the completions directory the uv ones went
-    # to.
-    ruff generate-shell-completion zsh > "$ZSH_COMPLETIONS/_ruff"
-    chmod 644 "$ZSH_COMPLETIONS/_ruff"
+    write_completion ruff ruff generate-shell-completion @
 
     ruff --version
 }
@@ -768,15 +648,15 @@ attempt "nbstripout" install_uv_tool nbstripout
 # -----------------------------------------------------------------------------
 # Install the .NET SDK and csharp-ls
 # -----------------------------------------------------------------------------
-# Installed with Microsoft's dotnet-install.sh rather than the archive's
-# dotnet-sdk-10.0: Ubuntu tracks the 1xx SDK feature band, while the script
-# resolves the newest band of the channel (currently 4xx), so the latest
-# tooling is available the day Microsoft publishes it. The price is that apt
-# knows nothing about it - update-all.sh re-runs the same install to keep up.
-# Which version, and what it is for, is in common.sh.
+# Microsoft's own download rather than the archive's dotnet-sdk-10.0: Ubuntu
+# tracks the 1xx SDK feature band, while this is the newest band of the newest
+# .NET (currently 4xx for .NET 10), so the latest tooling is available the day
+# Microsoft publishes it. The price is that apt knows nothing about it -
+# update-all.sh re-runs the same install to keep up. Which version, and what it
+# is for, is in common.sh.
 #
-# Everything lands under ~/.dotnet, which is why DOTNET_ROOT and the PATH
-# entries below are needed. libicu and libssl, which the runtime needs, come
+# Everything lands under ~/.dotnet, which is why config/shell/env.sh sets
+# DOTNET_ROOT and PATH. libicu and libssl, which the runtime needs, come
 # from setup-00-packages.sh.
 install_dotnet_sdk() {
     step "Install the .NET SDK"
@@ -786,31 +666,13 @@ install_dotnet_sdk() {
     # status, as the yq check above is: a bare dpkg-query -W also answers for a
     # package that was removed but not purged.
     if dpkg-query -W -f='${Status}' dotnet-sdk-10.0 2> /dev/null | grep -q '^install ok installed'; then
-        log "Removing the archive .NET SDK in favour of the dotnet-install.sh one..."
+        log "Removing the archive .NET SDK in favour of the one from Microsoft..."
         sudo apt remove -y dotnet-sdk-10.0
         sudo apt autoremove -y
     fi
 
     install_dotnet
 
-    # ~/.dotnet goes FIRST on PATH, not last as Microsoft's instructions have
-    # it: an apt dotnet-host or dotnet-runtime-10.0 - pulled in for some other
-    # program, without an SDK - owns /usr/bin/dotnet, and with ~/.dotnet behind
-    # it that host would answer every "dotnet" call, find no SDK and fail; the
-    # dotnet calls below and update-all.sh's would then abort. DOTNET_ROOT
-    # alone does not settle this - it steers the host a program starts with,
-    # not which dotnet the shell finds. The tools directory can stay behind: it
-    # holds only the global tools, which nothing in /usr/bin competes with.
-    # shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
-    if ! grep -qxF 'export DOTNET_ROOT="$HOME/.dotnet"' ~/.zshrc; then
-        echo 'export DOTNET_ROOT="$HOME/.dotnet"' >> ~/.zshrc
-        echo 'export PATH="$DOTNET_ROOT:$PATH"' >> ~/.zshrc
-    fi
-    # The .NET CLI reports usage to Microsoft unless told not to. common.sh
-    # does the same for the calls the scripts make.
-    if ! grep -qxF 'export DOTNET_CLI_TELEMETRY_OPTOUT=1' ~/.zshrc; then
-        echo 'export DOTNET_CLI_TELEMETRY_OPTOUT=1' >> ~/.zshrc
-    fi
     dotnet --list-sdks
 }
 attempt "the .NET SDK" install_dotnet_sdk
@@ -819,16 +681,11 @@ install_csharp_ls() {
     step "Install csharp-ls"
     need dotnet
     # csharp-ls is the server the csharp-lsp Claude Code plugin expects. Global
-    # tools land in ~/.dotnet/tools, which nothing else puts on PATH.
+    # tools land in ~/.dotnet/tools.
     if dotnet tool list --global | grep -q '^csharp-ls '; then
         dotnet tool update --global csharp-ls
     else
         dotnet tool install --global csharp-ls
-    fi
-
-    # shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
-    if ! grep -qxF 'export PATH="$PATH:$HOME/.dotnet/tools"' ~/.zshrc; then
-        echo 'export PATH="$PATH:$HOME/.dotnet/tools"' >> ~/.zshrc
     fi
 
     log "csharp-ls installation completed successfully!"
@@ -843,7 +700,7 @@ attempt "csharp-ls" install_csharp_ls
 install_claude_code() {
     step "Install Claude Code"
     log "Installing Claude Code..."
-    curl -fsSL https://claude.ai/install.sh | bash
+    run_installer bash https://claude.ai/install.sh
 
     log "Claude Code installation completed successfully!"
 }
@@ -870,55 +727,14 @@ install_herdr() {
         log "Update it with: herdr update"
     else
         log "Installing herdr..."
-        curl -fsSL https://herdr.dev/install.sh | sh
+        run_installer sh https://herdr.dev/install.sh
     fi
 
-    # The Zsh completion is generated by herdr itself, into the Oh My Zsh
-    # completions directory common.sh's ZSH_COMPLETIONS names. Regenerating it
-    # on every run keeps it in step with whatever version is installed.
-    log "Installing the herdr Zsh completion..."
-    mkdir -p "$ZSH_COMPLETIONS"
-    herdr completion zsh > "$ZSH_COMPLETIONS/_herdr"
-    chmod 644 "$ZSH_COMPLETIONS/_herdr"
+    write_completion herdr herdr completion @
 
     herdr --version
     log "herdr installation completed successfully!"
 }
 attempt "herdr" install_herdr
-
-# -----------------------------------------------------------------------------
-# Register the aliases for the update and check scripts in .zshrc
-# -----------------------------------------------------------------------------
-register_aliases() {
-    step "Register the aliases for the update and check scripts in .zshrc"
-    chmod +x "$SETUP_DIR/update-sys.sh"
-    chmod +x "$SETUP_DIR/update-all.sh"
-    chmod +x "$SETUP_DIR/clean-tmp.sh"
-    chmod +x "$SETUP_DIR/check-setup.sh"
-
-    repair_aliases
-
-    # An alias is parsed twice: once when it is defined, which strips one level
-    # of quoting, and again at every use, when its text is re-parsed as a
-    # command line. A path wrapped in single quotes therefore comes out bare at
-    # use, and a checkout under a directory with a space would be split into
-    # two words - one with an apostrophe would not even define. So the path is
-    # shell-quoted twice with printf %q, once per parse; a plain path is
-    # unchanged by both, so the usual line reads as before. %q escapes with
-    # backslashes, which zsh reads as bash does. Matched as the start of a
-    # line, like the aliases in setup-00-packages.sh, so a commented-out copy
-    # does not count as installed.
-    for alias_name in update-sys update-all clean-tmp check-setup; do
-        if ! grep -q "^alias $alias_name=" ~/.zshrc; then
-            printf 'alias %s=%q\n' "$alias_name" "$(printf '%q' "$SETUP_DIR/$alias_name.sh")" >> ~/.zshrc
-            log "Added $alias_name alias to .zshrc."
-        else
-            log "$alias_name alias already exists in .zshrc."
-        fi
-    done
-
-    log "Aliases registered successfully!"
-}
-attempt "the aliases for the update and check scripts" register_aliases
 
 offer_reboot

@@ -2,7 +2,7 @@
 
 What a review of `linux/ubuntu/2604-dev` and its documentation has to answer. Every check ends with a result: fine, or findings with evidence.
 
-A requirement here counts even where the scripts, the guides or the memory bank deliberately do it differently. Report the difference as a finding, together with the reason given there.
+A requirement here counts even where the scripts, the guides or `docs/project-context.md` deliberately do it differently. Report the difference as a finding, together with the reason given there.
 
 ## Start with an inventory
 
@@ -22,7 +22,7 @@ A gap in this list is a finding.
 
 **C2, `AGENTS.md`:** Does it exist, and does it refer to `CLAUDE.md` instead of repeating it? It has to work for agents that do not follow `@` imports.
 
-**C3, memory bank:** Does `docs/memory-bank/` make sense, or can it be removed? Look at what in it is found nowhere else, what repeats the Git history, the script comments or the guides, what is out of date, and what the upkeep costs. End with one recommendation: keep, shrink or remove, and where the parts worth keeping would go. That `CLAUDE.md` asks for a memory bank is no argument for it.
+**C3, project context:** Does `docs/project-context.md` make sense, or can it be shortened or removed? Look at what in it is found nowhere else, what repeats the Git history, the script comments or the guides, what is out of date, and what the upkeep costs. End with one recommendation: keep, shrink or remove, and where the parts worth keeping would go. That `CLAUDE.md` imports it is no argument for it.
 
 ## Scripts
 
@@ -46,7 +46,7 @@ A gap in this list is a finding.
 
 ## Documentation
 
-**C13, tools, settings and reasons:** Does `README.md` present all installed tools with their settings, and explain why each was set exactly this way? The README is a short overview at the moment, with the details in guides. If a part is better placed in a guide the README links to, say which and why.
+**C13, tools, settings and reasons:** Does the documentation present all installed tools with their settings, and explain why each was set exactly this way? `README.md` is a short overview, `docs/tools.md` has the details. Compare the latter with `lists.sh` and `config/`.
 
 **C14, structure of `README.md`:** Is it well structured, with the chapters in the best order for somebody who does not know the project? Does it tell the user everything relevant, itself or through a clear link?
 
@@ -62,4 +62,4 @@ Look for further steps in the scripts: logins, confirmations, settings that only
 
 ## Ideas
 
-**C16, missing tools and settings:** Which useful tools or settings are missing for the work described in `docs/memory-bank/project-brief.md`? Its scope and its out-of-scope list apply. Which installed tools have been overtaken by better ones, or are not needed? These are ideas, not findings.
+**C16, missing tools and settings:** Which useful tools or settings are missing for the work described in `docs/project-context.md`? Its scope and its out-of-scope list apply. Which installed tools have been overtaken by better ones, or are not needed? These are ideas, not findings.

@@ -51,21 +51,10 @@ install_plugin() {
     claude plugin install "$1"
 }
 log "Installing the plugins from the official marketplace..."
-for plugin in \
-    claude-code-setup \
-    code-simplifier \
-    commit-commands \
-    context7 \
-    csharp-lsp \
-    feature-dev \
-    frontend-design \
-    hookify \
-    playground \
-    pyright-lsp \
-    security-guidance \
-    skill-creator \
-    typescript-lsp; do
-    attempt "the plugin $plugin" install_plugin "$plugin@claude-plugins-official"
+for plugin in "${CLAUDE_PLUGINS[@]}"; do
+    if [[ "$plugin" == *@claude-plugins-official ]]; then
+        attempt "the plugin $plugin" install_plugin "$plugin"
+    fi
 done
 
 # -----------------------------------------------------------------------------
@@ -107,7 +96,6 @@ attempt "the skill find-skills" install_find_skills
 # Earlier versions of this script did use the skills CLI. What it recorded as
 # Orca's is removed first, or its next "skills update" would overwrite the
 # copies from Orca. computer-use is the former name of orca-computer-use.
-ORCA_SKILLS=(orca-cli orca-computer-use orchestration)
 install_orca_skills() {
     need orca-ide npx
     SKILL_LOCK="$HOME/.agents/.skill-lock.json"
@@ -148,7 +136,7 @@ install_integration() {
     need herdr
     herdr integration install "$1"
 }
-for agent in claude codex opencode; do
+for agent in "${HERDR_AGENTS[@]}"; do
     attempt "the herdr integration for $agent" install_integration "$agent"
 done
 
@@ -171,15 +159,19 @@ turn_on_sandbox() {
     step "Turn on the sandbox of Claude Code"
     need jq
     CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
-    CLAUDE_CURRENT='{}'
-    if [ -s "$CLAUDE_SETTINGS" ]; then
-        CLAUDE_CURRENT="$(cat "$CLAUDE_SETTINGS")"
+    # jq reads the file itself. As an argument, the settings could be seen in
+    # the list of processes, and they can hold tokens.
+    if [ ! -s "$CLAUDE_SETTINGS" ]; then
+        install -m 600 /dev/null "$TMP_DIR/claude-old.json"
+        echo '{}' > "$TMP_DIR/claude-old.json"
+    else
+        cp -p "$CLAUDE_SETTINGS" "$TMP_DIR/claude-old.json"
     fi
-    if ! CLAUDE_MERGED="$(jq -n --slurpfile new "$SETUP_DIR/config/claude/settings.json" \
-        --argjson old "$CLAUDE_CURRENT" '$new[0] * $old' 2> /dev/null)"; then
+    if ! CLAUDE_MERGED="$(jq -s 'if length == 2 then .[0] * .[1] else error end' \
+        "$SETUP_DIR/config/claude/settings.json" "$TMP_DIR/claude-old.json" 2> /dev/null)"; then
         log "$CLAUDE_SETTINGS is not valid JSON - leaving it alone."
         failed "the sandbox of Claude Code - correct $CLAUDE_SETTINGS"
-    elif [ "$(jq -S . <<< "$CLAUDE_MERGED")" = "$(jq -S . <<< "$CLAUDE_CURRENT")" ]; then
+    elif [ "$(jq -S . <<< "$CLAUDE_MERGED")" = "$(jq -S . "$TMP_DIR/claude-old.json")" ]; then
         log "$CLAUDE_SETTINGS already has these settings."
     else
         if [ -s "$CLAUDE_SETTINGS" ]; then
@@ -198,8 +190,10 @@ turn_on_sandbox() {
 attempt "the sandbox of Claude Code" turn_on_sandbox
 
 # Without a working bubblewrap, Claude Code runs the commands without a sandbox
-# and only says so in /status. Ubuntu allows bubblewrap what it needs through a
-# profile in its apparmor package.
+# and only says so in /status. sandbox.failIfUnavailable would make it refuse
+# to start; it is not set, because then it could not help to repair that
+# either. Ubuntu allows bubblewrap what it needs through a profile in its
+# apparmor package.
 if ! command -v bwrap > /dev/null 2>&1 || ! command -v socat > /dev/null 2>&1; then
     failed "the sandboxes, which do not work yet - sudo apt install bubblewrap socat"
 elif ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net true; then

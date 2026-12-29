@@ -1,0 +1,30 @@
+# fzf-tab: Tab completion in fzf
+zstyle ':completion:*:*:*:*:*' menu no
+zstyle ':completion:*:descriptions' format '[%d]'
+zstyle ':fzf-tab:complete:(cd|z):*' fzf-preview 'eza -1 --icons=always --color=always $realpath'
+alias l='eza --icons=always -la --color=always --hyperlink --time-style long-iso'
+alias lf='eza --icons=always -la --color=always --hyperlink --time-style long-iso --only-files'
+alias ld='eza --icons=always -la --color=always --hyperlink --time-style long-iso --only-dirs'
+alias cls='clear'
+# fzf: Ctrl-T inserts a file path, Alt-C changes directory. Ctrl-R belongs to
+# atuin, bound below this line.
+export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git'
+export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+export FZF_CTRL_T_OPTS="--preview 'bat -n --color=always {}'"
+export FZF_ALT_C_COMMAND='fd --type d --hidden --exclude .git'
+export FZF_ALT_C_OPTS="--preview 'eza --icons=always -la --color=always {}'"
+source <(fzf --zsh)
+eval "$(atuin init zsh --disable-up-arrow)"
+eval "$(zoxide init zsh)"
+eval "$(direnv hook zsh)"
+export PATH="$HOME/.local/bin:$PATH"
+export MANPAGER='bat -plman'
+export PATH="$PATH:/opt/nvim-linux-x86_64/bin"
+export EDITOR=nvim
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
+[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+export DOTNET_ROOT="$HOME/.dotnet"
+export PATH="$DOTNET_ROOT:$PATH"
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
+export PATH="$PATH:$HOME/.dotnet/tools"

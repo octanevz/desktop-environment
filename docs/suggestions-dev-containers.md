@@ -6,7 +6,7 @@ Marked as **tested** is what was tried in Ubuntu 26.04 containers on 2026-12-27.
 
 ## Keeping VM and Containers in Sync
 
-- **One source for the settings.** Take `config/` (Neovim, herdr, …) from this repository instead of copying it, for example as a Git submodule or a checkout during the build. The aliases and Zsh settings are still written by `setup-00-packages.sh` and `setup-01-devtools.sh`; moving them into a file under `config/` would make them shareable.
+- **One source for the settings.** Take `config/` (Neovim, herdr, …) from this repository instead of copying it, for example as a Git submodule or a checkout during the build. The aliases and the settings of Zsh and Bash are in `config/shell/`.
 - **One source for the installation.** The functions in `common.sh` could be used by the images too, if they are split from the parts that only make sense on a desktop.
 - **Versions:** the VM always takes the latest release, images are usually pinned. Decide which side leads, and compare the two with a small script that prints the versions of both.
 - **Bake tools into the image, mount what changes:** projects, shell history and agent logins as volumes or mounts. Never put logins or keys into an image.

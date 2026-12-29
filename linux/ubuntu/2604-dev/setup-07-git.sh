@@ -57,11 +57,6 @@ set -euo pipefail
 GIT_USER_NAME="${GIT_USER_NAME:-}"
 GIT_USER_EMAIL="${GIT_USER_EMAIL:-}"
 
-# The default branch new repositories get, and the editor Git opens for commit
-# messages and interactive rebases. nvim comes from setup-01-devtools.sh.
-GIT_DEFAULT_BRANCH="main"
-GIT_EDITOR="nvim"
-
 # A part that could not be carried out is listed at the end, and the script is
 # not recorded as complete, so the next plain run retries it: a login that did
 # not go through, or a program that setup-00-packages.sh or
@@ -209,76 +204,14 @@ attempt "the Git identity" set_identity
 # -----------------------------------------------------------------------------
 # Only settings that change what a bare Git command does, each one because the
 # default is a worse fit for this setup - not a dump of every knob Git has.
+# They are in lists.sh, with the reasons.
 set_behaviour() {
+    local entry
     log "Setting the Git behaviour..."
 
-    # Branch and remote handling
-    set_config init.defaultBranch "$GIT_DEFAULT_BRANCH"
-    set_config core.editor "$GIT_EDITOR"
-
-    # A pull is a rebase, never an implicit merge commit; autostash lets it run
-    # with a dirty tree, which is how a pull is usually reached for.
-    set_config pull.rebase true
-    set_config rebase.autoStash true
-
-    # "git push" on a new branch creates it on the remote instead of failing
-    # with the "--set-upstream" hint. push.default is deliberately NOT set:
-    # "simple" has been Git's own default since 2.0, so setting it would only
-    # be dead config.
-    set_config push.autoSetupRemote true
-
-    # --force-with-lease refuses to overwrite commits this clone has not
-    # fetched. An editor that fetches in the background defeats that, so it
-    # also has to find them in the local branch's own history.
-    set_config push.useForceIfIncludes true
-
-    # "fixup!" commits, which git-absorb makes too, are squashed into the
-    # commit they belong to by every interactive rebase. Branches stacked on
-    # the way move along with any rebase, except one that is checked out in
-    # another worktree.
-    set_config rebase.autoSquash true
-    set_config rebase.updateRefs true
-
-    # The diff is shown below the message while it is being written.
-    set_config commit.verbose true
-
-    # Remote-tracking branches for branches deleted upstream are cleared on
-    # every fetch, which is what keeps clean_gone-style cleanups honest. Only
-    # the remote-tracking refs: fetch.pruneTags is deliberately NOT set,
-    # because it also deletes local tags that are not on the remote - including
-    # one just created and not yet pushed.
-    set_config fetch.prune true
-
-    # Branches are listed most recently worked on first rather than
-    # alphabetically.
-    set_config branch.sort -committerdate
-
-    # Conflict resolutions are recorded and replayed, so the same conflict in a
-    # rebased or repeatedly merged branch only has to be solved once. A
-    # replayed resolution is left unstaged: rerere.autoUpdate is deliberately
-    # NOT set, so what rerere reapplies is reviewed before it goes into a
-    # commit.
-    set_config rerere.enabled true
-
-    # Diff and merge output: histogram produces markedly more readable hunks
-    # than the default myers for code that was moved or re-indented, and
-    # colorMoved distinguishes a block that moved from one that was rewritten.
-    set_config diff.algorithm histogram
-    set_config diff.colorMoved zebra
-    set_config diff.renames copies
-
-    # zdiff3 shows the common ancestor in a conflict, without the noise diff3
-    # leaves in; it is what makes a conflict readable without opening a merge
-    # tool.
-    set_config merge.conflictstyle zdiff3
-
-    # Dates in the ISO form the eza aliases already use.
-    set_config log.date iso
-    set_config column.ui auto
-
-    # Mistyped subcommands are listed rather than run: 0.1s would auto-execute
-    # the guess, "prompt" asks first.
-    set_config help.autocorrect prompt
+    for entry in "${GIT_SETTINGS[@]}"; do
+        set_config "${entry%%|*}" "${entry#*|}"
+    done
 }
 attempt "the Git behaviour" set_behaviour
 
@@ -291,15 +224,12 @@ attempt "the Git behaviour" set_behaviour
 # read core.pager; config/lazygit/config.yml names delta for it, which then
 # takes its options from here.
 use_delta() {
+    local entry
     need delta
     log "Configuring delta as the pager..."
-    set_config core.pager delta
-    set_config interactive.diffFilter "delta --color-only"
-
-    # navigate binds n and N inside the pager to jump between files.
-    set_config delta.navigate true
-    set_config delta.line-numbers true
-    set_config delta.hyperlinks true
+    for entry in "${DELTA_SETTINGS[@]}"; do
+        set_config "${entry%%|*}" "${entry#*|}"
+    done
 }
 attempt "delta as the pager" use_delta
 

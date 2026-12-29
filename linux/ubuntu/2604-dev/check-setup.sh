@@ -5,12 +5,14 @@ set -uo pipefail
 # =============================================================================
 # This script checks whether what the setup scripts installed works. A
 # completion marker only says that a script reached its end.
-# - Asks a new Zsh for its PATH, plugins, keys and aliases
+# - Asks a new Zsh and a new Bash for their PATH, aliases and integrations
 # - Starts every command line tool from that PATH and shows its version
+# - Checks the packages, language, fonts and applications
 # - Checks Docker, its log settings and the limit for file watchers
 # - Checks the plugins and tools of Neovim
 # - Checks the Git settings
-# - Checks the agents and whether their sandboxes can start
+# - Checks the agents, their plugins, skills and integrations, and whether
+#   their sandboxes can start
 # - Compares the configuration files and GNOME settings with config/
 # - Shows which logins are missing
 # - Lists the problems, each with the script that solves it, and then exits
@@ -20,7 +22,9 @@ set -uo pipefail
 # may well be intended, such as a configuration file of your own, is shown as
 # a note and does not count as a problem.
 #
-# Registered as the check-setup alias by setup-01-devtools.sh.
+# What has to be there is in lists.sh, which the setup scripts install from.
+#
+# There is an alias for it, see config/shell/interactive.sh.
 # =============================================================================
 
 # shellcheck source=common.sh
@@ -66,7 +70,7 @@ check_present() {
         if command -v "$name" > /dev/null 2>&1; then
             ok "$name is installed"
         else
-            problem "$name is not on PATH" "$solution"
+            problem "$name is missing" "$solution"
         fi
     done
 }
@@ -82,7 +86,7 @@ check_tools() {
             option=version
         fi
         if ! command -v "$name" > /dev/null 2>&1; then
-            problem "$name is not on PATH" "$solution"
+            problem "$name is missing" "$solution"
         elif ! output="$(timeout 30 "$name" "$option" 2>&1 < /dev/null)"; then
             problem "$name does not start" "$solution"
         else
@@ -90,6 +94,22 @@ check_tools() {
             ok "$name ${version:-(version unknown)}"
         fi
     done
+}
+
+# check_list GOOD BAD SOLUTION WANTED INSTALLED - both are lists with one entry
+# per line; says GOOD, or reports what is missing as one problem.
+check_list() {
+    local missing
+    missing="$(grep -vxF -f <(printf '%s\n' "$5") <<< "$4" | paste -sd ' ')"
+    if [ -z "$missing" ]; then
+        ok "$1"
+    else
+        problem "$2: $missing" "$3"
+    fi
+}
+
+lines() {
+    printf '%s\n' "$@"
 }
 
 # -----------------------------------------------------------------------------
@@ -108,83 +128,181 @@ done
 # -----------------------------------------------------------------------------
 # Check the shell
 # -----------------------------------------------------------------------------
-# Asked of a new Zsh that starts with the PATH of a fresh login. With the
+# Asked of new shells that start with the PATH of a fresh login. With the
 # environment of this terminal, a line missing from .zshrc would go unnoticed.
-# The rest of the script then uses the PATH this Zsh ends up with.
+# The rest of the script then uses the PATH the Zsh ends up with.
 step "Shell"
 LOGIN_PATH="$(sed -n 's/^PATH="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/environment 2> /dev/null)"
-# shellcheck disable=SC2016 # expands in the Zsh
-ZSH_STATE="$(env -i HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" TERM=xterm-256color \
-    LANG="${LANG:-C.UTF-8}" PATH="${LOGIN_PATH:-/usr/local/bin:/usr/bin:/bin}" \
-    timeout 30 zsh -ic '
-        print -r -- "@path $PATH"
-        print -r -- "@plugins $plugins"
-        print -r -- "@editor $EDITOR"
-        print -r -- "@search $(bindkey "^R")"
-        for name in update-sys update-all clean-tmp check-setup; do
-            print -r -- "@$name ${(Q)aliases[$name]}"
-        done' 2> /dev/null < /dev/null)"
-
-zsh_state() {
-    sed -n "s/^@$1 //p" <<< "$ZSH_STATE" | tail -n 1
+new_shell() {
+    env -i HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" TERM=xterm-256color \
+        LANG="${LANG:-C.UTF-8}" PATH="${LOGIN_PATH:-/usr/local/bin:/usr/bin:/bin}" \
+        timeout 30 "$@" 2> /dev/null < /dev/null
 }
 
-USER_PATH="$(zsh_state path)"
+# Works in both. Prints one line for each thing that is there, and @ lines with
+# values.
+# shellcheck disable=SC2016 # expands in the shells
+SHELL_PROBE='
+    for name in l lf ld cls update-sys update-all clean-tmp check-setup; do
+        if alias "$name" > /dev/null 2>&1; then echo "$name"; fi
+    done
+    for name in z nvm _direnv_hook; do
+        if typeset -f "$name" > /dev/null 2>&1; then echo "$name"; fi
+    done
+    for name in FZF_CTRL_T_COMMAND MANPAGER ATUIN_SESSION; do
+        if [ -n "$(printenv "$name")" ]; then echo "$name"; fi
+    done
+    echo "@path $PATH"
+    echo "@editor $EDITOR"
+    echo "@scripts $DEV_WORKSTATION"
+'
+SHELL_WANTED="$(lines l lf ld cls "${ALIAS_SCRIPTS[@]}" z nvm _direnv_hook FZF_CTRL_T_COMMAND MANPAGER ATUIN_SESSION)"
+# shellcheck disable=SC2016 # expands in the Zsh
+ZSH_STATE="$(new_shell zsh -ic "$SHELL_PROBE"'
+    echo "@plugins $plugins"
+    echo "@search $(bindkey "^R")"
+    echo "@files $(bindkey "^T")"')"
+BASH_STATE="$(new_shell bash -ic "$SHELL_PROBE")"
+
+# state NAME [STATE] - the value of an @ line.
+state() {
+    sed -n "s/^@$1 //p" <<< "${2-$ZSH_STATE}" | tail -n 1
+}
+
+USER_PATH="$(state path)"
 if [ -n "$USER_PATH" ]; then
     ok "Zsh starts"
     export PATH="$USER_PATH"
+    check_list "Zsh has all aliases and integrations" "Missing in Zsh" "update-all" "$SHELL_WANTED" "$ZSH_STATE"
 else
     problem "Zsh does not start with this .zshrc" "run: zsh -i"
 fi
+if [ -n "$(state path "$BASH_STATE")" ]; then
+    ok "Bash starts"
+    check_list "Bash has all aliases and integrations" "Missing in Bash" "update-all" "$SHELL_WANTED" "$BASH_STATE"
+else
+    problem "Bash does not start with this .bashrc" "run: bash -i"
+fi
+# A login shell that is not interactive only reads ~/.profile.
+# shellcheck disable=SC2016 # expands in the Bash
+check_list "A Bash login finds the tools in your home directory" "A Bash login does not find" "update-all" \
+    "$(lines nvim claude uv node dotnet)" \
+    "$(new_shell bash -lc 'for name in nvim claude uv node dotnet; do command -v "$name" > /dev/null && echo "$name"; done')"
+
+SHELL_DIFFERENT=""
+for file in "$SETUP_DIR"/config/shell/*.{sh,zsh}; do
+    cmp -s "$file" "$SHELL_CONFIG/${file##*/}" || SHELL_DIFFERENT+=" ${file##*/}"
+done
+if [ -z "$SHELL_DIFFERENT" ]; then
+    ok "The files in $SHELL_CONFIG are current"
+else
+    problem "Not the current version in $SHELL_CONFIG:$SHELL_DIFFERENT" "update-all"
+fi
+SCRIPTS_DIR="$(state scripts)"
+if [ -x "$SCRIPTS_DIR/update-all.sh" ]; then
+    ok "The aliases lead to $SCRIPTS_DIR"
+else
+    problem "The aliases lead to ${SCRIPTS_DIR:-nowhere}, where the scripts are not" "update-all.sh, started from this folder"
+fi
+
 if [ "$(getent passwd "$(id -un)" | cut -d: -f7 | xargs -r basename)" = "zsh" ]; then
     ok "Zsh is the login shell"
 else
     problem "Zsh is not the login shell" "run: chsh -s \"\$(command -v zsh)\""
 fi
-for plugin in fzf-tab zsh-autosuggestions zsh-syntax-highlighting; do
-    if [[ " $(zsh_state plugins) " == *" $plugin "* ]] &&
+for plugin in "${ZSH_PLUGINS[@]%%|*}"; do
+    if [[ " $(state plugins) " == *" $plugin "* ]] &&
         [ -d "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/$plugin" ]; then
         ok "$plugin is enabled"
     else
         problem "$plugin is not enabled" "setup-00-packages.sh --force"
     fi
 done
-if [[ "$(zsh_state search)" == *atuin* ]]; then
+if [[ "$(state search)" == *atuin* ]]; then
     ok "Ctrl+R opens atuin"
 else
-    problem "Ctrl+R does not open atuin" "setup-00-packages.sh --force"
+    problem "Ctrl+R does not open atuin" "look in .zshrc for a line that binds it again"
 fi
-if [ "$(zsh_state editor)" = "nvim" ]; then
+if [[ "$(state files)" == *fzf* ]]; then
+    ok "Ctrl+T opens fzf"
+else
+    problem "Ctrl+T does not open fzf" "look in .zshrc for a line that binds it again"
+fi
+if [ "$(state editor)" = "nvim" ]; then
     ok "Neovim is the default editor"
 else
-    note "EDITOR is \"$(zsh_state editor)\", not nvim"
+    note "EDITOR is \"$(state editor)\", not nvim"
 fi
-for name in update-sys update-all clean-tmp check-setup; do
-    target="$(zsh_state "$name")"
-    if [ -z "$target" ]; then
-        problem "The alias $name is missing" "setup-01-devtools.sh --force"
-    elif [ ! -x "$target" ]; then
-        problem "The alias $name leads to $target, which cannot be run" "update-all.sh, started from this folder"
-    else
-        ok "The alias $name works"
-    fi
+COMPLETIONS=""
+for name in yq uv uvx ruff herdr; do
+    [ -s "$ZSH_COMPLETIONS/_$name" ] || COMPLETIONS+=" $name (Zsh)"
+    [ -s "$BASH_COMPLETIONS/$name" ] || COMPLETIONS+=" $name (Bash)"
 done
+if [ -z "$COMPLETIONS" ]; then
+    ok "The completions are there"
+else
+    problem "Missing completions:$COMPLETIONS" "update-all"
+fi
 
 # -----------------------------------------------------------------------------
 # Check the command line tools
 # -----------------------------------------------------------------------------
 step "Command line tools"
+# installed NAME... - prints those that dpkg has.
+installed() {
+    dpkg-query -W -f='${db:Status-Status} ${Package}\n' "$@" 2> /dev/null | sed -n 's/^installed //p' | sort -u
+}
+check_list "All ${#APT_PACKAGES[@]} packages of setup-00-packages.sh are installed" "Missing packages" \
+    "setup-00-packages.sh --force" "$(lines "${APT_PACKAGES[@]}")" "$(installed "${APT_PACKAGES[@]}")"
 check_tools "setup-00-packages.sh --force" \
     git delta git-lfs gitleaks pre-commit shellcheck shfmt \
     bat btop eza fd fzf jq rg xh zoxide atuin direnv tldr psql pgcli
 check_tools "setup-01-devtools.sh --force" \
-    nvim code google-chrome gh az sqlcmd \
-    lazygit lazydocker dive yq tree-sitter hadolint \
+    nvim code google-chrome gh az "${GITHUB_TOOLS[@]}" \
     node npm pyright tsc typescript-language-server prettier markdownlint-cli2 devcontainer \
     uv ruff nbstripout dotnet csharp-ls herdr
 # "nbdime --version" exits with 1, see setup-01-devtools.sh.
 check_tools "setup-01-devtools.sh --force" nbshow
-check_tools "setup-03-alacritty.sh --force" alacritty
+# By its path: Ubuntu brings an older one along.
+check_tools "setup-03-alacritty.sh --force" /usr/local/bin/alacritty
+NPM_WANTED="$(lines "${NPM_PACKAGES[@]}" | sed 's/\(.\)@.*/\1/')"
+check_list "All npm packages are installed" "Missing npm packages" "setup-01-devtools.sh --force" \
+    "$NPM_WANTED" "$(npm ls -g --depth=0 --json 2> /dev/null | jq -r '.dependencies // {} | keys[]')"
+check_list "All uv tools are installed" "Missing uv tools" "setup-01-devtools.sh --force" \
+    "$(lines "${UV_TOOLS[@]}")" "$(uv tool list 2> /dev/null | awk '{ print $1 }')"
+
+# -----------------------------------------------------------------------------
+# Check the language, the fonts and the applications
+# -----------------------------------------------------------------------------
+step "Language, fonts and applications"
+LOCALE_FILE="$(cat /etc/locale.conf /etc/default/locale 2> /dev/null)"
+if grep -qE "^LANG=\"?$UI_LOCALE" <<< "$LOCALE_FILE" && grep -qE "^LC_TIME=\"?$FORMATS_LOCALE" <<< "$LOCALE_FILE"; then
+    ok "The language is $UI_LOCALE, the formats are $FORMATS_LOCALE"
+else
+    note "The language or formats are not $UI_LOCALE and $FORMATS_LOCALE, see /etc/locale.conf"
+fi
+for name in "$UI_LOCALE" "$FORMATS_LOCALE"; do
+    if [ -n "$(LC_ALL="$name" locale charmap 2>&1 > /dev/null)" ]; then
+        problem "The locale $name is not available" "setup-00-packages.sh --force"
+    fi
+done
+for entry in "${NERD_FONTS[@]}"; do
+    IFS='|' read -r _ name _ <<< "$entry"
+    if [ -n "$(find "$FONTS_DIR/$name" -name '*.ttf' -print -quit 2> /dev/null)" ]; then
+        ok "The font $name is installed"
+    else
+        problem "The font $name is missing" "setup-00-packages.sh --force"
+    fi
+done
+if [ -x "$HOME/.local/share/JetBrains/Toolbox/bin/jetbrains-toolbox" ]; then
+    ok "JetBrains Toolbox is installed"
+else
+    problem "JetBrains Toolbox is missing" "setup-01-devtools.sh --force"
+fi
+if [ "$(systemd-detect-virt 2> /dev/null)" = "vmware" ]; then
+    check "The VMware tools are installed" "The VMware tools are missing" "setup-00-packages.sh --force" \
+        dpkg-query -W open-vm-tools-desktop
+fi
 
 # -----------------------------------------------------------------------------
 # Check Docker
@@ -215,29 +333,29 @@ fi
 # Neovim itself is not started: LazyVim would install what is missing. A tool
 # from Mason is a link, which leads nowhere when its installation broke off.
 step "Neovim"
-NVIM_LOCK="${XDG_CONFIG_HOME:-$HOME/.config}/nvim/lazy-lock.json"
+NVIM_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
+NVIM_LOCK="$NVIM_CONFIG/lazy-lock.json"
 NVIM_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/nvim"
-if NVIM_PLUGINS="$(jq -r 'keys[]' "$NVIM_LOCK" 2> /dev/null)" && [ -n "$NVIM_PLUGINS" ]; then
-    MISSING=""
-    while IFS= read -r plugin; do
-        [ -d "$NVIM_DATA/lazy/$plugin" ] || MISSING+=" $plugin"
-    done <<< "$NVIM_PLUGINS"
-    if [ -z "$MISSING" ]; then
-        ok "All $(wc -l <<< "$NVIM_PLUGINS") plugins are there"
+if [ ! -e "$NVIM_CONFIG" ]; then
+    problem "Neovim has no configuration" "setup-04-lazyvim.sh --force"
+elif [ -e "$NVIM_CONFIG/.setup-04-unfinished" ]; then
+    problem "The installation of LazyVim is unfinished" "setup-04-lazyvim.sh, without --force"
+elif [ ! -f "$NVIM_CONFIG/lazyvim.json" ]; then
+    note "Neovim has a configuration of your own, which is not checked"
+else
+    check_list "All Neovim plugins are there" "Missing Neovim plugins" "open nvim, or update-all" \
+        "$(jq -r 'keys[]' "$NVIM_LOCK" 2> /dev/null || echo "lazy-lock.json")" \
+        "$(ls "$NVIM_DATA/lazy" 2> /dev/null)"
+    # config/nvim/mason-sync.lua writes down what the configuration asks for.
+    MASON_BROKEN="$(find "$NVIM_DATA/mason/bin" -xtype l -printf ' %f' 2> /dev/null)"
+    if [ ! -s "$NVIM_DATA/mason/wanted-tools" ]; then
+        problem "The language servers and tools of Neovim were never completely installed" "update-all"
+    elif [ -n "$MASON_BROKEN" ]; then
+        problem "Broken language servers or tools of Neovim:$MASON_BROKEN" "update-all"
     else
-        problem "Missing plugins:$MISSING" "open nvim, or update-all"
+        check_list "The language servers and tools are there" "Missing language servers or tools of Neovim" "update-all" \
+            "$(cat "$NVIM_DATA/mason/wanted-tools")" "$(ls "$NVIM_DATA/mason/packages" 2> /dev/null)"
     fi
-else
-    problem "LazyVim is not set up" "setup-04-lazyvim.sh --force"
-fi
-MASON_TOOLS="$(find "$NVIM_DATA/mason/bin" -mindepth 1 2> /dev/null | wc -l)"
-MASON_BROKEN="$(find "$NVIM_DATA/mason/bin" -xtype l -printf ' %f' 2> /dev/null)"
-if [ "$MASON_TOOLS" -eq 0 ]; then
-    problem "No language servers are installed" "setup-04-lazyvim.sh --force"
-elif [ -n "$MASON_BROKEN" ]; then
-    problem "Broken language servers or tools:$MASON_BROKEN" "update-all"
-else
-    ok "The language servers and tools are there ($MASON_TOOLS commands)"
 fi
 
 # -----------------------------------------------------------------------------
@@ -251,10 +369,24 @@ for key in user.name user.email; do
         problem "$key is not set" "setup-07-git.sh --force"
     fi
 done
-if [ "$(git config --global --get core.pager)" = "delta" ]; then
-    ok "Diffs are shown with delta"
-else
-    note "Diffs are not shown with delta"
+GIT_MISSING=""
+GIT_DIFFERENT=()
+for entry in "${GIT_SETTINGS[@]}" "${DELTA_SETTINGS[@]}"; do
+    value="$(git config --global --get "${entry%%|*}")"
+    if [ -z "$value" ]; then
+        GIT_MISSING+=" ${entry%%|*}"
+    elif [ "$value" != "${entry#*|}" ]; then
+        GIT_DIFFERENT+=("${entry%%|*} is $value, not ${entry#*|}")
+    fi
+done
+if [ -n "$GIT_MISSING" ]; then
+    problem "Missing Git settings:$GIT_MISSING" "setup-07-git.sh --force"
+elif [ ${#GIT_DIFFERENT[@]} -eq 0 ]; then
+    ok "The Git settings are current"
+fi
+if [ ${#GIT_DIFFERENT[@]} -gt 0 ]; then
+    note "These Git settings differ from lists.sh:"
+    printf '      %s\n' "${GIT_DIFFERENT[@]}"
 fi
 check "Git LFS is set up" "Git LFS is not set up" "setup-07-git.sh --force" git config --global --get filter.lfs.process
 check "Notebook diffs are set up" "Notebook diffs are not set up" "setup-07-git.sh --force" \
@@ -267,11 +399,13 @@ step "Agents"
 check_tools "setup-01-devtools.sh --force" claude codex opencode
 # Not started: Orca is an application with a window.
 check_present "setup-01-devtools.sh --force" orca-ide
-if [ -d "$HOME/.agents/skills" ] && [ -n "$(ls -A "$HOME/.agents/skills")" ]; then
-    ok "Agent skills are installed"
-else
-    problem "No agent skills are installed" "setup-agents.sh"
-fi
+check_list "All plugins of Claude Code are installed" "Missing plugins of Claude Code" "setup-agents.sh" \
+    "$(lines "${CLAUDE_PLUGINS[@]}")" "$(timeout 30 claude plugin list --json 2> /dev/null < /dev/null | jq -r '.[].id')"
+check_list "All agent skills are installed" "Missing agent skills" "setup-agents.sh" \
+    "$(lines find-skills "${ORCA_SKILLS[@]}")" "$(ls "$HOME/.agents/skills" 2> /dev/null)"
+check_list "The herdr integrations are installed" "Missing herdr integrations" "setup-agents.sh" \
+    "$(lines "${HERDR_AGENTS[@]}")" \
+    "$(timeout 30 herdr integration status 2> /dev/null < /dev/null | awk -F: '!/: not installed/ { print $1 }')"
 check_present "setup-00-packages.sh --force" socat
 check "The sandboxes can start" "The sandboxes cannot start" "setup-agents.sh says more" \
     bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net true
@@ -302,33 +436,60 @@ compare lazygit/config.yml "$CONFIG_HOME/lazygit/config.yml"
 compare xdg-terminals.list "$CONFIG_HOME/xdg-terminals.list"
 compare bin/file-picker "$HOME/.local/bin/file-picker"
 
-# The file is described in setup-06-configs.sh.
-GNOME_DIFFERENT=()
-DCONF_PATH=""
-while IFS= read -r line || [ -n "$line" ]; do
-    case "$line" in
-        "" | "#"*) ;;
-        "["*"]")
-            DCONF_PATH="${line#[}"
-            DCONF_PATH="/${DCONF_PATH%]}/"
-            ;;
-        *)
-            if [ "$(dconf read "$DCONF_PATH${line%%=*}" 2> /dev/null)" != "${line#*=}" ]; then
-                GNOME_DIFFERENT+=("$DCONF_PATH${line%%=*}")
-            fi
-            ;;
-    esac
-done < "$SETUP_DIR/config/dconf/gnome-settings.ini"
-if [ ${#GNOME_DIFFERENT[@]} -eq 0 ]; then
-    ok "The GNOME settings are current"
+# dconf_differences FILE PATH - prints the keys whose value is not the one in
+# the file, which is described in setup-06-configs.sh. Its sections are below
+# PATH.
+dconf_differences() {
+    local line path="$2"
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            "" | "#"*) ;;
+            "[/]") path="$2" ;;
+            "["*"]")
+                path="${line#[}"
+                path="$2${path%]}/"
+                ;;
+            *)
+                if [ "$(dconf read "$path${line%%=*}" 2> /dev/null)" != "${line#*=}" ]; then
+                    printf '      %s\n' "$path${line%%=*}"
+                fi
+                ;;
+        esac
+    done < "$SETUP_DIR/config/dconf/$1"
+}
+for entry in "/|gnome-settings.ini" "${DCONF_SETTINGS[@]}"; do
+    DIFFERENT="$(dconf_differences "${entry#*|}" "${entry%%|*}")"
+    if [ -z "$DIFFERENT" ]; then
+        ok "The settings in config/dconf/${entry#*|} are current"
+    else
+        note "These settings differ from config/dconf/${entry#*|}:"
+        printf '%s\n' "$DIFFERENT"
+    fi
+done
+
+BROWSER=""
+for type in "${BROWSER_TYPES[@]}"; do
+    [ "$(xdg-mime query default "$type" 2> /dev/null)" = "google-chrome.desktop" ] || BROWSER+=" $type"
+done
+if [ -z "$BROWSER" ]; then
+    ok "Chrome is the default browser"
 else
-    note "These GNOME settings differ from config/dconf/gnome-settings.ini:"
-    printf '      %s\n' "${GNOME_DIFFERENT[@]}"
+    note "Chrome is not the default for:$BROWSER"
+fi
+DOCK="$(dconf read /org/gnome/shell/favorite-apps 2> /dev/null)"
+DOCK_MISSING=""
+for name in "${DOCK_FAVORITES[@]}"; do
+    [[ "$DOCK" == *"'$name'"* ]] || DOCK_MISSING+=" ${name%.desktop}"
+done
+if [ -z "$DOCK_MISSING" ]; then
+    ok "All programs are in the dock"
+else
+    note "Not in the dock:$DOCK_MISSING"
 fi
 
 # Needs the running desktop, so there is nothing to say over SSH.
 if ENABLED_EXTENSIONS="$(timeout 10 gnome-extensions list --enabled 2> /dev/null)"; then
-    for uuid in caffeine@patapon.info tilingshell@ferrarodomenico.com; do
+    for uuid in "${EXTENSION_UUIDS[@]}"; do
         if grep -qxF "$uuid" <<< "$ENABLED_EXTENSIONS"; then
             ok "The extension $uuid is enabled"
         else

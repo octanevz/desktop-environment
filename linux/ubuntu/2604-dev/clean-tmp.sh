@@ -6,7 +6,7 @@ set -euo pipefail
 # - Asks whether to remove the Docker build cache as well
 # - Removes files nobody has used for TMP_MAX_AGE from /tmp and /var/tmp, and
 #   the installers Orca downloaded for its own updates
-# - Empties the download caches of apt, nvm, npm and uv
+# - Empties the download caches of apt, nvm, npm, uv and NuGet
 # - Removes what building Alacritty left behind
 # - Removes the Docker build cache, if the answer was yes
 # - Lists old Node.js versions and the backups of the setup scripts
@@ -21,7 +21,9 @@ set -euo pipefail
 # scripts, node_modules, .venv and other project files, and the caches of
 # desktop programs such as Chrome, which limit these themselves.
 #
-# Registered as the clean-tmp alias by setup-01-devtools.sh.
+# It does not start while a setup or update script is running.
+#
+# There is an alias for it, see config/shell/interactive.sh.
 # =============================================================================
 
 # How long a file in a temporary directory must have been unused. Long enough
@@ -31,6 +33,12 @@ TMP_MAX_AGE="3d"
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 use_local_docker
+
+if ! take_lock; then
+    echo "A setup or update is running, or another clean-tmp, and this would remove" >&2
+    echo "files it needs. Run clean-tmp again when it has finished." >&2
+    exit 1
+fi
 
 # -----------------------------------------------------------------------------
 # Ask about the Docker build cache
@@ -153,14 +161,23 @@ if command -v uv > /dev/null 2>&1; then
     fi
 fi
 
+# What NuGet downloaded, not the unpacked packages in ~/.nuget/packages: the
+# projects on this machine use those.
+if command -v dotnet > /dev/null 2>&1; then
+    log "NuGet..."
+    if ! dotnet nuget locals http-cache --clear || ! dotnet nuget locals temp --clear; then
+        log "Skipped the NuGet caches - see the message above."
+    fi
+fi
+
 # -----------------------------------------------------------------------------
 # Remove the build files of Alacritty
 # -----------------------------------------------------------------------------
 # The Rust toolchain in a Docker volume and the build output in the source
 # tree, about 2 GB together. setup-03-alacritty.sh fetches the toolchain again
-# the next time a new version is built. Docker refuses to remove a volume that
-# is in use: then a build is running, and its output stays as well. When Docker
-# does not answer, there is no telling, so nothing is removed.
+# the next time a new version is built. When Docker does not answer or refuses
+# to remove the volume, because a container still uses it, the build output
+# stays as well.
 #
 # The build output only goes when setup-03-alacritty.sh made it: it leaves a
 # file there, and the man pages it generates are in the output of an earlier
@@ -168,9 +185,8 @@ fi
 step "Remove the build files of Alacritty"
 if ! docker info > /dev/null 2>&1; then
     log "Docker cannot be reached - left alone."
-elif docker volume inspect "$ALACRITTY_CACHE_VOLUME" > /dev/null 2>&1 &&
-    ! docker volume rm "$ALACRITTY_CACHE_VOLUME"; then
-    log "The volume is in use - left alone."
+elif ! docker volume rm --force "$ALACRITTY_CACHE_VOLUME" > /dev/null; then
+    log "The volume cannot be removed - left alone."
 else
     if [ -e "$ALACRITTY_SRC/target/.setup-03-alacritty" ] || [ -d "$ALACRITTY_SRC/target/man" ]; then
         # sudo, because a build that was killed leaves files owned by root.
@@ -187,10 +203,10 @@ fi
 # --all includes the layers that are still valid, not only the outdated ones.
 # What an existing image shares with the cache stays with the image. The list
 # of what was removed can be hundreds of lines long, so only its total is
-# shown.
+# shown. The builder is named, because one on another machine may be selected.
 step "Remove the Docker build cache"
 if [ "$CLEAN_DOCKER" = "1" ]; then
-    docker builder prune --all --force | tail -n 1
+    docker buildx prune --builder default --all --force | tail -n 1
 elif [ -n "$DOCKER_CACHE" ] && [ "$DOCKER_CACHE" != "0B" ]; then
     log "Left alone ($DOCKER_CACHE)."
 else

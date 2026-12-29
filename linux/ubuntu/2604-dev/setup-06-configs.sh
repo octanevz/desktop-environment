@@ -196,7 +196,6 @@ attempt "the default terminal" set_default_terminal
 # GNOME Settings keeps it too, and needs no desktop session for it.
 set_default_browser() {
     step "Make Chrome the default browser"
-    BROWSER_TYPES=(x-scheme-handler/http x-scheme-handler/https text/html)
     if [ ! -f /usr/share/applications/google-chrome.desktop ]; then
         log "Google Chrome is not installed - leaving the default browser alone."
         failed "Chrome as the default browser - setup-01-devtools.sh installs it"
@@ -364,24 +363,13 @@ attempt "the GNOME settings" apply_gnome_settings
 # -----------------------------------------------------------------------------
 # Pin the applications to the dock
 # -----------------------------------------------------------------------------
-# The dock shows org.gnome.shell favorite-apps, in list order. The list below
-# REPLACES the Ubuntu default set (Firefox, Thunderbird, App Center and so on);
-# edit it to taste. Only entries whose .desktop file exists are pinned, so a
-# program that is missing leaves no dead icon behind. JetBrains Toolbox writes
-# its .desktop file on its first launch, not at install, so its icon appears
-# only after a re-run of this script with --force (the completion marker
-# stops a plain re-run).
-DOCK_FAVORITES=(
-    org.gnome.Nautilus.desktop   # Files
-    Alacritty.desktop            # setup-03-alacritty.sh
-    com.microsoft.VSCode.desktop # Visual Studio Code
-    orca-ide.desktop             # Orca ADE
-    jetbrains-toolbox.desktop    # setup-01-devtools.sh, after first launch
-    google-chrome.desktop
-    gimp.desktop
-    org.gnome.Settings.desktop
-)
-
+# The dock shows org.gnome.shell favorite-apps, in list order. The list in
+# lists.sh REPLACES the Ubuntu default set (Firefox, Thunderbird, App Center
+# and so on); edit it to taste. Only entries whose .desktop file exists are
+# pinned, so a program that is missing leaves no dead icon behind. JetBrains
+# Toolbox writes its .desktop file on its first launch, not at install, so its
+# icon appears only after a re-run of this script with --force (the completion
+# marker stops a plain re-run).
 pin_dock_favorites() {
     # Where .desktop files live: the user's own, then the system directories
     # (/usr/local/share for Alacritty, /usr/share for packages) and the snap

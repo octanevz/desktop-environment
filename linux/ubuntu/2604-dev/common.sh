@@ -11,22 +11,28 @@
 #   which is removed when the script exits
 # - SETUP_DIR, the directory the scripts live in, and ZSH_COMPLETIONS, the
 #   directory the generated Zsh completions go to
-# - NODE_MAJOR and TYPESCRIPT_PACKAGE, the versions setup-01-devtools.sh
-#   installs and update-all.sh keeps current
+# - the lists of lists.sh: what is installed, and in which versions
 # - ALACRITTY_SRC and ALACRITTY_CACHE_VOLUME, where setup-03-alacritty.sh
 #   builds and clean-tmp.sh cleans up
 # - collect_failures, attempt, need, failed and show_failures: run the parts of
 #   a script so that one that fails does not keep the others from running
-# - ask_yes_no and ask_docker_images: ask a yes/no question
+# - need_root: the same for the password of sudo
+# - ask_yes_no and ask_once: ask a yes/no question
 # - log_run: records a long run in a log file
 # - use_local_docker: keeps docker commands off a remote machine
+# - share_lock and take_lock: keep clean-tmp.sh and the other scripts apart
+# - fetch, download, verify_checksum and run_installer: downloads
 # - github_latest: prints the version of a repository's latest release
 # - github_download: downloads a file of a release and checks it
+# - verify_tag: checks the signature of a Git tag
+# - install_apt_key and renew_apt_keys: the keys of the package sources
 # - install_github_tool: installs or updates one of the command line tools that
 #   come as a single binary from GitHub
-# - repair_aliases: corrects the aliases after the clone was moved
-# - install_nvm, allow_npm_scripts, install_node, install_dotnet and
-#   install_orca: the steps those same two scripts share
+# - write_completion: writes the completions of a tool for Zsh and Bash
+# - install_shell_config: sets up Zsh and Bash
+# - install_neovim, install_nerd_fonts, install_nvm, allow_npm_scripts,
+#   install_node, install_dotnet and install_orca: the steps the setup scripts
+#   share with update-all.sh
 # - setup_begin: parses the arguments, then stops the script when it has
 #   already completed
 # - setup_invalidate: drops the script's completion marker at the point it
@@ -67,22 +73,15 @@ SETUP_NAME="$(basename "$0" .sh)"
 # shellcheck disable=SC2034 # used by the scripts that source this file
 ZSH_COMPLETIONS="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/completions"
 
-# The versions setup-01-devtools.sh installs and update-all.sh updates within.
-# Kept here so that the two cannot disagree.
-#
-# NODE_MAJOR is the current Node.js LTS line. Raising it is all a move to the
-# next one takes: update-all.sh installs it and carries the global packages
-# over.
-#
-# TypeScript stays on 6: typescript-language-server drives the tsserver.js
-# that TypeScript 7, the native port, no longer ships, and refuses to start
-# without it. Its README asks for typescript@6 for the same reason.
-#
-# .NET is not here: install_dotnet looks up which version is current.
-# shellcheck disable=SC2034 # used by the scripts that source this file
-NODE_MAJOR=26
-# shellcheck disable=SC2034 # used by the scripts that source this file
-TYPESCRIPT_PACKAGE="typescript@6"
+# The same for Bash. bash-completion looks here for the file named after a
+# command when Tab is first pressed for it.
+BASH_COMPLETIONS="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions"
+
+# Where the files of config/shell go, see install_shell_config.
+SHELL_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/dev-workstation"
+
+# shellcheck source=lists.sh
+source "$SETUP_DIR/lists.sh"
 
 # Where setup-03-alacritty.sh keeps the Alacritty source tree, and the Docker
 # volume holding the cargo/rustup caches, so that building again does not
@@ -96,6 +95,7 @@ ALACRITTY_CACHE_VOLUME="alacritty-rust-cache"
 # Set by sudo_keepalive and tmp_dir; the trap below reads them.
 SUDO_KEEPALIVE_PID=""
 TMP_DIR=""
+LOCK_FD=""
 
 # mktemp puts TMP_DIR under TMPDIR when that is set. A relative TMPDIR is
 # made absolute here, against the directory the script was started in:
@@ -109,15 +109,13 @@ if [ -n "${TMPDIR:-}" ]; then
 fi
 
 # Puts what the setup scripts install for this user on PATH, and sets the
-# variables nvm and .NET need. The lines they write to .zshrc only reach an
-# interactive zsh. Started from anywhere else - a bash shell, cron, "ssh host
-# update-all.sh" - a script would not find nvim, uv, claude and herdr in
-# ~/.local/bin, dotnet in ~/.dotnet, or npm and codex under nvm, and would
-# take them for not installed.
+# variables nvm and .NET need. config/shell/env.sh does the same for the
+# shells, but a script may be started from somewhere that has not read it:
+# cron, "ssh host update-all.sh", or a terminal from before the installation.
 #
 # NVM_DIR and DOTNET_ROOT are set outright, not taken from the environment:
 # they name the directories the installers are given. ~/.dotnet goes before
-# /usr/bin, see setup-01-devtools.sh. The Node.js on PATH is nvm's default, as
+# /usr/bin, see config/shell/env.sh. The Node.js on PATH is nvm's default, as
 # that is the one the global packages belong to. A default that is not an exact
 # version, which only one set by hand is, needs nvm itself to be resolved.
 #
@@ -200,14 +198,18 @@ step() {
 # is -v, not a NOPASSWD-able command like true, that is tested: only -v
 # proves the authentication itself is cached.
 #
+# Fails when the password is refused, which ends the caller unless it handles
+# that, as update-all.sh does.
+#
 # The loop's output goes to /dev/null so that the sleep it may leave behind
 # for up to a minute holds no pipe open when the script's output is piped.
 sudo_keepalive() {
     if ! sudo -n -v 2> /dev/null; then
         log "Some steps need root - enter your password once for sudo."
-        sudo -v
+        sudo -v || return 1
     fi
     (
+        [ -z "$LOCK_FD" ] || exec {LOCK_FD}>&-
         while kill -0 "$$" 2> /dev/null; do
             sudo -n -v || exit
             sleep 60
@@ -230,24 +232,23 @@ ask_yes_no() {
     [[ "$answer" =~ ^[yY]([eE][sS])?$ ]]
 }
 
-# Asks the question it is given and sets PULL_DOCKER_IMAGES to 1 for a yes
-# and 0 for anything else, end of input included. Set to either beforehand,
-# the variable is the answer and nothing is asked; with no terminal to ask
-# on, the answer is no. setup-02-docker-images.sh and update-all.sh ask
-# through this, so that the answer means the same in both.
-ask_docker_images() {
-    case "${PULL_DOCKER_IMAGES:-}" in
+# ask_once VARIABLE QUESTION - asks, and sets the variable to 1 for a yes and 0
+# for anything else, end of input included. Set to either beforehand, the
+# variable is the answer and nothing is asked; with no terminal to ask on, the
+# answer is no.
+ask_once() {
+    case "${!1:-}" in
         0 | 1) return ;;
         "") ;;
         *)
-            echo "PULL_DOCKER_IMAGES must be 0 or 1, not '$PULL_DOCKER_IMAGES'." >&2
+            echo "$1 must be 0 or 1, not '${!1}'." >&2
             exit 1
             ;;
     esac
-    if ask_yes_no "$1"; then
-        PULL_DOCKER_IMAGES=1
+    if ask_yes_no "$2"; then
+        printf -v "$1" 1
     else
-        PULL_DOCKER_IMAGES=0
+        printf -v "$1" 0
     fi
 }
 
@@ -275,7 +276,8 @@ tmp_dir() {
 # wrong is therefore collected in a file. It is listed at the end, where a
 # message from the middle of a long run would have scrolled away.
 #
-# Call collect_failures first, after log_run. Its trap makes Ctrl+C end the
+# Call collect_failures first, after log_run. It also takes the lock, see
+# share_lock. Its trap makes Ctrl+C end the
 # whole script. Without that, a program that handles it itself would look like
 # one that failed, and the next part would start. A subshell does not inherit
 # the trap, so attempt sets it again.
@@ -285,6 +287,7 @@ collect_failures() {
     FAILED_LIST="$TMP_DIR/failed"
     : > "$FAILED_LIST"
     trap 'exit 130' INT
+    share_lock
 }
 
 # Adds a line to the list. Also called by a part itself, for something that
@@ -301,6 +304,8 @@ attempt() {
     rm -f "$TMP_DIR/missing"
     set +e
     (
+        # A program the part leaves running must not hold the lock.
+        [ -z "$LOCK_FD" ] || exec {LOCK_FD}>&-
         trap 'exit 130' INT
         set -e
         "$@"
@@ -331,6 +336,17 @@ need() {
         printf '%s' "$name" > "$TMP_DIR/missing"
         return 1
     done
+}
+
+# need_root - the same for a part that uses sudo, for the case that the
+# password was refused at the start. Without it, every such part would ask
+# again.
+need_root() {
+    if ! sudo -n -v 2> /dev/null; then
+        echo "This needs the password for sudo." >&2
+        printf 'the password for sudo' > "$TMP_DIR/missing"
+        return 1
+    fi
 }
 
 # Prints the list under the title it is given; fails when there is nothing.
@@ -376,38 +392,86 @@ log_run() {
     exit "$status"
 }
 
+# clean-tmp.sh must not remove what a setup or update is using at the moment:
+# the build of Alacritty, the download of a Node.js version. The setup and
+# update scripts share this lock, because they start each other; clean-tmp.sh
+# needs it for itself. Taken after log_run, which starts the script again.
+share_lock() {
+    open_lock
+    if ! flock -s -n "$LOCK_FD"; then
+        log "Waiting for clean-tmp to finish..."
+        flock -s "$LOCK_FD"
+    fi
+}
+take_lock() {
+    open_lock
+    flock -x -n "$LOCK_FD"
+}
+open_lock() {
+    mkdir -p "$STATE_DIR"
+    exec {LOCK_FD}> "$STATE_DIR/lock"
+}
+
 # Makes the docker commands that follow act on this machine, whatever context
-# was selected with "docker context use" or DOCKER_HOST. On a remote one, a
-# build would not find the source tree, the images would land over there, and
-# the cleanup would hit the other machine.
+# or builder was selected with "docker context use", "docker buildx use" or the
+# variables. On a remote one, a build would not find the source tree, the
+# images would land over there, and the cleanup would hit the other machine.
 use_local_docker() {
-    unset DOCKER_HOST
+    unset DOCKER_HOST BUILDX_BUILDER
     export DOCKER_CONTEXT=default
 }
 
-# setup-01-devtools.sh writes aliases for three of the scripts to .zshrc, with
-# their full paths. After the clone was moved or renamed those lead nowhere, so
-# they are pointed at the scripts here. Only an alias whose script is gone is
-# changed: a second clone or a worktree must not take over working ones, and
-# an alias of your own under the same name is not touched.
-repair_aliases() {
-    local zshrc="$HOME/.zshrc" name old new target
-    [ -f "$zshrc" ] || return 0
-    for name in update-sys update-all clean-tmp check-setup; do
-        old="$(grep "^alias $name=" "$zshrc" | tail -n 1 || true)"
-        # The path is quoted twice, see setup-01-devtools.sh. xargs takes one
-        # level off each time and, unlike eval, runs nothing.
-        target="$(xargs printf '%s' <<< "${old#*=}" 2> /dev/null | xargs printf '%s' 2> /dev/null || true)"
-        if [[ "$target" != /*/"$name.sh" ]] || [ -e "$target" ]; then
-            continue
-        fi
-        new="$(printf 'alias %s=%q' "$name" "$(printf '%q' "$SETUP_DIR/$name.sh")")"
-        tmp_dir
-        OLD="$old" NEW="$new" awk '{ print ($0 == ENVIRON["OLD"]) ? ENVIRON["NEW"] : $0 }' "$zshrc" > "$TMP_DIR/zshrc"
-        # Written into the file rather than moved over it: it may be a link.
-        cat "$TMP_DIR/zshrc" > "$zshrc"
-        log "The $name alias now points to $SETUP_DIR - open a new terminal to use it."
-    done
+# -----------------------------------------------------------------------------
+# Downloads
+# -----------------------------------------------------------------------------
+# fetch URL [OPTION...] prints what it downloads, download URL FILE saves it.
+# Both try again after a server error or a timeout, and give up on a connection
+# that has stopped to deliver; a limit for the whole time would hit a slow
+# line.
+fetch() {
+    curl -fsSL --retry 3 --retry-max-time 120 --connect-timeout 20 \
+        --speed-limit 1000 --speed-time 60 "$@"
+}
+download() {
+    fetch -o "$2" "$1"
+}
+
+# verify_checksum FILE CHECKSUM - for SHA-256 or SHA-512, told apart by their
+# length. A file that does not match is deleted. This finds a damaged download,
+# or one that was exchanged on the way; not one that was tampered with at its
+# source.
+verify_checksum() {
+    local file="$1" wanted="${2,,}" actual
+    case "${#wanted}" in
+        64) actual="$(sha256sum "$file")" ;;
+        128) actual="$(sha512sum "$file")" ;;
+        *)
+            rm -f "$file"
+            echo "There is no usable checksum for ${file##*/}, so it is not installed. Try again later." >&2
+            return 1
+            ;;
+    esac
+    actual="${actual%% *}"
+    if [ "$actual" != "$wanted" ]; then
+        rm -f "$file"
+        echo "${file##*/} does not match its checksum, so it was deleted. Try again later." >&2
+        echo "  expected $wanted" >&2
+        echo "  got      $actual" >&2
+        return 1
+    fi
+    log "  The checksum of ${file##*/} is correct."
+}
+
+# run_installer SHELL URL [ARGUMENT...] - runs an installer script. It is saved
+# first: piped into the shell, one that breaks off halfway would be run as far
+# as it came.
+run_installer() {
+    local shell="$1" url="$2" file
+    shift 2
+    file="$(mktemp -p "$TMP_DIR" installer.XXXXXX)"
+    download "$url" "$file"
+    "$shell" "$file" "$@"
+    rm -f "$file"
 }
 
 # Prints the version of a GitHub repository's latest release, without the
@@ -417,7 +481,7 @@ repair_aliases() {
 # would end the script that asked.
 github_latest() {
     local url
-    url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")"
+    url="$(fetch -I -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")"
     if [[ "$url" != */releases/tag/* ]]; then
         echo "Could not find the latest release of $1 (got $url)." >&2
         return 1
@@ -426,38 +490,217 @@ github_latest() {
     printf '%s\n' "${url#v}"
 }
 
-# Downloads a file of a GitHub release and compares it with the SHA-256 digest
-# published for it. Called with owner/name, the tag, the name of the file and
-# where to put it. This finds a damaged download, or one that was exchanged on
-# the way; not a release that was tampered with at its source.
-#
-# GitHub's API has the digests and refuses an address after 60 anonymous
-# requests in an hour. dive's releases have none, but a file with checksums.
-# Names are compared without regard to case, as GitHub does for downloads. A
-# file no digest can be found for is used all the same, which is said.
-github_download() {
-    local repo="$1" tag="$2" asset="$3" target="$4" wanted actual
-    curl -fsSL -o "$target" "https://github.com/$repo/releases/download/$tag/$asset"
-    wanted="$(curl -fsS "https://api.github.com/repos/$repo/releases/tags/$tag" 2> /dev/null |
+# Prints the SHA-256 checksum of a file of a GitHub release: owner/name, tag
+# and name of the file. GitHub works one out for every file it is given. Its
+# API has them, but refuses an address after 60 anonymous requests in an hour;
+# then they are read from the page that lists the files. dive's releases are
+# too old to have any, but come with a file of checksums. Names are compared
+# without regard to case, as GitHub does for downloads.
+github_checksum() {
+    local repo="$1" tag="$2" asset="$3" sum
+    sum="$(fetch "https://api.github.com/repos/$repo/releases/tags/$tag" 2> /dev/null |
         jq -r --arg asset "$asset" '.assets[] | select((.name | ascii_downcase) == ($asset | ascii_downcase)) | .digest // empty' || true)"
-    wanted="${wanted#sha256:}"
-    if [ -z "$wanted" ]; then
-        wanted="$(curl -fsSL "https://github.com/$repo/releases/download/$tag/${asset%%_linux_*}_checksums.txt" 2> /dev/null |
+    if [ -z "$sum" ]; then
+        sum="$(fetch "https://github.com/$repo/releases/expanded_assets/$tag" 2> /dev/null |
+            awk -v name="/$asset\"" '
+                /href="[^"]*\/releases\/download\// { found = index(tolower($0), tolower(name)) }
+                found && match($0, /sha256:[0-9a-f]+/) { print substr($0, RSTART, RLENGTH); exit }' || true)"
+    fi
+    if [ -z "$sum" ]; then
+        sum="$(fetch "https://github.com/$repo/releases/download/$tag/${asset%%_linux_*}_checksums.txt" 2> /dev/null |
             awk -v asset="$asset" '$2 == asset { print $1 }' || true)"
     fi
-    if [ -z "$wanted" ]; then
-        log "  No checksum could be read for $asset - using it unchecked."
-        return
-    fi
-    actual="$(sha256sum "$target" | cut -d' ' -f1)"
-    if [ "$actual" != "$wanted" ]; then
-        rm -f "$target"
-        echo "$asset does not match its checksum, so it was deleted. Try again later." >&2
-        echo "  expected $wanted" >&2
-        echo "  got      $actual" >&2
+    printf '%s\n' "${sum#sha256:}"
+}
+
+# Downloads a file of a GitHub release and checks it: owner/name, the tag, the
+# name of the file and where to put it. Without a checksum it fails, because
+# there is one for everything that is installed here.
+github_download() {
+    local repo="$1" tag="$2" asset="$3" target="$4"
+    download "https://github.com/$repo/releases/download/$tag/$asset" "$target"
+    verify_checksum "$target" "$(github_checksum "$repo" "$tag" "$asset")"
+}
+
+# verify_tag DIRECTORY TAG ACCOUNT... - checks that a tag was signed by one of
+# these GitHub accounts, with the keys GitHub has for them. So somebody who got
+# into the repository alone cannot publish a version. The keys are not pinned:
+# a maintainer who changes theirs would stop every installation. A key that has
+# expired since is fine, one that was revoked is not.
+verify_tag() {
+    local dir="$1" tag="$2" keys="$TMP_DIR/tag-keys" account result
+    shift 2
+    need gpg
+    rm -rf "$keys"
+    mkdir -m 700 "$keys"
+    for account in "$@"; do
+        download "https://github.com/$account.gpg" "$keys/$account.asc"
+        # Fails when one key of several cannot be read.
+        gpg --homedir "$keys" --batch --quiet --import "$keys/$account.asc" 2> /dev/null || true
+    done
+    result="$(GNUPGHOME="$keys" git -C "$dir" -c gpg.program=gpg verify-tag --raw "$tag" 2>&1 || true)"
+    if ! grep -q '^\[GNUPG:\] VALIDSIG ' <<< "$result" || grep -Eq '^\[GNUPG:\] (BADSIG|REVKEYSIG) ' <<< "$result"; then
+        echo "$tag has no valid signature by $*, so it is not installed." >&2
         return 1
     fi
-    log "  The checksum of $asset is correct."
+    log "  The signature of $tag is valid."
+}
+
+# Installs the signing key of a package source, or renews it: the name of the
+# file, as in APT_KEYS of lists.sh. It may only hold keys that are listed
+# there. apt takes armored (.asc) and binary (.gpg) keys alike.
+install_apt_key() {
+    local entry name url wanted key
+    for entry in "${APT_KEYS[@]}"; do
+        IFS='|' read -r name url wanted <<< "$entry"
+        [ "$name" != "$1" ] || break
+    done
+    if [ "$name" != "$1" ]; then
+        echo "lists.sh has no key $1." >&2
+        return 1
+    fi
+    need gpg
+    download "$url" "$TMP_DIR/$name"
+    if cmp -s "$TMP_DIR/$name" "/etc/apt/keyrings/$name"; then
+        return
+    fi
+    rm -rf "$TMP_DIR/gnupg"
+    mkdir -m 700 "$TMP_DIR/gnupg"
+    entry="$(gpg --homedir "$TMP_DIR/gnupg" --batch --show-keys --with-colons "$TMP_DIR/$name" 2> /dev/null |
+        awk -F: '$1 == "pub" { primary = 1 } $1 == "fpr" && primary { print $10; primary = 0 }')"
+    if [ -z "$entry" ]; then
+        echo "$url did not return a key." >&2
+        return 1
+    fi
+    while IFS= read -r key; do
+        if [[ " $wanted " != *" $key "* ]]; then
+            echo "$name has a key that is not known here, so it was not installed:" >&2
+            echo "  $key" >&2
+            echo "If the vendor has announced it, add it to APT_KEYS in lists.sh." >&2
+            return 1
+        fi
+    done <<< "$entry"
+    sudo install -D -o root -g root -m 644 "$TMP_DIR/$name" "/etc/apt/keyrings/$name"
+    log "  Installed the key $name."
+}
+
+# Renews the keys that are installed. Before an apt update: with an outdated
+# key, that fails for the source, and nothing else would ever replace it.
+renew_apt_keys() {
+    local entry
+    for entry in "${APT_KEYS[@]}"; do
+        if [ -e "/etc/apt/keyrings/${entry%%|*}" ]; then
+            attempt "the key ${entry%%|*} of a package source" install_apt_key "${entry%%|*}"
+        fi
+    done
+}
+
+# write_completion NAME COMMAND... - writes the completions of a tool for Zsh
+# and Bash with the tool's own command, in which @ stands for the shell.
+# Written again after each update, so that they fit the version. When the
+# command fails, the old file stays and the caller goes on.
+write_completion() {
+    local name="$1" shell target
+    shift
+    for shell in zsh bash; do
+        target="$ZSH_COMPLETIONS/_$name"
+        if [ "$shell" = "bash" ]; then
+            target="$BASH_COMPLETIONS/$name"
+        elif [ ! -e "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]; then
+            # Its installer would take the directory for an installation.
+            continue
+        fi
+        if "${@//@/$shell}" > "$TMP_DIR/completion" && [ -s "$TMP_DIR/completion" ]; then
+            install -D -m 644 "$TMP_DIR/completion" "$target"
+        else
+            log "  Could not write the $shell completion of $name."
+            failed "the $shell completion of $name"
+        fi
+    done
+}
+
+# -----------------------------------------------------------------------------
+# The configuration of Zsh and Bash
+# -----------------------------------------------------------------------------
+# What the shells need is in config/shell. It is copied to SHELL_CONFIG, so
+# that a shell still starts properly when the clone has been moved or deleted,
+# and ~/.zshrc, ~/.bashrc and ~/.profile get one line each that reads it.
+# ~/.profile is there for Bash as a login shell that is not interactive:
+# Ubuntu's ~/.bashrc returns at its top then.
+#
+# setup-00-packages.sh calls this with the directory of the scripts, for the
+# aliases. update-all.sh calls it without: then the directory only changes when
+# the scripts are gone from the old one, so that a second clone or a worktree
+# does not take over the aliases.
+#
+# The files themselves are only written to, never replaced: they may be links.
+install_shell_config() {
+    local file dir name old
+    # ble.sh, for Bash, does not start without a directory for its cache.
+    mkdir -p "$SHELL_CONFIG" "${XDG_CACHE_HOME:-$HOME/.cache}"
+    for file in "$SETUP_DIR"/config/shell/*.{sh,zsh}; do
+        install -m 644 "$file" "$SHELL_CONFIG/${file##*/}"
+    done
+
+    # shellcheck source=/dev/null
+    dir="$(
+        if [ -r "$SHELL_CONFIG/location.sh" ]; then . "$SHELL_CONFIG/location.sh"; fi
+        printf '%s' "${DEV_WORKSTATION:-}"
+    )"
+    if [ ! -e "$dir/update-all.sh" ]; then
+        set -- "$SETUP_DIR"
+    fi
+    if [ -n "${1:-}" ] && [ "$1" != "$dir" ]; then
+        printf 'DEV_WORKSTATION=%q\n' "$1" > "$SHELL_CONFIG/location.sh"
+        log "The aliases lead to $1."
+    fi
+
+    # Bash first: without Oh My Zsh there is no ~/.zshrc.
+    touch "$HOME/.bashrc"
+    add_shell_line "$HOME/.bashrc" bash.sh
+    add_shell_line "$HOME/.profile" env.sh
+
+    # Earlier versions of the scripts wrote all of this into ~/.zshrc itself.
+    # Those lines go, as far as they are unchanged.
+    need "$HOME/.zshrc"
+    old="$(cat "$HOME/.zshrc")"
+    # The block for nvm ends with the first "fi" that is not indented. Without
+    # one, sed would delete the rest of the file.
+    if sed -n '/^# nvm, loaded when it is first used$/,$p' <<< "$old" | grep -x 'fi' > /dev/null; then
+        old="$(sed '/^# nvm, loaded when it is first used$/,/^fi$/d' <<< "$old")"
+    fi
+    old="$(grep -vxF -f "$SETUP_DIR/config/shell/old-zshrc-lines" <<< "$old" || true)"
+    for name in "${ALIAS_SCRIPTS[@]}"; do
+        old="$(grep -v "^alias $name=.*/$name\.sh$" <<< "$old" || true)"
+    done
+    if [ "$old" != "$(cat "$HOME/.zshrc")" ]; then
+        file="$HOME/.zshrc.bak-$(date +%Y%m%d%H%M%S)"
+        cp -L "$HOME/.zshrc" "$file"
+        printf '%s\n' "$old" > "$HOME/.zshrc"
+        log "Moved the settings in .zshrc to $SHELL_CONFIG (backup: $file)."
+    fi
+
+    # update-all.sh updates Oh My Zsh, so it does not have to ask itself. This
+    # has to be above the line that loads it.
+    if ! grep -q "^ *zstyle ':omz:update' mode" "$HOME/.zshrc"; then
+        sed -i --follow-symlinks "0,/^source .*oh-my-zsh\.sh/s//zstyle ':omz:update' mode disabled # update-all does it\n&/" "$HOME/.zshrc"
+    fi
+
+    add_shell_line "$HOME/.zshrc" zsh.zsh
+}
+
+# add_shell_line FILE NAME - has FILE read NAME of SHELL_CONFIG. Written with
+# ".", which every shell knows.
+add_shell_line() {
+    local line
+    # shellcheck disable=SC2016 # expands in the shell
+    line='. "${XDG_CONFIG_HOME:-$HOME/.config}/dev-workstation/'"$2"'"'
+    if [ -f "$1" ] && grep -qF "$line" "$1"; then
+        return
+    fi
+    printf '\n# The settings of dev-workstation. Put your own below this line.\n%s\n' \
+        "if [ -r ${line#. } ]; then $line; fi" >> "$1"
+    log "$1 now reads $SHELL_CONFIG/$2."
 }
 
 # Installs the latest release of one of the tools below into /usr/local/bin, or
@@ -495,6 +738,7 @@ install_github_tool() {
 
     log "Installing $name $latest (installed: ${installed:-none})..."
     asset="${asset//%s/$latest}"
+    need_root
     github_download "$repo" "v$latest" "$asset" "$TMP_DIR/$asset"
     mkdir -p "$TMP_DIR/github-tool"
     case "$asset" in
@@ -508,20 +752,110 @@ install_github_tool() {
     "$target" --version > /dev/null
 }
 
+# Prints the version of the installed Neovim, or nothing.
+NVIM_PREFIX="/opt/nvim-linux-x86_64"
+neovim_version() {
+    "$NVIM_PREFIX/bin/nvim" --version 2> /dev/null | sed -n '1s/^NVIM v//p' || true
+}
+
+# Installs the latest Neovim release into /opt, or moves the one there to it.
+# The version in the Ubuntu archive goes stale long before the next LTS. The
+# new one is unpacked next to the old one and started once before it takes its
+# place, so that a failure leaves the old one.
+#
+# It is linked into ~/.local/bin, next to uv, claude, herdr and the rest: one
+# directory to put on PATH for whatever wants these - a shell, a hook, cron, an
+# editor's settings.
+install_neovim() {
+    local latest installed archive=nvim-linux-x86_64.tar.gz
+    latest="$(github_latest neovim/neovim)"
+    installed="$(neovim_version)"
+    if [ "$installed" = "$latest" ]; then
+        log "Neovim $installed is up to date."
+    else
+        log "Installing Neovim $latest (installed: ${installed:-none})..."
+        need_root
+        github_download neovim/neovim "v$latest" "$archive" "$TMP_DIR/$archive"
+        sudo rm -rf "$NVIM_PREFIX.new" "$NVIM_PREFIX.old"
+        sudo mkdir -p "$NVIM_PREFIX.new"
+        sudo tar -C "$NVIM_PREFIX.new" --strip-components=1 --no-same-owner -xzf "$TMP_DIR/$archive"
+        rm -f "$TMP_DIR/$archive"
+        if ! "$NVIM_PREFIX.new/bin/nvim" --clean --headless +quit; then
+            sudo rm -rf "$NVIM_PREFIX.new"
+            echo "Neovim $latest does not start. What was installed before is unchanged." >&2
+            return 1
+        fi
+        if [ -e "$NVIM_PREFIX" ]; then
+            sudo mv "$NVIM_PREFIX" "$NVIM_PREFIX.old"
+        fi
+        sudo mv "$NVIM_PREFIX.new" "$NVIM_PREFIX"
+        sudo rm -rf "$NVIM_PREFIX.old"
+    fi
+    mkdir -p "$HOME/.local/bin"
+    ln -sfn "$NVIM_PREFIX/bin/nvim" "$HOME/.local/bin/nvim"
+}
+
+# Installs the fonts of NERD_FONTS in lists.sh, or moves them to the latest
+# release. The release is noted in the directory of each font, because the
+# files do not say it. nerd_fonts_version prints 0 when it is not, and nothing
+# when a font is missing.
+FONTS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
+nerd_fonts_version() {
+    local entry archive dir versions=""
+    for entry in "${NERD_FONTS[@]}"; do
+        IFS='|' read -r archive dir _ <<< "$entry"
+        if [ ! -d "$FONTS_DIR/$dir" ]; then
+            return
+        fi
+        versions+="$(cat "$FONTS_DIR/$dir/.release" 2> /dev/null || echo 0)"$'\n'
+    done
+    sort -V <<< "${versions%$'\n'}" | sed -n 1p
+}
+install_nerd_font() {
+    local archive="$1" dir="$FONTS_DIR/$2" files="$3" latest
+    need unzip
+    latest="$(github_latest ryanoasis/nerd-fonts)"
+    if [ "$(cat "$dir/.release" 2> /dev/null)" = "$latest" ]; then
+        log "$2 $latest is up to date."
+        return
+    fi
+    log "Installing $2 $latest..."
+    github_download ryanoasis/nerd-fonts "v$latest" "$archive" "$TMP_DIR/$archive"
+    rm -rf "$TMP_DIR/font"
+    unzip -oq "$TMP_DIR/$archive" "$files" -d "$TMP_DIR/font"
+    printf '%s\n' "$latest" > "$TMP_DIR/font/.release"
+    mkdir -p "$FONTS_DIR"
+    rm -rf "$dir"
+    mv "$TMP_DIR/font" "$dir"
+    # The archive has over 100 MB, and a reboot skips the cleanup at the end.
+    rm -f "$TMP_DIR/$archive"
+    fc-cache -f "$FONTS_DIR" > /dev/null
+}
+install_nerd_fonts() {
+    local entry archive dir files
+    for entry in "${NERD_FONTS[@]}"; do
+        IFS='|' read -r archive dir files <<< "$entry"
+        attempt "the font $dir" install_nerd_font "$archive" "$dir" "$files"
+    done
+}
+
 # Installs the latest nvm release into NVM_DIR, or moves the one there to it;
-# the caller sets NVM_DIR and sources nvm.sh afterwards. The installer would
-# also add lines that load nvm to the shell profile; PROFILE=/dev/null, which
-# both callers set, keeps it from touching one. An nvm that is loaded and
-# current is left alone.
+# the caller sources nvm.sh afterwards. This is what nvm's own installer does,
+# a checkout of the tag, but with its signature checked before.
 install_nvm() {
     local version
     version="$(github_latest nvm-sh/nvm)"
-    if command -v nvm > /dev/null 2>&1 && [ "$(nvm --version)" = "$version" ]; then
+    if [ -s "$NVM_DIR/nvm.sh" ] && [ "$(git -C "$NVM_DIR" describe --tags --exact-match 2> /dev/null)" = "v$version" ]; then
         log "nvm $version is up to date."
         return
     fi
     log "Installing nvm $version..."
-    curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/v$version/install.sh" | bash
+    need git
+    git init --quiet "$NVM_DIR"
+    git -C "$NVM_DIR" fetch --quiet --force --depth 1 https://github.com/nvm-sh/nvm.git \
+        "refs/tags/v$version:refs/tags/v$version"
+    verify_tag "$NVM_DIR" "v$version" ljharb
+    git -C "$NVM_DIR" -c advice.detachedHead=false checkout --quiet --force "refs/tags/v$version"
 }
 
 # Allows OpenCode's install script, in ~/.npmrc. npm 12 - which update-all.sh
@@ -640,30 +974,27 @@ dotnet_works() {
     [ -f "$dll" ] && [ "$(DOTNET_ROOT="$1" "$1/dotnet" "$dll" --version 2> /dev/null)" = "$2" ]
 }
 
-# Installs the newest SDK of the latest .NET release into ~/.dotnet with
-# Microsoft's dotnet-install.sh; a version already there and working is a
-# no-op. Which one that is, is read from Microsoft's index, so a new .NET is
-# picked up without an edit here. Previews do not count.
+# Installs the newest SDK of the latest .NET release into ~/.dotnet; a version
+# already there and working is a no-op. Which one that is, the address and the
+# checksum are read from Microsoft's index, so a new .NET is picked up without
+# an edit here. Previews do not count. This is what Microsoft's
+# dotnet-install.sh does, except that it does not compare the checksum.
 #
 # One version is enough: projects are built in containers with the SDK they
 # need. This one is for csharp-ls, the C# language server, which moves to a
 # new .NET early (it needs the 11 SDK from 0.29 on) and also loads projects
 # for older ones.
 #
-# The installer copies straight into its target and later takes any version
-# directory it finds for a complete one. Interrupted, it would leave a broken
-# SDK that nothing repairs, and update-all.sh would remove the working one
-# before it. So it installs into a directory of its own, and what it put there
-# is moved in only after a check, the SDK itself last: once that is there,
-# everything it needs is too. ~/.dotnet is named outright, whatever an
-# inherited DOTNET_INSTALL_DIR says, because DOTNET_ROOT and the PATH entries
-# name it.
+# Unpacked straight into ~/.dotnet, an interrupted run would leave a broken SDK
+# that nothing repairs, and update-all.sh would remove the working one before
+# it. So it goes into a directory of its own, and is moved in only after a
+# check, the SDK itself last: once that is there, everything it needs is too.
 install_dotnet() {
-    local root="$HOME/.dotnet" stage="$HOME/.dotnet/.new-sdk" index version installer
-    index="$(curl -fsSL https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)"
-    version="$(jq -r '
+    local root="$HOME/.dotnet" stage="$HOME/.dotnet/.new-sdk" index version url checksum
+    index="$(fetch https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)"
+    read -r version url <<< "$(jq -r '
         [."releases-index"[] | select(."support-phase" == "active" or ."support-phase" == "maintenance")]
-            | max_by(."channel-version" | tonumber) | ."latest-sdk" // empty' <<< "$index")"
+            | max_by(."channel-version" | tonumber) | "\(."latest-sdk" // "") \(."releases.json" // "")"' <<< "$index")"
     if [ -z "$version" ]; then
         echo "Could not read the current .NET version from Microsoft's release index." >&2
         return 1
@@ -675,8 +1006,14 @@ install_dotnet() {
     fi
 
     log "Installing the .NET SDK $version..."
-    installer="$(curl -fsSL https://dot.net/v1/dotnet-install.sh)"
-    bash -s -- --version "$version" --install-dir "$stage" <<< "$installer"
+    read -r url checksum <<< "$(fetch "$url" | jq -r --arg version "$version" '
+        first(.releases[].sdks[] | select(.version == $version) | .files[]
+            | select(.rid == "linux-x64" and (.name | endswith(".tar.gz")))) | "\(.url) \(.hash)"')"
+    download "$url" "$TMP_DIR/dotnet-sdk.tar.gz"
+    verify_checksum "$TMP_DIR/dotnet-sdk.tar.gz" "$checksum"
+    mkdir -p "$stage"
+    tar -C "$stage" -xzf "$TMP_DIR/dotnet-sdk.tar.gz"
+    rm -f "$TMP_DIR/dotnet-sdk.tar.gz"
     if ! dotnet_works "$stage" "$version"; then
         rm -rf "$stage"
         echo "The .NET SDK $version does not start after its installation. What was" >&2
@@ -712,7 +1049,7 @@ install_orca() {
     fi
 
     log "Installing Orca ADE $latest${installed:+ over $installed}..."
-    tmp_dir
+    need_root
     github_download stablyai/orca "v$latest" "$deb" "$TMP_DIR/$deb"
     # Installed by path so apt pulls in the dependencies itself.
     sudo apt install -y "$TMP_DIR/$deb"

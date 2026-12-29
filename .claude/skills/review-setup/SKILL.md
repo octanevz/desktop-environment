@@ -15,16 +15,16 @@ The checks are in [`checklist.md`](checklist.md), in this skill's folder: `${CLA
 
 ## Limits
 
-- `new-ideas.md` in the repository root is the only file in the repository you may change. Fix nothing and build nothing, however small, and do not update the memory bank.
+- `new-ideas.md` in the repository root is the only file in the repository you may change. Fix nothing and build nothing, however small, and do not update `docs/project-context.md`.
 - Do not stage or commit anything, `new-ideas.md` included.
-- Never run the setup, update or clean scripts on this machine; it may not even be an Ubuntu 26.04. To see how a step behaves, copy the scripts into a throwaway `ubuntu:26.04` container, as "Testing" in `docs/memory-bank/tech-context.md` describes. Do not give the container the Docker socket or the home folder.
+- Never run the setup, update or clean scripts on this machine; it may not even be an Ubuntu 26.04. To see how a step behaves, copy the scripts into a throwaway `ubuntu:26.04` container, as "Testing" in `docs/project-context.md` describes. Do not give the container the Docker socket or the home folder.
 - The repository is public: no secrets, email addresses or names of private projects in `new-ideas.md`.
 
 ## 1. Prepare
 
 1. Check that `codex` is installed and logged in (`codex login status`) and that the skill `codex-debate:codex-debate` is available. If not, stop and say what is missing; `setup-agents.sh` installs the plugin. Do not carry on with a review by one model.
 2. Note `git rev-parse HEAD` and `git status --short`. The review covers the working tree.
-3. Read the checklist, `new-ideas.md` if it exists, and the memory bank. What `new-ideas.md` lists as considered and dropped was decided by the user: raise it again only if a fact behind the decision has changed, and name that fact.
+3. Read the checklist, `new-ideas.md` if it exists, and `docs/project-context.md`. What `new-ideas.md` lists as considered and dropped was decided by the user: raise it again only if a fact behind the decision has changed, and name that fact.
 
 ## 2. Your own findings, blind
 

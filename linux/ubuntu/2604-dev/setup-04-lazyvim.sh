@@ -54,6 +54,10 @@ LAZYVIM_STARTER="https://github.com/LazyVim/starter"
 # runs below, which inherit the same environment, install into the directory
 # this script wrote and the --force backups move the directories Neovim
 # actually uses.
+#
+# NVIM_APPNAME would have Neovim use other directories, so it is set to what it
+# is without it.
+export NVIM_APPNAME=nvim
 NVIM_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
 NVIM_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/nvim"
 NVIM_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/nvim"

@@ -58,7 +58,7 @@ echo "Images and approximate download sizes:"
 for entry in "${DOCKER_IMAGES[@]}"; do
     printf '  %-42s %s\n' "${entry%%|*}" "${entry##*|}"
 done
-ask_docker_images "Pull or update all of them?"
+ask_once PULL_DOCKER_IMAGES "Pull or update all of them?"
 
 if [ "$PULL_DOCKER_IMAGES" = "0" ]; then
     log "Not pulling any images."

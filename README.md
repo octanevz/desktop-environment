@@ -14,17 +14,11 @@ Different folks, different needs. These scripts install the tools one developer 
 
 **Which tools do you use?** I'd be happy to hear what works for you and what is worth adding here, whether tools, settings or anything else. [Open an issue](https://github.com/octanevz/dev-workstation/issues) and tell me.
 
-## Getting started
-
-1. [Create a virtual machine](docs/virtual-machine.md), install Ubuntu or Debian in it and back it up. Skip this if you already have one.
-2. Run the setup scripts: [Ubuntu 26.04 LTS](docs/ubuntu.md) or [Debian 13 (Trixie)](docs/debian.md).
-3. [Keep it up to date](docs/updating.md) with a single command.
-
 ## What you get
 
 | | Ubuntu 26.04 LTS | Debian 13 (Trixie) |
 |---|---|---|
-| **Shell** | Zsh with Oh My Zsh, `atuin`, `fzf`, `zoxide`, `direnv` and many terminal tools | Zsh with Oh My Zsh |
+| **Shell** | Zsh with Oh My Zsh, `atuin`, `fzf`, `zoxide`, `direnv` and many terminal tools; Bash with the same settings | Zsh with Oh My Zsh |
 | **Terminal** | Alacritty, herdr | The one Debian ships |
 | **Editors** | Neovim with LazyVim, Visual Studio Code, JetBrains Toolbox | Visual Studio Code, JetBrains Toolbox (optional) |
 | **Containers** | Docker with Compose, `lazydocker`, `dive`, `hadolint` | Docker with Compose |
@@ -34,7 +28,36 @@ Different folks, different needs. These scripts install the tools one developer 
 | **Git and cloud** | `lazygit`, `delta`, GitHub CLI, Azure CLI, readable notebook diffs | |
 | **Desktop** | GNOME settings, tiling, dock, Google Chrome, GIMP | Google Chrome, GIMP |
 
-[`cheatsheet.html`](cheatsheet.html) lists the shortcuts and commands of the Ubuntu setup. Open it in a browser; it works offline.
+[Tools, settings and reasons](docs/tools.md) lists everything the Ubuntu setup installs, how it is configured and why.
+
+## What you need, and what changes
+
+- **A 64-bit PC with an Intel or AMD processor** (x86-64). ARM does not work.
+- **A fresh installation with the GNOME desktop** and a user with `sudo` rights.
+- **Disk space:** plan for at least 60 GB, and more for your own Docker images.
+- **An internet connection:** several gigabytes are downloaded.
+
+The Ubuntu setup also changes defaults you may be used to:
+
+- The interface is English, with **German formats and a German keyboard**. [Before you start](docs/ubuntu.md#before-you-start) shows where to change that.
+- **Zsh** becomes the default shell, **Alacritty** the terminal, **Chrome** the browser and **Neovim** the editor in the terminal.
+- The dock, the look and several shortcuts of GNOME are replaced. The old settings are saved.
+
+## Getting started
+
+1. [Create a virtual machine](docs/virtual-machine.md), install Ubuntu or Debian in it and back it up. Skip this if you already have one.
+2. Run the setup scripts: [Ubuntu 26.04 LTS](docs/ubuntu.md) or [Debian 13 (Trixie)](docs/debian.md).
+3. Do [what remains to be done by hand](docs/ubuntu.md#what-remains-to-be-done-by-hand): SSH keys, logins and the first start of some applications.
+
+## Daily use
+
+- `update-all` [keeps everything up to date](docs/updating.md), `clean-tmp` frees disk space.
+- [`cheatsheet.html`](cheatsheet.html) lists the shortcuts and commands of the Ubuntu setup. Open it in a browser; it works offline.
+- Projects are [developed in containers](docs/ubuntu.md#developing-in-containers).
+
+## If something goes wrong
+
+Run `check-setup`. It lists what does not work and which script solves it. [More help](docs/ubuntu.md#if-something-goes-wrong) is in the guide.
 
 ## Development
 
@@ -44,9 +67,9 @@ The commit hooks run shfmt, shellcheck, markdownlint, Prettier, Ruff and gitleak
 pre-commit install
 ```
 
-The shell formatting style is in `.editorconfig`, so `shfmt -w <file>` needs no flags. When a shortcut changes in `config/`, change it in `cheatsheet.html` too.
+The shell formatting style is in `.editorconfig`, so `shfmt -w <file>` needs no flags. When a tool or setting changes, change it in `docs/tools.md` too, and a shortcut in `cheatsheet.html`.
 
-[`CLAUDE.md`](CLAUDE.md) and [`docs/memory-bank/`](docs/memory-bank/project-brief.md) give AI agents the context of the project: goals, decisions and next steps.
+[`CLAUDE.md`](CLAUDE.md) and [`docs/project-context.md`](docs/project-context.md) give AI agents the context of the project: scope, decisions and conventions.
 
 ## License
 

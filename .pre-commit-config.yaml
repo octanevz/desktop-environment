@@ -30,6 +30,8 @@ repos:
         entry: shfmt -w
         language: system
         types: [shell]
+        # Neither shfmt 3.8 nor shellcheck knows Zsh.
+        exclude: \.zsh$
 
       # -x follows "source"d files, which is what lets it see common.sh.
       - id: shellcheck
@@ -37,6 +39,7 @@ repos:
         entry: shellcheck -x --source-path=SCRIPTDIR
         language: system
         types: [shell]
+        exclude: \.zsh$
 
       # Reads .markdownlint-cli2.yaml for the rules this document turns off.
       - id: markdownlint-cli2

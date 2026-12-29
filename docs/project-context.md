@@ -1,0 +1,48 @@
+# Project context
+
+For AI agents and contributors: what is not obvious from the code. The comments in the scripts and the guides in `docs/` have the details, and Git has the history.
+
+## Scope
+
+- Setup scripts that turn a fresh Linux into a development workstation, with as little manual work as possible. The machine is a VMware virtual machine without a GPU.
+- **Ubuntu 26.04** is the main system (`linux/ubuntu/2604-dev/`). **Debian 13** stays as a second option with little maintenance; its scripts are older and not formatted yet.
+- **The machine edits and controls, containers build, run and test.** Small tools are fine on it. A toolchain of several gigabytes belongs into an image: no Rust, Solana or Ethereum tools.
+- **Neovim supports all languages in use,** as far as that works without their toolchains: Python, C#, TypeScript, React, Angular, SQL and T-SQL, Rust, Solidity, and the usual data and config formats.
+- **`update-all` updates everything** the scripts installed, or asks about it.
+- Somebody else can do the same setup with the guides, starting with the virtual machine.
+
+Out of scope: building Docker images (a separate project; `docs/suggestions-dev-containers.md` collects ideas for it, read it only for that), backups, VS Code extensions (Settings Sync does that), and machine learning libraries on the machine.
+
+## Conventions of the Ubuntu scripts
+
+- **`common.sh`** has the functions the scripts share, **`lists.sh`** what is installed and set. The setup scripts, `update-all.sh` and `check-setup.sh` work from these lists. Something new goes there first, then into `docs/tools.md`.
+- **Shell settings** are files in `config/shell/`, copied to `~/.config/dev-workstation`. Nothing else is written to `.zshrc` or `.bashrc`. `env.sh` has to work in a plain `sh`, `interactive.sh` in Zsh and Bash.
+- **A failure neither stops the rest nor gets lost.** Independent parts run with `attempt`, in a subshell with `set -e` on, never under `if` or `||`. A part names what it needs with `need` or `need_root`, and reports something that failed without ending it with `failed`. What a part exports is gone afterwards. The list comes at the end, with exit code 1.
+- **Completion markers** are in `~/.local/state/dev-workstation/`: a numbered script that has completed does nothing without `--force`. No script asks for the marker of another one.
+- **Downloads** go through `fetch`, `download`, `github_download` or `run_installer`. What the publisher provides a checksum or signature for is checked, and not installed without it.
+- **Questions** come at the start, and without a terminal the answer is no. A no counts as completed.
+- **Replaced files** are kept as `<name>.bak-<timestamp>`.
+- **`clean-tmp`** only removes what can be downloaded or built again, and skips what is in use.
+- **Comments** explain why. They are at most 79 columns wide.
+
+## Decisions
+
+- **Docker stays outside the sandbox of Claude Code**, because access to it amounts to root; each use is confirmed. `sandbox.failIfUnavailable` is not set, because Claude Code could then not help to repair the sandbox.
+- **herdr is the only terminal multiplexer.** It does what tmux did here and knows the agents.
+- **One .NET SDK, the latest,** for `csharp-ls`, which Neovim and Claude Code share.
+- **Neovim, Alacritty and the fonts** are only updated after a question: a new Neovim can break plugins.
+
+## Testing
+
+- Never run the setup, update or clean scripts on the machine you work on.
+- Test in throwaway `ubuntu:26.04` containers. Copy the scripts in instead of mounting them, because Bash reads a script while it runs. Do not give the container the Docker socket or the home folder.
+- Questions need a terminal: `script -qec "<command>" <log>` provides one.
+- Neovim is tested headlessly, `cheatsheet.html` in headless Chrome.
+- GNOME, reboots, logins and starting Docker need a real virtual machine.
+
+## Open points
+
+1. A complete run in a new virtual machine; `check-setup` says what does not work.
+2. Then a pull request to `main`. With it, take `--branch octanevz/ubuntu` and the sentence about it out of `docs/ubuntu.md`.
+3. Then Debian: bring it up to date, probably with one shared set of scripts and a few checks for the system.
+4. Undecided: which side leads on versions, this machine or the images.

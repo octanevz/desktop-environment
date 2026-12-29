@@ -7,17 +7,17 @@ set -euo pipefail
 # - Builds Alacritty from source inside an ubuntu:26.04 Docker container
 # - Verifies the runtime dependencies installed by setup-00-packages.sh
 # - Installs the binary, terminfo, desktop entry, icon, man pages and
-#   the Zsh completion on the host
+#   the Zsh and Bash completions on the host
 #
 # Run this AFTER setup-00-packages.sh and setup-01-devtools.sh:
 # - setup-00-packages.sh installs the libraries the binary needs at run time,
 #   which this script verifies
 # - setup-01-devtools.sh installs Docker, which the build runs in
 #
-# Update workflow: bump ALACRITTY_VERSION below to the new tag and re-run this
-# script with --force - the completion marker stops a plain re-run at once.
-# It re-points the clone at that tag, rebuilds and reinstalls. Terminals that
-# are already open keep running the old binary until they are restarted.
+# Builds the latest release, unless ALACRITTY_VERSION names another one. To
+# move to a new release, answer yes when update-all.sh offers it, or run this
+# script with --force. Terminals that are already open keep running the old
+# binary until they are restarted.
 #
 # Why build at all: the archive ships 0.16.1 and Alacritty publishes no Linux
 # binaries. Why a container: the ~1.5 GB Rust toolchain is only needed to
@@ -32,13 +32,12 @@ set -euo pipefail
 # Configuration
 # -----------------------------------------------------------------------------
 
-# The revision to build - bump this to update. Defaults to the latest
-# release tag.
-# Set to "master" for the development branch - note that master is
-# unversioned (it reports 0.18.0-dev), is not a release, and can regress,
-# and that it is rebuilt on every --force run because there is no version
-# to compare against.
-ALACRITTY_VERSION="${ALACRITTY_VERSION:-v0.17.0}"
+# The revision to build: a tag such as v0.17.0, or "master" for the development
+# branch. That one is unversioned (it reports 0.18.0-dev), is not a release and
+# not signed, can regress, and is rebuilt on every --force run because there is
+# no version to compare against. Without it, the latest release is looked up
+# below.
+ALACRITTY_VERSION="${ALACRITTY_VERSION:-}"
 
 # Build image - must match the target distribution, see the header.
 BUILD_IMAGE="ubuntu:26.04"
@@ -54,6 +53,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 # reinstall even when the installed version already matches.
 setup_begin "$@"
 log_run "$@"
+tmp_dir
+share_lock
 use_local_docker
 sudo_keepalive
 
@@ -149,12 +150,18 @@ fi
 # thrown away, with --force as much as without it - --force means rebuild,
 # not discard. This is a build tree, not a place to work in; work in another
 # checkout, or point ALACRITTY_SRC elsewhere.
+if [ -z "$ALACRITTY_VERSION" ]; then
+    ALACRITTY_VERSION="v$(github_latest alacritty/alacritty)"
+fi
 log "Checking out the requested revision..."
 ALACRITTY_REPO="https://github.com/alacritty/alacritty.git"
 
 if [ ! -d "$ALACRITTY_SRC/.git" ]; then
     log "Cloning Alacritty $ALACRITTY_VERSION into $ALACRITTY_SRC..."
     git clone --depth 1 --branch "$ALACRITTY_VERSION" "$ALACRITTY_REPO" "$ALACRITTY_SRC"
+    if [ "$ALACRITTY_VERSION" != "master" ]; then
+        verify_tag "$ALACRITTY_SRC" "$ALACRITTY_VERSION" chrisduerr kchibisov
+    fi
 elif [ -n "$(git -C "$ALACRITTY_SRC" status --porcelain --untracked-files=no)" ]; then
     # Above setup_invalidate: nothing has been touched, so the marker of an
     # earlier run stays true. Untracked files are not counted here: the
@@ -175,6 +182,8 @@ else
         echo "Check ALACRITTY_VERSION against the upstream releases." >&2
         exit 1
     fi
+    # The two maintainers who publish the releases.
+    verify_tag "$ALACRITTY_SRC" "$ALACRITTY_VERSION" chrisduerr kchibisov
     git -C "$ALACRITTY_SRC" checkout --no-overwrite-ignore "refs/tags/$ALACRITTY_VERSION"
 fi
 
@@ -219,6 +228,7 @@ INSTALLED_FILES=(
     /usr/local/share/man/man5/alacritty-bindings.5.gz
     /usr/local/share/man/man7/alacritty-escapes.7.gz
     "$ZSH_COMPLETIONS/_alacritty"
+    "$BASH_COMPLETIONS/alacritty"
 )
 MISSING_FILES=()
 for file in "${INSTALLED_FILES[@]}"; do
@@ -306,8 +316,15 @@ apt install -y \
 # CARGO_HOME/RUSTUP_HOME point at the Docker volume, so this is downloaded
 # once and reused by later runs.
 if [ ! -x /opt/rust/cargo/bin/cargo ]; then
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-        | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable
+    # What the installer at sh.rustup.rs does, but it does not compare the
+    # checksum.
+    rustup=https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init
+    mkdir /tmp/rustup
+    curl -fsSL --retry 3 --connect-timeout 20 --speed-limit 1000 --speed-time 60 \
+        -o /tmp/rustup/rustup-init "$rustup" -o /tmp/rustup/checksum "$rustup.sha256"
+    echo "$(cut -d' ' -f1 /tmp/rustup/checksum)  /tmp/rustup/rustup-init" | sha256sum -c -
+    chmod +x /tmp/rustup/rustup-init
+    /tmp/rustup/rustup-init -y --no-modify-path --profile minimal --default-toolchain stable
 else
     /opt/rust/cargo/bin/rustup update stable
 fi
@@ -357,13 +374,11 @@ sudo install -D -m 644 "$ALACRITTY_SRC/target/man/alacritty-bindings.5.gz" /usr/
 sudo install -D -m 644 "$ALACRITTY_SRC/target/man/alacritty-escapes.7.gz" /usr/local/share/man/man7/alacritty-escapes.7.gz
 
 # -----------------------------------------------------------------------------
-# Install the Zsh completion
+# Install the completions
 # -----------------------------------------------------------------------------
-# setup-00-packages.sh makes Zsh the default shell, so only the Zsh completion
-# is installed, into the directory common.sh's ZSH_COMPLETIONS names.
-log "Installing the Zsh completion..."
-mkdir -p "$ZSH_COMPLETIONS"
-install -m 644 "$ALACRITTY_SRC/extra/completions/_alacritty" "$ZSH_COMPLETIONS/_alacritty"
+log "Installing the Zsh and Bash completions..."
+install -D -m 644 "$ALACRITTY_SRC/extra/completions/_alacritty" "$ZSH_COMPLETIONS/_alacritty"
+install -D -m 644 "$ALACRITTY_SRC/extra/completions/alacritty.bash" "$BASH_COMPLETIONS/alacritty"
 
 # -----------------------------------------------------------------------------
 # Install the binary

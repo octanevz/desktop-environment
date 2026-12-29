@@ -43,24 +43,10 @@ set -euo pipefail
 # -----------------------------------------------------------------------------
 EGO_URL="https://extensions.gnome.org"
 
-EXTENSION_UUIDS=(
-    caffeine@patapon.info
-    tilingshell@ferrarodomenico.com
-)
-
 # Where "gnome-extensions install" puts them: the XDG user data directory,
 # resolved with its default the way setup-06-configs.sh resolves the
 # application directories.
 EXTENSIONS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions"
-
-# Each entry pairs the dconf path an extension keeps its settings under with
-# the dump loaded into it. The paths are the extensions' own and are not
-# derived from the UUIDs - tilingshell@ferrarodomenico.com stores its settings
-# under /org/gnome/shell/extensions/tilingshell/.
-DCONF_SETTINGS=(
-    "/org/gnome/shell/extensions/caffeine/|caffeine.ini"
-    "/org/gnome/shell/extensions/tilingshell/|tiling-shell.ini"
-)
 
 TIMESTAMP="$(date +%Y%m%d%H%M%S)"
 
@@ -162,7 +148,7 @@ sys.exit(0 if sys.argv[2] in map(str, metadata.get("shell-version", [])) else 1)
     fi
 
     log "Querying extensions.gnome.org for $uuid..."
-    INFO="$(curl -fsSL "$EGO_URL/extension-info/?uuid=$uuid")"
+    INFO="$(fetch "$EGO_URL/extension-info/?uuid=$uuid")"
 
     # Prints "<pk> <version>" for the matching shell, or nothing at all.
     RELEASE="$(printf '%s' "$INFO" | python3 -c "
@@ -185,8 +171,8 @@ if release:
 
     log "Downloading $uuid version $EXTENSION_VERSION..."
     ZIP="$TMP_DIR/$uuid.shell-extension.zip"
-    curl -fsSL -o "$ZIP" \
-        "$EGO_URL/download-extension/$uuid.shell-extension.zip?version_tag=$VERSION_TAG"
+    # The site publishes no checksums, so there is nothing to compare.
+    download "$EGO_URL/download-extension/$uuid.shell-extension.zip?version_tag=$VERSION_TAG" "$ZIP"
 
     gnome-extensions install --force "$ZIP"
 

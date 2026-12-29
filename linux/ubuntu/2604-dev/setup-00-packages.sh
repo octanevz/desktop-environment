@@ -8,17 +8,13 @@ set -euo pipefail
 # - Installs Oh My Zsh with the autosuggestions, syntax highlighting and
 #   fzf-tab plugins
 # - Sets Zsh as the default shell
-# - Aliases l, lf and ld to eza
-# - Aliases cls to clear
-# - Sets up atuin as the Ctrl-R shell history
-# - Sets up zoxide as the z directory jumper
-# - Binds the fzf key bindings and points them at fd and bat
-# - Hooks direnv into the shell
+# - Sets up Zsh and Bash with the files in config/shell: PATH, the aliases,
+#   atuin as the Ctrl-R history, zoxide as the z directory jumper, the keys of
+#   fzf, direnv, nvm and bat for man pages
 # - Installs the LazyVim prerequisites (ripgrep, fd, fzf, the Nerd Font
 #   symbols and friends)
 # - Installs MesloLGM Nerd Font Mono, the terminal font
 # - Shims fdfind as fd and batcat as bat in ~/.local/bin
-# - Shows man pages with bat
 # - Downloads the tldr pages
 # - Installs the VMware guest tools for the desktop (open-vm-tools-desktop)
 #   in a VMware virtual machine, or the proprietary drivers on bare metal
@@ -27,14 +23,6 @@ set -euo pipefail
 #   not keep the others from running
 # - Reboots the system after installation
 # =============================================================================
-
-# -----------------------------------------------------------------------------
-# Configuration
-# -----------------------------------------------------------------------------
-# The interface language and the formats locale are set independently, which is
-# what GNOME's Region & Language panel calls "Language" and "Formats".
-UI_LOCALE="en_US.UTF-8"
-FORMATS_LOCALE="de_DE.UTF-8"
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -66,121 +54,26 @@ attempt "the universe component" enable_universe
 # -----------------------------------------------------------------------------
 # Update OS and install some required packages
 # -----------------------------------------------------------------------------
-# Note: Ubuntu (like Debian 13) ships the 64-bit time_t transition names, so
-# libfuse2t64 / liblttng-ust1t64 / libssl3t64 are used instead of the old
-# libfuse2 / liblttng-ust1 / libssl3 names. libicu-dev pulls in the matching
-# libicuXX runtime, so no version-pinned libicu package is listed here.
-#
-# desktop-file-utils is here because setup-03-alacritty.sh needs
-# desktop-file-install to install what it builds, and that script performs no
-# apt installs of its own. dconf-cli is here for the same reason:
-# setup-05-gnome-extensions.sh loads the extension settings with it, and
-# git-delta for setup-07-git.sh, which points the Git pager at it. The
-# libfontconfig1, libfreetype6, libwayland-client0, libxcb-xfixes0 and
-# libxkbcommon* entries are the Alacritty runtime libraries
-# setup-03-alacritty.sh verifies - see that script for why the split exists.
+# Which ones, and what the less obvious of them are for, is in lists.sh.
 #
 # --error-on=any, because apt update otherwise exits with 0 even when it could
-# not reach a package source. The other scripts pass it as well.
+# not reach a package source. The other scripts pass it as well. There are no
+# keys to renew yet on the first run.
 log "Updating the OS and installing the required packages..."
+renew_apt_keys
 attempt "the package lists - sudo apt update" sudo apt update -y --error-on=any
 attempt "the system update - sudo apt upgrade" sudo apt upgrade -y
-
-PACKAGES=(
-    apt-transport-https
-    atuin
-    bash-completion
-    bat
-    btop
-    bubblewrap
-    bzip2
-    build-essential
-    ca-certificates
-    cmake
-    curl
-    dconf-cli
-    desktop-file-utils
-    direnv
-    duf
-    entr
-    eza
-    fastfetch
-    fd-find
-    ffmpeg
-    fontconfig
-    fonts-jetbrains-mono
-    fzf
-    gimp
-    git
-    git-absorb
-    git-delta
-    git-lfs
-    gitleaks
-    glow
-    gnome-keyring
-    gnome-shell-extension-manager
-    gnome-shell-extensions
-    gnome-tweaks
-    gnupg
-    hyperfine
-    imagemagick
-    jq
-    just
-    libfontconfig1
-    libfreetype6
-    libfuse2t64
-    libicu-dev
-    libjpeg-turbo8
-    liblttng-ust1t64
-    libsecret-1-0
-    libsecret-1-dev
-    libssl3t64
-    libwayland-client0
-    libxcb-xfixes0
-    libxkbcommon0
-    libxkbcommon-x11-0
-    locales
-    lsb-release
-    lsof
-    mesa-utils
-    nano
-    ncdu
-    pgcli
-    pkg-config
-    postgresql-client
-    pre-commit
-    python3
-    python3-pip
-    python3-venv
-    ripgrep
-    rsync
-    shellcheck
-    shfmt
-    socat
-    sqlite3
-    tealdeer
-    tree
-    ubuntu-drivers-common
-    unzip
-    uuid-runtime
-    wget
-    wl-clipboard
-    xclip
-    xh
-    zoxide
-    zsh
-)
 
 # apt installs all of them or none: a single name it does not know, after a
 # package was renamed for example, would leave the machine without any. Then
 # they are installed one by one, and only what is really missing gets listed.
 install_packages() {
     local package missing=()
-    if sudo apt install -y "${PACKAGES[@]}"; then
+    if sudo apt install -y "${APT_PACKAGES[@]}"; then
         return
     fi
     log "Not all packages could be installed together - trying them one by one..."
-    for package in "${PACKAGES[@]}"; do
+    for package in "${APT_PACKAGES[@]}"; do
         if ! sudo apt install -y "$package"; then
             missing+=("$package")
         fi
@@ -321,15 +214,13 @@ step "Install Oh My Zsh and plugins"
 # The lines for .zshrc that follow need the file its installer creates. It
 # would also move an existing one aside, so nothing is written to it before.
 install_oh_my_zsh() {
-    if [ -d "$HOME/.oh-my-zsh" ]; then
+    # The file, not the directory: without it, the installer reports what is
+    # wrong with the directory.
+    if [ -f "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]; then
         log "Oh My Zsh is already installed at $HOME/.oh-my-zsh. Skipping installation."
     else
         log "Installing Oh My Zsh..."
-        # Downloaded into a variable first: a failed substitution inside a
-        # command argument does not trip set -e, and sh -c "" would "succeed"
-        # silently.
-        OMZ_INSTALLER="$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
-        sh -c "$OMZ_INSTALLER" "" --unattended
+        run_installer sh https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh --unattended
     fi
 }
 attempt "Oh My Zsh" install_oh_my_zsh
@@ -364,9 +255,9 @@ clone_zsh_plugin() {
     log "Installing $name..."
     git clone "$url" "$ZSH_CUSTOM_PLUGINS/$name"
 }
-attempt "zsh-autosuggestions" clone_zsh_plugin zsh-autosuggestions https://github.com/zsh-users/zsh-autosuggestions
-attempt "zsh-syntax-highlighting" clone_zsh_plugin zsh-syntax-highlighting https://github.com/zsh-users/zsh-syntax-highlighting.git
-attempt "fzf-tab" clone_zsh_plugin fzf-tab https://github.com/Aloxaf/fzf-tab
+for entry in "${ZSH_PLUGINS[@]}"; do
+    attempt "${entry%%|*}" clone_zsh_plugin "${entry%%|*}" "${entry#*|}"
+done
 
 # Update .zshrc to enable plugins. fzf-tab has to come before the two others,
 # which wrap the keys it binds.
@@ -382,9 +273,9 @@ enable_zsh_plugins() {
     # of trusting it: read the entries between the parentheses of the active
     # plugins= line and check each plugin is one of them. A mention in a
     # comment does not count, which is why this does not grep the whole file.
-    ZSH_PLUGINS="$(sed -n 's/^plugins=(\([^)]*\)).*/\1/p' ~/.zshrc)"
-    for plugin in fzf-tab zsh-autosuggestions zsh-syntax-highlighting; do
-        if [[ " $ZSH_PLUGINS " == *" $plugin "* ]]; then
+    enabled="$(sed -n 's/^plugins=(\([^)]*\)).*/\1/p' ~/.zshrc)"
+    for plugin in "${ZSH_PLUGINS[@]%%|*}"; do
+        if [[ " $enabled " == *" $plugin "* ]]; then
             log "$plugin is enabled in .zshrc."
         else
             log "Could not enable $plugin."
@@ -393,119 +284,6 @@ enable_zsh_plugins() {
     done
 }
 attempt "the Zsh plugins in .zshrc" enable_zsh_plugins
-
-# -----------------------------------------------------------------------------
-# Configure fzf-tab
-# -----------------------------------------------------------------------------
-# Tab completion in fzf: type to filter the suggestions, with a preview of the
-# directory when completing cd or z. Oh My Zsh turns on zsh's own completion
-# menu, which would come up first, with a style of the same precision as the
-# one here; so these lines have to be below it. The [%d] names the groups.
-configure_fzf_tab() {
-    step "Configure fzf-tab"
-    need "$HOME/.zshrc"
-    if grep -qF 'fzf-tab:complete' ~/.zshrc; then
-        log "fzf-tab is already configured in .zshrc."
-    else
-        cat >> ~/.zshrc << 'EOF'
-
-# fzf-tab: Tab completion in fzf
-zstyle ':completion:*:*:*:*:*' menu no
-zstyle ':completion:*:descriptions' format '[%d]'
-zstyle ':fzf-tab:complete:(cd|z):*' fzf-preview 'eza -1 --icons=always --color=always $realpath'
-EOF
-        log "Configured fzf-tab in .zshrc."
-    fi
-}
-attempt "the fzf-tab settings in .zshrc" configure_fzf_tab
-
-# -----------------------------------------------------------------------------
-# Alias l, lf and ld to eza
-# -----------------------------------------------------------------------------
-# eza (installed above) replaces the ls behind Oh My Zsh's l alias: icons and
-# colours whether or not the output is a terminal, file names as clickable
-# hyperlinks, and ISO timestamps. lf lists only files and ld only
-# directories. Appended after the Oh My Zsh block, so l overrides the alias
-# Oh My Zsh defines.
-add_shell_aliases() {
-    step "Configure the shell aliases"
-    need "$HOME/.zshrc"
-    log "Aliasing l, lf and ld to eza in .zshrc..."
-    EZA_OPTS="--icons=always -la --color=always --hyperlink --time-style long-iso"
-    EZA_ALIASES=(
-        "l=$EZA_OPTS"
-        "lf=$EZA_OPTS --only-files"
-        "ld=$EZA_OPTS --only-dirs"
-    )
-    for entry in "${EZA_ALIASES[@]}"; do
-        name="${entry%%=*}"
-        if ! grep -q "^alias $name=" ~/.zshrc; then
-            echo "alias $name='eza ${entry#*=}'" >> ~/.zshrc
-            log "Added $name alias to .zshrc."
-        else
-            log "$name alias already exists in .zshrc."
-        fi
-    done
-
-    # cls: muscle memory from the Windows command line.
-    log "Aliasing cls to clear in .zshrc..."
-    if ! grep -q "^alias cls=" ~/.zshrc; then
-        echo "alias cls='clear'" >> ~/.zshrc
-        log "Added cls alias to .zshrc."
-    else
-        log "cls alias already exists in .zshrc."
-    fi
-}
-attempt "the aliases in .zshrc" add_shell_aliases
-
-# -----------------------------------------------------------------------------
-# Configure the fzf key bindings
-# -----------------------------------------------------------------------------
-# fzf is installed above but binds nothing on its own - the package ships the
-# integration and leaves enabling it to the user, so without this Ctrl-T (put a
-# file path on the command line) and Alt-C (cd into a subdirectory) do nothing.
-#
-# This block is deliberately written to .zshrc BEFORE the atuin one below.
-# "fzf --zsh" also binds Ctrl-R to fzf's own history search, and the later of
-# the two bindings wins - so with the order reversed, fzf would quietly take
-# Ctrl-R back off atuin. Keep these two sections in this order.
-#
-# The commands are pointed at fd rather than fzf's default find walk, which
-# means .gitignore is respected and .git is skipped, and the previews use bat
-# and eza. All three are installed above; fd and bat are reached through the
-# shims further down, which is why nothing here calls fdfind or batcat.
-bind_fzf_keys() {
-    step "Configure the fzf key bindings"
-    need "$HOME/.zshrc"
-    need fzf
-    log "Configuring the fzf key bindings..."
-
-    # "fzf --zsh" prints the integration; it exists from fzf 0.48 on. Checked
-    # rather than assumed, because a .zshrc line calling a flag the local fzf
-    # does not know would print an error on every single shell start.
-    if ! fzf --zsh > /dev/null 2>&1; then
-        log "  This fzf does not support 'fzf --zsh' - skipping the key bindings."
-    elif grep -qxF 'source <(fzf --zsh)' ~/.zshrc; then
-        log "  The fzf key bindings are already in .zshrc."
-    else
-        # A quoted heredoc, not the line-by-line loop used elsewhere in this
-        # script: these lines nest single inside double quotes, which survives
-        # verbatim here and would need escaping anywhere else.
-        cat >> ~/.zshrc << 'EOF'
-
-# fzf: Ctrl-T inserts a file path, Alt-C changes directory. Ctrl-R belongs to
-# atuin, bound below this line.
-export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git'
-export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
-export FZF_CTRL_T_OPTS="--preview 'bat -n --color=always {}'"
-export FZF_ALT_C_COMMAND='fd --type d --hidden --exclude .git'
-export FZF_ALT_C_OPTS="--preview 'eza --icons=always -la --color=always {}'"
-source <(fzf --zsh)
-EOF
-        log "  Added the fzf key bindings to .zshrc."
-    fi
-}
-attempt "the fzf key bindings" bind_fzf_keys
 
 # -----------------------------------------------------------------------------
 # Configure atuin as the Ctrl-R shell history
@@ -520,7 +298,6 @@ attempt "the fzf key bindings" bind_fzf_keys
 # contacts a server, and the database never leaves the machine.
 configure_atuin() {
     step "Configure atuin as the Ctrl-R shell history"
-    need "$HOME/.zshrc"
     need atuin
     log "Configuring atuin..."
 
@@ -555,7 +332,7 @@ EOF
         log "  $ATUIN_CONFIG_DIR/config.toml already exists. Keeping it."
     fi
 
-    # Imported before the shell integration is in place, so the existing
+    # Imported before the shells load atuin, so the existing
     # history is already searchable the first time Ctrl-R is pressed. Only on
     # the first run: an import is not idempotent, so running it again would
     # duplicate every entry. "atuin import auto" is deliberately not used - it
@@ -572,141 +349,32 @@ EOF
         log "  The atuin database already exists - not importing again."
     fi
 
-    # Appended after the Oh My Zsh block for the same reason the eza aliases
-    # are: the init binds Ctrl-R, and anything Oh My Zsh binds has to be in
-    # place first.
-    #
-    # --disable-up-arrow keeps the arrow key on plain "previous command" and
-    # leaves atuin on Ctrl-R alone. Drop the flag to have the arrow open atuin
-    # too, filtered to the current directory.
-    #
-    # The line has to come AFTER the fzf block, whose "fzf --zsh" also binds
-    # Ctrl-R - see the fzf section. On a .zshrc from before that block existed
-    # the atuin line is already there and the block has just been appended
-    # below it, so the line is moved: deleted where it is and appended again at
-    # the end.
-    # shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
-    ATUIN_INIT='eval "$(atuin init zsh --disable-up-arrow)"'
-    # The line numbers are empty when a line is absent; the || true keeps the
-    # grep's exit status 1 from stopping the script.
-    ATUIN_LINE="$(grep -nxF "$ATUIN_INIT" ~/.zshrc | cut -d: -f1 | tail -1 || true)"
-    FZF_LINE="$(grep -nxF 'source <(fzf --zsh)' ~/.zshrc | cut -d: -f1 | tail -1 || true)"
-    if [ -z "$ATUIN_LINE" ]; then
-        echo "$ATUIN_INIT" >> ~/.zshrc
-        log "  Added the atuin init to .zshrc."
-    elif [ -n "$FZF_LINE" ] && [ "$ATUIN_LINE" -lt "$FZF_LINE" ]; then
-        grep -vxF "$ATUIN_INIT" ~/.zshrc > ~/.zshrc.setup-00
-        echo "$ATUIN_INIT" >> ~/.zshrc.setup-00
-        mv ~/.zshrc.setup-00 ~/.zshrc
-        log "  Moved the atuin init below the fzf key bindings in .zshrc."
-    else
-        log "  The atuin init is already in .zshrc."
-    fi
-
     atuin --version
 }
 attempt "atuin" configure_atuin
 
 # -----------------------------------------------------------------------------
-# Configure zoxide as the z directory jumper
+# Set up Zsh and Bash
 # -----------------------------------------------------------------------------
-# zoxide (installed above) learns the directories that are actually visited and
-# adds "z", which jumps to the best match for a fragment of a path - "z herdr"
-# rather than the full path to it - and "zi", which picks one interactively
-# through fzf, installed above. cd is left alone, so nothing that already works
-# changes; pass --cmd cd below to have z take cd over entirely.
+# Everything the two need is in config/shell, with the reasons; common.sh's
+# install_shell_config copies it and has the shells read it. That includes what
+# setup-01-devtools.sh installs: a line for a program that is not there yet
+# does nothing.
 #
-# Appended after the Oh My Zsh block like the entries above, and for one extra
-# reason: the init defines completions, and compinit - which oh-my-zsh.sh runs
-# - has to have gone first for them to register.
-configure_zoxide() {
-    step "Configure zoxide as the z directory jumper"
-    need "$HOME/.zshrc"
-    need zoxide
-    log "Configuring zoxide..."
-
-    # shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
-    ZOXIDE_INIT='eval "$(zoxide init zsh)"'
-    if ! grep -qxF "$ZOXIDE_INIT" ~/.zshrc; then
-        echo "$ZOXIDE_INIT" >> ~/.zshrc
-        log "  Added the zoxide init to .zshrc."
-    else
-        log "  The zoxide init is already in .zshrc."
-    fi
-
-    zoxide --version
-}
-attempt "zoxide" configure_zoxide
-
-# -----------------------------------------------------------------------------
-# Hook direnv into the shell
-# -----------------------------------------------------------------------------
-# direnv (installed above) loads and unloads environment variables per
-# directory from an .envrc file, which is what keeps per-project settings out
-# of .zshrc now that nvm, uv and ~/.dotnet all live on this machine. An .envrc
-# does nothing until it is allowed once with "direnv allow", so a repository
+# zoxide learns the directories that are actually visited: "z herdr" jumps to
+# the best match, "zi" asks. cd is left alone. direnv loads the variables of a
+# project from its .envrc, but only after "direnv allow", so a repository
 # cloned from anywhere cannot change the environment behind one's back.
-#
-# The hook goes last of the four appended to .zshrc. Its own position among
-# them does not actually matter - it registers a precmd and a chpwd hook, and
-# zsh runs every function registered on those, so it composes with the zoxide
-# hook above rather than replacing it. Verified: after "z somewhere", direnv
-# loads that directory's .envrc.
-#
-# direnv announces every load and unload on stderr, which gets noisy when z is
-# how one moves around. Add DIRENV_LOG_FORMAT="" to .zshrc to silence it.
-hook_direnv() {
-    step "Hook direnv into the shell"
-    need "$HOME/.zshrc"
-    need direnv
-    log "Hooking direnv into the shell..."
-
-    # shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
-    DIRENV_HOOK='eval "$(direnv hook zsh)"'
-    if ! grep -qxF "$DIRENV_HOOK" ~/.zshrc; then
-        echo "$DIRENV_HOOK" >> ~/.zshrc
-        log "  Added the direnv hook to .zshrc."
-    else
-        log "  The direnv hook is already in .zshrc."
-    fi
-
-    direnv --version
-}
-attempt "direnv" hook_direnv
+step "Set up Zsh and Bash"
+attempt "the settings of Zsh and Bash" install_shell_config "$SETUP_DIR"
 
 # -----------------------------------------------------------------------------
 # Install Nerd Fonts
 # -----------------------------------------------------------------------------
-# Two fonts from the Nerd Fonts release:
-#
-# - MesloLGM Nerd Font Mono, the terminal face alacritty.toml uses. The Nerd
-#   Font glyphs are patched into the font itself, so the terminal needs no
-#   fallback for them. Only the four LGM Mono faces are taken out of the
-#   Meslo.zip: the whole archive is 72 faces (LGS/LGM/LGL line heights, in the
-#   Mono, proportional-icon and Propo variants) and over 100 MB.
-# - The symbol-only patch, which supplies the same icons as a fallback for
-#   everything that renders text in some other font - fonts-jetbrains-mono
-#   (installed above) in the editors, for one.
+# The font of the terminal, and the icons for programs with another font. Which
+# files, and why, is in lists.sh. update-all.sh offers new releases.
 step "Install Nerd Fonts"
-NERD_FONTS_RELEASE="https://github.com/ryanoasis/nerd-fonts/releases/latest/download"
-
-# Each archive is removed as soon as it is unpacked rather than left to the
-# exit cleanup: this script ends in a reboot, which never runs that, and the
-# Meslo one alone is over 100 MB.
-# Called with the archive, the directory for the fonts and which files to take.
-install_nerd_font() {
-    local archive="$1" dir="$HOME/.local/share/fonts/$2"
-    shift 2
-    need unzip
-    log "Installing $archive..."
-    mkdir -p "$dir"
-    curl -fsSL -o "$TMP_DIR/$archive" "$NERD_FONTS_RELEASE/$archive"
-    unzip -oq "$TMP_DIR/$archive" "$@" -d "$dir"
-    rm -f "$TMP_DIR/$archive"
-    fc-cache -f "$HOME/.local/share/fonts" > /dev/null
-}
-attempt "MesloLGM Nerd Font Mono" install_nerd_font Meslo.zip MesloLGMNerdFontMono 'MesloLGMNerdFontMono-*.ttf'
-attempt "the Nerd Font symbols" install_nerd_font NerdFontsSymbolsOnly.zip SymbolsNerdFont
+install_nerd_fonts
 
 # -----------------------------------------------------------------------------
 # Install the fd and bat shims
@@ -715,8 +383,8 @@ attempt "the Nerd Font symbols" install_nerd_font NerdFontsSymbolsOnly.zip Symbo
 # as batcat, in each case to keep clear of an unrelated package that already
 # owned the short name - while the tooling that drives them (LazyVim, fzf
 # previews, the documentation of either project) looks for the short name. So
-# each gets a symlink under ~/.local/bin, which is on PATH from the entry
-# further down.
+# each gets a symlink under ~/.local/bin, which config/shell/env.sh puts on
+# PATH.
 #
 # bat itself is the syntax-highlighting, git-aware pager cat never was. It is
 # deliberately NOT aliased over cat: only interactive zsh would see such an
@@ -736,37 +404,6 @@ link_shim() {
 }
 attempt "the fd command" link_shim fd fdfind
 attempt "the bat command" link_shim bat batcat
-
-# Matched as the exact line: the Oh My Zsh template already mentions
-# $HOME/.local/bin in a commented-out example, which a looser grep would take
-# for the real thing. setup-01-devtools.sh relies on this entry for everything
-# it puts in ~/.local/bin (nvim, orca-ide, uv, ruff, claude, herdr), and
-# setup-06-configs.sh for the file-picker.
-add_local_bin_to_path() {
-    need "$HOME/.zshrc"
-    # shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
-    if ! grep -qxF 'export PATH="$HOME/.local/bin:$PATH"' ~/.zshrc; then
-        echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
-    fi
-}
-attempt "the PATH entry for .local/bin in .zshrc" add_local_bin_to_path
-
-# -----------------------------------------------------------------------------
-# Show man pages with bat
-# -----------------------------------------------------------------------------
-# man hands its output to the program in MANPAGER. bat colours the headings and
-# options; it understands the bold and underline that man itself puts in.
-show_man_with_bat() {
-    step "Show man pages with bat"
-    need "$HOME/.zshrc"
-    if ! grep -qxF "export MANPAGER='bat -plman'" ~/.zshrc; then
-        echo "export MANPAGER='bat -plman'" >> ~/.zshrc
-        log "Set bat as the viewer for man pages in .zshrc."
-    else
-        log "bat is already the viewer for man pages in .zshrc."
-    fi
-}
-attempt "man pages in bat" show_man_with_bat
 
 # -----------------------------------------------------------------------------
 # Download the tldr pages
