@@ -198,7 +198,8 @@ fi
 # matches is not searched for more.
 BACKUP_DIRS=()
 for dir in "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_DATA_HOME:-$HOME/.local/share}" \
-    "${XDG_STATE_HOME:-$HOME/.local/state}" "${XDG_CACHE_HOME:-$HOME/.cache}" "$HOME/.local/bin"; do
+    "${XDG_STATE_HOME:-$HOME/.local/state}" "${XDG_CACHE_HOME:-$HOME/.cache}" "$HOME/.local/bin" \
+    "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; do
     if [ -d "$dir" ]; then
         BACKUP_DIRS+=("$dir")
     fi

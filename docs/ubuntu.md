@@ -113,6 +113,18 @@ The language servers of Neovim run on the machine and only see libraries on its 
 
 VS Code avoids the question with its Dev Containers extension, which works entirely inside the container. From a terminal, and for the agents, `devcontainer up` and `devcontainer exec` use the same `devcontainer.json`.
 
+## The sandbox of the agents
+
+Claude Code and Codex run their shell commands in a sandbox: these can write only to the project and a few caches, and need your permission to reach the network. That catches mistakes, but it is no protection from a malicious repository.
+
+Docker does not work in the sandbox of Claude Code, so it asks each time. That is intended: whoever may use Docker is as good as root. To have Compose always run outside the sandbox in one project, where only the usual permissions apply, add this to its `.claude/settings.local.json`:
+
+```json
+{ "sandbox": { "excludedCommands": ["docker compose *"] } }
+```
+
+`/sandbox` in Claude Code turns it off for one project. With `"enabled": false` in `~/.claude/settings.json` it stays off everywhere, also after `setup-agents.sh` runs again.
+
 ## If something goes wrong
 
 - **A script stopped:** fix what it reports and run it again. It is safe to repeat.
@@ -138,5 +150,5 @@ The comments at the top of each script describe in detail what it does and why.
 | `setup-06-configs.sh` | Deploys `config/`: Alacritty, herdr, lazygit, GNOME settings and the dock; makes Chrome the default browser |
 | `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS; asks whether to log in to GitHub |
 | `setup-08-azure.sh` | Asks whether to log in to Azure |
-| `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode; can be repeated at any time |
+| `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, and the sandbox of Claude Code; can be repeated at any time |
 | `update-sys.sh`, `update-all.sh`, `clean-tmp.sh` | See [Updating](updating.md) |

@@ -9,6 +9,7 @@ set -euo pipefail
 # - Installs agent skills for Claude Code, Codex and OpenCode at once
 # - Installs the herdr integrations of the three, so that herdr reopens their
 #   conversations after a restart
+# - Turns on the sandbox of Claude Code, and checks that sandboxes work here
 # - Says which of the two agents still needs a login
 #
 # Not part of the numbered sequence: it can be run at any time after
@@ -154,6 +155,57 @@ for agent in claude codex opencode; do
 done
 
 log "Claude Code plugins, agent skills and herdr integrations installed successfully!"
+
+# -----------------------------------------------------------------------------
+# Turn on the sandbox of Claude Code
+# -----------------------------------------------------------------------------
+# In it, the shell commands of Claude can only write to the project and to the
+# package caches named in config/claude/settings.json, and ask before they
+# reach a new host. It catches mistakes; it is no protection from a malicious
+# repository. Codex has a sandbox of its own, which is on by default.
+#
+# Docker is left out on purpose. Whoever may use it is as good as root, since a
+# container can mount the whole disk. In the sandbox it does not work, so
+# Claude asks to run such a command outside. To be asked less often in one
+# project, add "docker compose *" to sandbox.excludedCommands in its settings.
+#
+# Only what is missing is added to the settings: a value that is there wins, so
+# "enabled": false stays. /sandbox in Claude Code changes it for one project.
+step "Turn on the sandbox of Claude Code"
+CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+CLAUDE_CURRENT='{}'
+if [ -s "$CLAUDE_SETTINGS" ]; then
+    CLAUDE_CURRENT="$(cat "$CLAUDE_SETTINGS")"
+fi
+if ! CLAUDE_MERGED="$(jq -n --slurpfile new "$SETUP_DIR/config/claude/settings.json" \
+    --argjson old "$CLAUDE_CURRENT" '$new[0] * $old' 2> /dev/null)"; then
+    log "$CLAUDE_SETTINGS is not valid JSON - leaving it alone."
+elif [ "$(jq -S . <<< "$CLAUDE_MERGED")" = "$(jq -S . <<< "$CLAUDE_CURRENT")" ]; then
+    log "$CLAUDE_SETTINGS already has these settings."
+else
+    if [ -s "$CLAUDE_SETTINGS" ]; then
+        CLAUDE_BACKUP="$CLAUDE_SETTINGS.bak-$(date +%Y%m%d%H%M%S)"
+        cp -p "$CLAUDE_SETTINGS" "$CLAUDE_BACKUP"
+        log "Backed up $CLAUDE_SETTINGS -> $CLAUDE_BACKUP"
+    fi
+    printf '%s\n' "$CLAUDE_MERGED" > "$CLAUDE_SETTINGS"
+    log "Added the sandbox to $CLAUDE_SETTINGS."
+fi
+
+# A folder that does not exist when Claude Code starts cannot be written to.
+mkdir -p "$HOME/.cache/uv" "$HOME/.npm/_cacache" "$HOME/.nuget/packages"
+
+# Without a working bubblewrap, Claude Code runs the commands without a sandbox
+# and only says so in /status. Ubuntu allows bubblewrap what it needs through a
+# profile in its apparmor package.
+if ! command -v bwrap > /dev/null 2>&1 || ! command -v socat > /dev/null 2>&1; then
+    log "The sandboxes do not work yet. Run: sudo apt install bubblewrap socat"
+elif ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net true; then
+    log "The sandboxes do not work: bubblewrap cannot start, see above."
+    log "Check that /etc/apparmor.d/bwrap-userns-restrict exists and is loaded."
+else
+    log "The sandboxes of Claude Code and Codex can start."
+fi
 
 # -----------------------------------------------------------------------------
 # Point out the missing logins

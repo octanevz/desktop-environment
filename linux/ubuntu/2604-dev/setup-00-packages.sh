@@ -88,6 +88,7 @@ sudo apt install -y \
     bash-completion \
     bat \
     btop \
+    bubblewrap \
     bzip2 \
     build-essential \
     ca-certificates \
@@ -151,6 +152,7 @@ sudo apt install -y \
     rsync \
     shellcheck \
     shfmt \
+    socat \
     sqlite3 \
     tealdeer \
     tree \

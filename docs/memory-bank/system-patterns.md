@@ -11,7 +11,7 @@ docs/                guides; docs/memory-bank/ is this memory
 linux/ubuntu/2604-dev/
   common.sh          shared functions, sourced by every script
   setup-00 … 08      numbered scripts, run in order
-  setup-agents.sh    agent plugins, skills and herdr integrations
+  setup-agents.sh    agent plugins, skills, herdr integrations, sandbox
   update-sys.sh      apt and snap
   update-all.sh      everything
   clean-tmp.sh       temporary files, download caches, Docker build cache
@@ -39,6 +39,7 @@ linux/debian/        the Debian scripts
 - **Mason tools are installed headlessly** by `config/nvim/mason-sync.lua`, because LazyVim does so only in an interactive session.
 - **`csharp-ls` instead of OmniSharp**, the same server Claude Code uses.
 - **herdr is the only terminal multiplexer** (2026-12-29): it does what tmux did here and knows the agents. Two tools for one job were not worth it.
+- **The sandbox of Claude Code is on** (2026-12-29), and Docker is left out of its exceptions: access to it amounts to root, so each use is confirmed. Codex has its own sandbox on by default, so nothing is configured for it. `setup-agents.sh` merges `config/claude/settings.json` into the settings; existing values win.
 - **Docker images are asked for once** in `setup-02-docker-images.sh` and once in `update-all.sh`.
 - **Docker logs** are limited in size.
 - **`clean-tmp` removes only what can be downloaded or built again**, and old files in `/tmp` and `/var/tmp`, through each tool's own command, and skips what is in use. `systemd-tmpfiles` cleans `/tmp` by age, because running programs keep files there. Images and volumes are never cleaned, except the volume Alacritty is built with.

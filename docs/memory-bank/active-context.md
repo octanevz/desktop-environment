@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **Sandbox of Claude Code** (2026-12-29): `setup-agents.sh` turns it on and checks that `bubblewrap` works. Docker stays outside of it and asks each time.
 - **`nbstripout` and `grype`** (2026-12-29): the first is installed and turned on per repository. The second runs from its image, see the cheatsheet, because its database takes 4 GB.
 - **Log files** (2026-12-29): the long scripts record each run in `~/.local/state/dev-workstation/logs/`.
 - **Docker commands of the scripts always act on this machine** (2026-12-29): `use_local_docker` in `common.sh`, whatever context is active.

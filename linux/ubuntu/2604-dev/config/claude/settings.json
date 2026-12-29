@@ -1,0 +1,12 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "filesystem": {
+      "allowWrite": [
+        "~/.cache/uv",
+        "~/.npm/_cacache",
+        "~/.nuget/packages"
+      ]
+    }
+  }
+}
