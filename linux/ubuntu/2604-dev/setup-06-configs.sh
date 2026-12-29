@@ -8,6 +8,7 @@ set -euo pipefail
 # - Installs the lazygit configuration, which shows diffs with delta
 # - Installs the file-picker helper herdr binds
 # - Makes Alacritty the default terminal (Ctrl+Alt+T, "Open in Terminal")
+# - Makes Chrome the default browser
 # - Applies the GNOME desktop settings from config/dconf/gnome-settings.ini
 # - Pins the installed applications to the GNOME dock
 # - Logs out, on Enter, so the shell loads the extensions of setup-05
@@ -174,6 +175,36 @@ if command -v xdg-terminal-exec > /dev/null 2>&1; then
 else
     log "  xdg-terminal-exec is not installed - the list is in place for when"
     log "  it is."
+fi
+
+# -----------------------------------------------------------------------------
+# Make Chrome the default browser
+# -----------------------------------------------------------------------------
+# The logins of GitHub, Azure and the agents open the default browser, which
+# on Ubuntu is Firefox. xdg-mime writes the choice to mimeapps.list, where
+# GNOME Settings keeps it too, and needs no desktop session for it.
+step "Make Chrome the default browser"
+BROWSER_TYPES=(x-scheme-handler/http x-scheme-handler/https text/html)
+if [ ! -f /usr/share/applications/google-chrome.desktop ]; then
+    log "Google Chrome is not installed - leaving the default browser alone."
+else
+    BROWSER_CHANGES=()
+    for type in "${BROWSER_TYPES[@]}"; do
+        if [ "$(xdg-mime query default "$type")" != "google-chrome.desktop" ]; then
+            BROWSER_CHANGES+=("$type")
+        fi
+    done
+    if [ ${#BROWSER_CHANGES[@]} -eq 0 ]; then
+        log "Chrome is the default browser already."
+    else
+        if [ -f "$CONFIG_HOME/mimeapps.list" ]; then
+            cp -p "$CONFIG_HOME/mimeapps.list" "$CONFIG_HOME/mimeapps.list.bak-$TIMESTAMP"
+            log "  Backed up mimeapps.list -> $CONFIG_HOME/mimeapps.list.bak-$TIMESTAMP"
+        fi
+        mkdir -p "$CONFIG_HOME"
+        xdg-mime default google-chrome.desktop "${BROWSER_CHANGES[@]}"
+        log "Links now open in Chrome."
+    fi
 fi
 
 # -----------------------------------------------------------------------------

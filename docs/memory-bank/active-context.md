@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **Chrome is the default browser** (2026-12-29), set by `setup-06-configs.sh`.
 - **Downloads are checked** (2026-12-29): `github_download` in `common.sh` compares the files from GitHub releases with their published SHA-256 digest.
 - **More inotify instances** (2026-12-29): 1024 instead of 128 per user ID, which containers share with the VM.
 - **More Git defaults** (2026-12-29): `rebase.autoSquash`, `rebase.updateRefs`, `commit.verbose` and `push.useForceIfIncludes`.
