@@ -16,6 +16,7 @@
 #   builds and clean-tmp.sh cleans up
 # - ask_yes_no and ask_docker_images: ask a yes/no question
 # - github_latest: prints the version of a repository's latest release
+# - github_download: downloads a file of a release and checks it
 # - install_github_tool: installs or updates one of the command line tools that
 #   come as a single binary from GitHub
 # - repair_aliases: corrects the aliases after the clone was moved
@@ -266,6 +267,40 @@ github_latest() {
     printf '%s\n' "${url#v}"
 }
 
+# Downloads a file of a GitHub release and compares it with the SHA-256 digest
+# published for it. Called with owner/name, the tag, the name of the file and
+# where to put it. This finds a damaged download, or one that was exchanged on
+# the way; not a release that was tampered with at its source.
+#
+# GitHub's API has the digests and refuses an address after 60 anonymous
+# requests in an hour. dive's releases have none, but a file with checksums.
+# Names are compared without regard to case, as GitHub does for downloads. A
+# file no digest can be found for is used all the same, which is said.
+github_download() {
+    local repo="$1" tag="$2" asset="$3" target="$4" wanted actual
+    curl -fsSL -o "$target" "https://github.com/$repo/releases/download/$tag/$asset"
+    wanted="$(curl -fsS "https://api.github.com/repos/$repo/releases/tags/$tag" 2> /dev/null |
+        jq -r --arg asset "$asset" '.assets[] | select((.name | ascii_downcase) == ($asset | ascii_downcase)) | .digest // empty' || true)"
+    wanted="${wanted#sha256:}"
+    if [ -z "$wanted" ]; then
+        wanted="$(curl -fsSL "https://github.com/$repo/releases/download/$tag/${asset%%_linux_*}_checksums.txt" 2> /dev/null |
+            awk -v asset="$asset" '$2 == asset { print $1 }' || true)"
+    fi
+    if [ -z "$wanted" ]; then
+        log "  No checksum could be read for $asset - using it unchecked."
+        return
+    fi
+    actual="$(sha256sum "$target" | cut -d' ' -f1)"
+    if [ "$actual" != "$wanted" ]; then
+        rm -f "$target"
+        echo "$asset does not match its checksum, so it was deleted. Try again later." >&2
+        echo "  expected $wanted" >&2
+        echo "  got      $actual" >&2
+        return 1
+    fi
+    log "  The checksum of $asset is correct."
+}
+
 # Installs the latest release of one of the tools below into /usr/local/bin, or
 # moves the one there to it. Called with the tool's name. Every one of them is
 # a single binary, on its own or in an archive, that neither apt nor the tool
@@ -280,7 +315,7 @@ github_latest() {
 install_github_tool() {
     local name="$1" target="/usr/local/bin/$1" repo asset latest installed
     case "$name" in
-        lazygit) repo=jesseduffield/lazygit asset=lazygit_%s_Linux_x86_64.tar.gz ;;
+        lazygit) repo=jesseduffield/lazygit asset=lazygit_%s_linux_x86_64.tar.gz ;;
         lazydocker) repo=jesseduffield/lazydocker asset=lazydocker_%s_Linux_x86_64.tar.gz ;;
         dive) repo=wagoodman/dive asset=dive_%s_linux_amd64.tar.gz ;;
         yq) repo=mikefarah/yq asset=yq_linux_amd64 ;;
@@ -301,7 +336,7 @@ install_github_tool() {
 
     log "Installing $name $latest (installed: ${installed:-none})..."
     asset="${asset//%s/$latest}"
-    curl -fsSL -o "$TMP_DIR/$asset" "https://github.com/$repo/releases/download/v$latest/$asset"
+    github_download "$repo" "v$latest" "$asset" "$TMP_DIR/$asset"
     mkdir -p "$TMP_DIR/github-tool"
     case "$asset" in
         *.tar.*) tar -C "$TMP_DIR/github-tool" -xf "$TMP_DIR/$asset" "$name" ;;
@@ -519,7 +554,7 @@ install_orca() {
 
     log "Installing Orca ADE $latest${installed:+ over $installed}..."
     tmp_dir
-    curl -fsSL -o "$TMP_DIR/$deb" "https://github.com/stablyai/orca/releases/download/v$latest/$deb"
+    github_download stablyai/orca "v$latest" "$deb" "$TMP_DIR/$deb"
     # Installed by path so apt pulls in the dependencies itself.
     sudo apt install -y "$TMP_DIR/$deb"
     rm -f "$TMP_DIR/$deb"

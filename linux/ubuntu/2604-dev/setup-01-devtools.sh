@@ -164,7 +164,7 @@ log "Installing Neovim (stable) from the official tarball..."
 NVIM_TARBALL="nvim-linux-x86_64.tar.gz"
 NVIM_PREFIX="/opt/nvim-linux-x86_64"
 
-curl -fsSL -o "$TMP_DIR/$NVIM_TARBALL" "https://github.com/neovim/neovim/releases/download/stable/$NVIM_TARBALL"
+github_download neovim/neovim stable "$NVIM_TARBALL" "$TMP_DIR/$NVIM_TARBALL"
 sudo rm -rf "$NVIM_PREFIX"
 sudo tar -C /opt -xzf "$TMP_DIR/$NVIM_TARBALL"
 rm -f "$TMP_DIR/$NVIM_TARBALL"
