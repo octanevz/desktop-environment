@@ -11,7 +11,7 @@ For AI agents and contributors: what is not obvious from the code. The comments 
 - **`update-all` updates everything** the scripts installed, or asks about it.
 - Somebody else can do the same setup with the guides, starting with the virtual machine.
 
-Out of scope: building Docker images (a separate project; `docs/suggestions-dev-containers.md` collects ideas for it, read it only for that), backups, VS Code extensions (Settings Sync does that), and machine learning libraries on the machine.
+Out of scope: building Docker images (a separate project), backups, VS Code extensions (Settings Sync does that), and machine learning libraries on the machine.
 
 ## Conventions of the Ubuntu scripts
 
