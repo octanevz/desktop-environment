@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **Dev Containers CLI** (2026-12-29): `devcontainer up` and `devcontainer exec` for the terminal and the agents, installed with the other npm packages.
 - **`update-all` says what is left to do** (2026-12-29): a reboot, or a newer Neovim or Alacritty.
 - **The locale check works** (2026-12-29): `setup-00-packages.sh` now names a missing locale; the old check always passed.
 - **Your own npm `allow-scripts` list is kept** (2026-12-29): `allow_npm_scripts` only adds OpenCode to it.

@@ -111,7 +111,7 @@ The language servers of Neovim run on the machine and only see libraries on its 
 - **C#:** projects for older .NET versions can be edited and built here, but only run in a container that has their version.
 - **Rust:** you get highlighting and crate versions. For everything else, run Neovim in a container that has `rust-analyzer`; the configuration turns the rest on by itself.
 
-VS Code avoids the question with its Dev Containers extension, which works entirely inside the container.
+VS Code avoids the question with its Dev Containers extension, which works entirely inside the container. From a terminal, and for the agents, `devcontainer up` and `devcontainer exec` use the same `devcontainer.json`.
 
 ## If something goes wrong
 

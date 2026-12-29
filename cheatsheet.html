@@ -1130,6 +1130,12 @@ const data = [
         ['Update on code changes', '`docker compose watch`', '# needs a develop: section in the compose file'],
         ['Show the final configuration', '`docker compose config`'],
       ]},
+      { title: 'Dev containers', label: 'devcontainer', rows: [
+        ["Start the project's container", '`devcontainer up --workspace-folder .`', '# reads .devcontainer/devcontainer.json, as VS Code does'],
+        ['Run a command in it', '`devcontainer exec --workspace-folder . pytest`'],
+        ['Rebuild after changing the file', '`devcontainer up --workspace-folder . --remove-existing-container`'],
+        ['Remove it', '', '$ docker rm -f $(docker ps -aq \\\n    --filter label=devcontainer.local_folder="$PWD")'],
+      ]},
       { title: 'Volumes and networks', label: 'data · names', rows: [
         ['Named volume', '`-v data:/path`'],
         ['List / remove volumes', '`docker volume ls` · `rm data`'],

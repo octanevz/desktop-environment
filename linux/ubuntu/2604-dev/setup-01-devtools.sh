@@ -19,7 +19,7 @@ set -euo pipefail
 # - Installs Node.js 26 using nvm
 # - Installs npm packages (Codex CLI, OpenCode, markdown-tree-parser,
 #   Prettier, markdownlint-cli2, the Pyright and TypeScript language
-#   servers)
+#   servers, the Dev Containers CLI)
 # - Installs uv (Python packages, projects and interpreters) and Ruff, the
 #   Python linter and formatter, with their Zsh completions
 # - Installs nbdime (readable diffs of Jupyter notebooks)
@@ -485,6 +485,10 @@ log "Node.js installation completed successfully!"
 # typescript) are the servers the pyright-lsp and typescript-lsp Claude Code
 # plugins from setup-agents.sh expect to find on PATH. TypeScript is held at
 # the major version common.sh names - see there.
+#
+# The Dev Containers CLI starts the container a project describes in its
+# devcontainer.json and runs commands in it, from a terminal or an agent; VS
+# Code uses the same file.
 step "Install npm packages"
 log "Installing the npm packages..."
 allow_npm_scripts
@@ -496,6 +500,7 @@ npm install -g \
     markdownlint-cli2 \
     pyright \
     typescript-language-server \
+    @devcontainers/cli \
     "$TYPESCRIPT_PACKAGE"
 
 # -----------------------------------------------------------------------------
