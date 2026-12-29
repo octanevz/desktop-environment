@@ -4,6 +4,7 @@ set -euo pipefail
 # =============================================================================
 # This script performs the following tasks:
 # - Installs Docker Engine and Containerd, with a size limit on container logs
+# - Raises the limit for file watchers (inotify)
 # - Installs Neovim, makes it the default editor of the shell, and installs
 #   the tree-sitter CLI
 # - Installs lazygit, lazydocker and dive
@@ -126,6 +127,26 @@ else
     dockerd --validate --config-file "$TMP_DIR/daemon.json"
     sudo install -D -o root -g root -m 644 "$TMP_DIR/daemon.json" "$DAEMON_JSON"
     rm -f "$TMP_DIR/daemon.json"
+fi
+
+# -----------------------------------------------------------------------------
+# Raise the limit for file watchers
+# -----------------------------------------------------------------------------
+# Every program that watches files for changes needs at least one inotify
+# instance: editors, .NET, the watch mode of bundlers and tests. Ubuntu allows
+# 128 per user ID, and a container whose user has the same ID as you draws on
+# the same 128. When they run out, the errors rarely name the cause: "too many
+# open files", or changes that go unnoticed. An instance costs next to nothing
+# until it is used. A limit that is higher already is left alone.
+step "Raise the limit for file watchers"
+INOTIFY_INSTANCES=1024
+if [ "$(sysctl -n fs.inotify.max_user_instances)" -ge "$INOTIFY_INSTANCES" ]; then
+    log "The limit is already $(sysctl -n fs.inotify.max_user_instances)."
+else
+    echo "fs.inotify.max_user_instances = $INOTIFY_INSTANCES" |
+        sudo tee /etc/sysctl.d/60-dev-workstation.conf > /dev/null
+    sudo sysctl -q -p /etc/sysctl.d/60-dev-workstation.conf
+    log "Raised the inotify instances per user to $INOTIFY_INSTANCES."
 fi
 
 # -----------------------------------------------------------------------------
