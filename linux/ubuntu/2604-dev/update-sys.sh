@@ -14,23 +14,27 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 sudo_keepalive
 
+# Ctrl+C ends the script. Without this, a command that handles it itself would
+# look like one that failed, and the next one would start.
+trap 'exit 130' INT
+
 # -----------------------------------------------------------------------------
 # Update the Ubuntu packages
 # -----------------------------------------------------------------------------
-# One statement per line: set -e ignores a failure anywhere but the last link
-# of an && chain, so a chain would exit 0 after a failed upgrade and
-# update-all.sh could not tell.
-#
 # apt update exits with 0 even when it could not reach a package source, and
 # the packages from there would silently stay old; --error-on=any makes that a
-# failure. It does not stop the script, because the sources that were reached
-# can still be updated: it is reported at the end, with an exit status of 1.
+# failure. The sources that were reached can still be updated, so the script
+# goes on. When the upgrade fails, the cleanup after it is skipped, but not the
+# snaps. What failed is listed at the end, with an exit status of 1, which
+# update-all.sh looks at.
+FAILED=()
+
 step "Update the Ubuntu packages"
-SOURCES_OK=1
-sudo apt update -y --error-on=any || SOURCES_OK=0
-sudo apt upgrade -y
-sudo apt autoremove -y
-sudo apt autoclean -y
+sudo apt update -y --error-on=any ||
+    FAILED+=("Not every package source could be read; packages from there may be out of date.")
+if ! { sudo apt upgrade -y && sudo apt autoremove -y && sudo apt autoclean -y; }; then
+    FAILED+=("The Ubuntu packages could not all be updated or cleaned up.")
+fi
 
 # -----------------------------------------------------------------------------
 # Refresh the snaps
@@ -38,12 +42,12 @@ sudo apt autoclean -y
 # Ubuntu ships parts of the desktop as snaps.
 step "Refresh the snaps"
 if command -v snap > /dev/null 2>&1; then
-    sudo snap refresh
+    sudo snap refresh || FAILED+=("The snaps could not all be refreshed.")
 fi
 
-if [ "$SOURCES_OK" = "0" ]; then
+if [ "${#FAILED[@]}" -gt 0 ]; then
     echo >&2
-    echo "Not every package source could be read - see the apt errors above. The" >&2
-    echo "packages from there may be out of date. Run this again later." >&2
+    printf '%s\n' "${FAILED[@]}" >&2
+    echo "The errors are further up. Run update-sys again to retry." >&2
     exit 1
 fi

@@ -8,7 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
-- **`update-all` carries on** (2026-12-29): every step runs in its own subshell through `run_step`; a failure ends only that step.
+- **`update-all` carries on** (2026-12-29): every step runs in its own subshell through `run_step`; a failure ends only that step. `update-sys` refreshes the snaps even when the upgrade fails.
 - **Orca skills from Orca** (2026-12-29): `orca-ide skills install` instead of the skills CLI, whose copies Orca does not update; only `find-skills` still comes through npx.
 - **No login needed for `setup-agents.sh`** (2026-12-29): plugins, skills and integrations install without an account; a missing login is only pointed out at the end.
 - **Honest updates** (2026-12-29): `update-all` lists what failed and exits with 1; every `apt update` fails when a package source cannot be reached.
