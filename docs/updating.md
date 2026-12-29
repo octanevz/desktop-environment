@@ -13,10 +13,12 @@ When something cannot be updated, `update-all` carries on with the rest and list
 
 After moving or renaming the clone, start `./update-all.sh` once from its new folder. It corrects the aliases; open a new terminal afterwards.
 
+At the end it also says whether Ubuntu needs a reboot and whether a newer Neovim or Alacritty is out.
+
 Three things are left out on purpose:
 
 - **Neovim:** run `setup-01-devtools.sh --force`.
-- **Alacritty:** raise `ALACRITTY_VERSION` in `setup-03-alacritty.sh` and run it with `--force`.
+- **Alacritty:** run `ALACRITTY_VERSION=v<version> ./setup-03-alacritty.sh --force`, or raise the version in the script.
 - **Nerd Fonts:** they stay as installed.
 
 If a Neovim plugin breaks after an update, copy `~/.local/state/dev-workstation/lazyvim/lazy-lock.json.previous` over `~/.config/nvim/lazy-lock.json` and run `:Lazy restore` in Neovim.

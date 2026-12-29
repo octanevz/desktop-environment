@@ -26,6 +26,7 @@ set -euo pipefail
 #   never lag the version just installed
 # - Pulls the Docker images of setup-02-docker-images.sh, if the answer was yes
 # - Shows the disk space Docker uses
+# - Says whether a reboot is needed and a newer Neovim or Alacritty is out
 # - Lists what could not be updated, and then exits with 1. A step that fails
 #   does not keep the others from running
 #
@@ -555,6 +556,37 @@ if docker system df; then
     log "(untagged images), docker container prune (stopped containers)."
 else
     log "Could not ask Docker - is it running?"
+fi
+
+# -----------------------------------------------------------------------------
+# Say what else is left to do
+# -----------------------------------------------------------------------------
+# Neovim and Alacritty are not updated here, and nothing else would mention a
+# new release of them. The reboot is what Ubuntu itself asks for, after a new
+# kernel for example. Only shown, and a check that fails is just said.
+say_if_newer() {
+    local name=$1 installed=$2 repo=$3 hint=$4 latest
+    if [ -z "$installed" ]; then
+        return
+    fi
+    if ! latest="$(github_latest "$repo")"; then
+        log "Could not check for a newer $name."
+    elif dpkg --compare-versions "$installed" lt "$latest"; then
+        log "$name $latest is out, installed is $installed. To update it:"
+        log "  $hint"
+    else
+        log "$name $installed is up to date."
+    fi
+}
+step "Say what else is left to do"
+say_if_newer Neovim "$("$HOME/.local/bin/nvim" --version 2> /dev/null | sed -n '1s/^NVIM v//p' || true)" \
+    neovim/neovim "setup-01-devtools.sh --force"
+say_if_newer Alacritty "$(/usr/local/bin/alacritty --version 2> /dev/null | awk '{ print $2 }' || true)" \
+    alacritty/alacritty "ALACRITTY_VERSION=v<version> setup-03-alacritty.sh --force"
+if [ -e /run/reboot-required ]; then
+    log "Ubuntu needs a reboot to finish its updates."
+else
+    log "No reboot is needed."
 fi
 
 # Exits with 1, so that whatever runs this can tell as well.

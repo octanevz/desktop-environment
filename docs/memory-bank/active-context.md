@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **`update-all` says what is left to do** (2026-12-29): a reboot, or a newer Neovim or Alacritty.
 - **The locale check works** (2026-12-29): `setup-00-packages.sh` now names a missing locale; the old check always passed.
 - **Your own npm `allow-scripts` list is kept** (2026-12-29): `allow_npm_scripts` only adds OpenCode to it.
 - **One function for the GitHub tools** (2026-12-29): `install_github_tool` in `common.sh` replaces the copied code for seven tools.
