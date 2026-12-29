@@ -32,6 +32,8 @@ If a Neovim plugin breaks after an update, copy `~/.local/state/dev-workstation/
 - the Rust toolchain and build files Alacritty was built with
 - the Docker build cache, if you say yes at the start; the next image builds take longer afterwards
 
+At the end it lists old Node.js versions and the backups the setup scripts made, with their sizes. It does not delete these.
+
 Docker images, containers, your other volumes, the trash and your project files are not touched. Your own files in `/tmp` and `/var/tmp` are not downloaded again, so keep nothing there that you still need.
 
 ## Debian

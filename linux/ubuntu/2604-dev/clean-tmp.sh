@@ -9,6 +9,7 @@ set -euo pipefail
 # - Empties the download caches of apt, nvm, npm and uv
 # - Removes what building Alacritty left behind
 # - Removes the Docker build cache, if the answer was yes
+# - Lists old Node.js versions and the backups of the setup scripts
 # - Shows the free disk space before and after
 #
 # What it removes is downloaded or built again when it is needed - except your
@@ -170,6 +171,50 @@ elif [ -n "$DOCKER_CACHE" ] && [ "$DOCKER_CACHE" != "0B" ]; then
     log "Left alone ($DOCKER_CACHE)."
 else
     log "Nothing to remove, or Docker cannot be reached."
+fi
+
+# -----------------------------------------------------------------------------
+# Show what else could go
+# -----------------------------------------------------------------------------
+# Only listed, with the sizes: the Node.js versions a newer one has replaced,
+# which terminals that are still open may be running, and the copies the setup
+# scripts made of what they replaced, among them whole Neovim directories.
+step "Show what else could go"
+NODE_DEFAULT="$(cat "$NVM_DIR/alias/default" 2> /dev/null || true)"
+OLD_NODES=()
+for dir in "$NVM_DIR"/versions/node/v*; do
+    if [ -d "$dir" ] && [ "${dir##*/}" != "$NODE_DEFAULT" ]; then
+        OLD_NODES+=("$dir")
+    fi
+done
+if [ ${#OLD_NODES[@]} -gt 0 ]; then
+    log "Node.js versions that are not the default ($NODE_DEFAULT):"
+    du -sh "${OLD_NODES[@]}"
+    log "To remove one: nvm uninstall <version>"
+    echo
+fi
+
+# The timestamp of 14 digits is what the scripts append. A directory that
+# matches is not searched for more.
+BACKUP_DIRS=()
+for dir in "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_DATA_HOME:-$HOME/.local/share}" \
+    "${XDG_STATE_HOME:-$HOME/.local/state}" "${XDG_CACHE_HOME:-$HOME/.cache}" "$HOME/.local/bin"; do
+    if [ -d "$dir" ]; then
+        BACKUP_DIRS+=("$dir")
+    fi
+done
+BACKUPS=()
+if [ ${#BACKUP_DIRS[@]} -gt 0 ]; then
+    readarray -d '' BACKUPS < <(find "${BACKUP_DIRS[@]}" -maxdepth 3 -regextype posix-extended \
+        -regex '.*\.bak-[0-9]{14}' -print0 -prune 2> /dev/null)
+fi
+if [ ${#BACKUPS[@]} -gt 0 ]; then
+    log "Backups of what the setup scripts replaced:"
+    du -sh "${BACKUPS[@]}" | sort -h
+    log "Delete those you no longer need by hand."
+fi
+if [ ${#OLD_NODES[@]} -eq 0 ] && [ ${#BACKUPS[@]} -eq 0 ]; then
+    log "No old Node.js versions and no backups found."
 fi
 
 log "Free disk space: $FREE_BEFORE before, $(free_space) now."
