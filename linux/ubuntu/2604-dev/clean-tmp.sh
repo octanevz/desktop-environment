@@ -28,6 +28,7 @@ TMP_MAX_AGE="3d"
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+use_local_docker
 
 # -----------------------------------------------------------------------------
 # Ask about the Docker build cache

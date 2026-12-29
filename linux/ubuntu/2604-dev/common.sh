@@ -15,6 +15,7 @@
 # - ALACRITTY_SRC and ALACRITTY_CACHE_VOLUME, where setup-03-alacritty.sh
 #   builds and clean-tmp.sh cleans up
 # - ask_yes_no and ask_docker_images: ask a yes/no question
+# - use_local_docker: keeps docker commands off a remote machine
 # - github_latest: prints the version of a repository's latest release
 # - github_download: downloads a file of a release and checks it
 # - install_github_tool: installs or updates one of the command line tools that
@@ -224,6 +225,15 @@ tmp_dir() {
     if [ -z "$TMP_DIR" ]; then
         TMP_DIR="$(mktemp -d)"
     fi
+}
+
+# Makes the docker commands that follow act on this machine, whatever context
+# was selected with "docker context use" or DOCKER_HOST. On a remote one, a
+# build would not find the source tree, the images would land over there, and
+# the cleanup would hit the other machine.
+use_local_docker() {
+    unset DOCKER_HOST
+    export DOCKER_CONTEXT=default
 }
 
 # setup-01-devtools.sh writes aliases for three of the scripts to .zshrc, with

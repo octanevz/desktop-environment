@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **Docker commands of the scripts always act on this machine** (2026-12-29): `use_local_docker` in `common.sh`, whatever context is active.
 - **`fzf-tab`** (2026-12-29): Tab completion opens in `fzf`; `update-all` pulls it with the other Zsh plugins.
 - **New small tools** (2026-12-29): `pgcli`, `xh`; man pages open in `bat`.
 - **Chrome is the default browser** (2026-12-29), set by `setup-06-configs.sh`.

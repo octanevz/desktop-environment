@@ -53,6 +53,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 # --force (or FORCE=1), parsed by setup_begin, also means: rebuild and
 # reinstall even when the installed version already matches.
 setup_begin "$@"
+use_local_docker
 sudo_keepalive
 
 # -----------------------------------------------------------------------------
