@@ -25,7 +25,8 @@ set -euo pipefail
 #   never lag the version just installed
 # - Pulls the Docker images of setup-02-docker-images.sh, if the answer was yes
 # - Shows the disk space Docker uses
-# - Lists what could not be updated, and then exits with 1
+# - Lists what could not be updated, and then exits with 1. A step that fails
+#   does not keep the others from running
 #
 # Set PULL_DOCKER_IMAGES=1 or 0 to answer the Docker question beforehand. With
 # no terminal to ask on and the variable unset, the images are left alone.
@@ -62,7 +63,7 @@ sudo_keepalive
 # pointing elsewhere would have it prune one tree and install into another.
 # ~/.dotnet goes first on PATH, as setup-01-devtools.sh puts it - see there:
 # an apt dotnet-host or runtime would otherwise own "dotnet", find no SDK
-# and end this script at "dotnet --version".
+# and fail at "dotnet --version".
 # NVM_DIR is pinned the same way, to the directory setup-01-devtools.sh
 # told the installer to use. Sourcing nvm.sh keeps whatever Node.js version
 # is already active in the calling shell - an "nvm use 22" for some project,
@@ -74,7 +75,7 @@ sudo_keepalive
 # The script runs from /. Some of the tools updated below take settings from
 # the directory they are started in and its parents: dotnet obeys a
 # global.json there (using the SDK it pins, or failing when that one is not
-# installed - which would end this script at "dotnet --version"), npm reads
+# installed - which would fail at "dotnet --version"), npm reads
 # a project .npmrc, nvm dies on a prefix set in one - already when nvm.sh is
 # sourced just below, which is why the cd comes first - and uv reads a
 # uv.toml or pyproject.toml. These are machine-level updates and must not be
@@ -90,18 +91,67 @@ export DOTNET_ROOT="$HOME/.dotnet"
 export PATH="$DOTNET_ROOT:$PATH:$DOTNET_ROOT/tools"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 export NVM_DIR="$HOME/.nvm"
-# shellcheck disable=SC1091 # created by the nvm installer in setup-01
-if [ -s "$NVM_DIR/nvm.sh" ]; then
-    \. "$NVM_DIR/nvm.sh"
-    if ! nvm use default > /dev/null 2>&1; then
-        echo "nvm has no default Node.js version - run setup-01-devtools.sh first." >&2
-        exit 1
+load_node() {
+    # shellcheck disable=SC1091 # created by the nvm installer in setup-01
+    if [ -s "$NVM_DIR/nvm.sh" ]; then
+        \. "$NVM_DIR/nvm.sh"
+        if ! nvm use default > /dev/null 2>&1; then
+            echo "nvm has no default Node.js version - run setup-01-devtools.sh first." >&2
+            return 1
+        fi
     fi
-fi
+}
+load_node || exit 1
 
-# The updates that failed without ending the script. They are listed at the
-# end, where a message from the middle of a long run would have scrolled away.
-FAILED=()
+# Created here, so that all steps share it and the EXIT trap removes it.
+tmp_dir
+
+# -----------------------------------------------------------------------------
+# Run one step
+# -----------------------------------------------------------------------------
+# A step that fails must not keep the others from running, but it has to end
+# itself at the command that failed. "if update_x" or "update_x ||" would not
+# do that: they switch set -e off inside the function, which then carries on
+# and may report success. So each step runs in a subshell with set -e on, and
+# only its exit status is looked at. Always called as a plain statement, for
+# the same reason.
+#
+# Being in a subshell, a step cannot hand variables to the next one. What went
+# wrong is therefore collected in a file. It is listed at the end, where a
+# message from the middle of a long run would have scrolled away.
+#
+# Called with what is updated, the command to retry it with ("" if there is
+# none) and the function or command that does it.
+FAILED_LIST="$TMP_DIR/failed-updates"
+: > "$FAILED_LIST"
+
+# Also called by a step itself, for a part that failed without ending it.
+failed() {
+    printf '%s\n' "$1" >> "$FAILED_LIST"
+}
+
+run_step() {
+    local what=$1 retry=$2 status
+    shift 2
+    step "Update $what"
+    set +e
+    (
+        trap 'exit 130' INT
+        set -e
+        "$@"
+    )
+    status=$?
+    set -e
+    if [ "$status" -ne 0 ]; then
+        log "Could not update $what - continuing with the rest."
+        failed "$what${retry:+ - $retry}"
+    fi
+}
+
+# Ctrl+C ends the whole script. Without this, a program that handles it itself
+# would look like one that failed, and the next one would start. A subshell
+# does not inherit the trap, so run_step sets it again.
+trap 'exit 130' INT
 
 # -----------------------------------------------------------------------------
 # Regenerate one Zsh completion
@@ -132,8 +182,7 @@ write_completion() {
 # that is not a clone is reported, not an error, since it means the setup
 # script that makes it has not run. Always called as a plain statement, never
 # under if or ||: that would switch set -e off inside the function, and a
-# failed pull would then read as "up to date". A failed pull stops the script,
-# as the git commands elsewhere here do.
+# failed pull would then read as "up to date".
 pull_clone() {
     local name=$1 dir=$2 before after
     if [ ! -d "$dir/.git" ]; then
@@ -155,10 +204,8 @@ pull_clone() {
 # -----------------------------------------------------------------------------
 # Done by running update-sys.sh rather than repeating what it does, so the two
 # stay in step. Resolved through common.sh's SETUP_DIR, so it works no matter
-# where it is called from. When it fails, the rest is still updated: one
-# package source that cannot be reached is no reason to skip everything else.
-step "Update the system packages"
-"$SETUP_DIR/update-sys.sh" || FAILED+=("the system packages - update-sys")
+# where it is called from.
+run_step "the system packages" "update-sys" "$SETUP_DIR/update-sys.sh"
 
 # -----------------------------------------------------------------------------
 # Update the .NET SDK
@@ -167,10 +214,7 @@ step "Update the system packages"
 # outside apt, so the same call - common.sh's install_dotnet - is repeated
 # here. It resolves the latest .NET, so a new release is installed as soon as
 # it is out, and is a no-op for an SDK that is already there.
-step "Update the .NET SDK"
-install_dotnet
-dotnet --list-sdks
-
+#
 # The installer adds the new version next to the old ones and never removes
 # anything, so every versioned directory under ~/.dotnet is pruned: the SDKs,
 # the shared runtimes (Microsoft.NETCore.App and Microsoft.AspNetCore.App),
@@ -200,13 +244,19 @@ prune_versions() {
     done <<< "$versions"
 }
 
-log "Pruning the older .NET SDKs and runtimes..."
-prune_versions "$DOTNET_ROOT/sdk"
-prune_versions "$DOTNET_ROOT/host/fxr"
-prune_versions "$DOTNET_ROOT/templates"
-for dir in "$DOTNET_ROOT"/shared/*/ "$DOTNET_ROOT"/packs/*/; do
-    [ -d "$dir" ] && prune_versions "${dir%/}"
-done
+update_dotnet() {
+    install_dotnet
+    dotnet --list-sdks
+
+    log "Pruning the older .NET SDKs and runtimes..."
+    prune_versions "$DOTNET_ROOT/sdk"
+    prune_versions "$DOTNET_ROOT/host/fxr"
+    prune_versions "$DOTNET_ROOT/templates"
+    for dir in "$DOTNET_ROOT"/shared/*/ "$DOTNET_ROOT"/packs/*/; do
+        prune_versions "${dir%/}"
+    done
+}
+run_step "the .NET SDK" "" update_dotnet
 
 # -----------------------------------------------------------------------------
 # Update nvm and Node.js
@@ -238,11 +288,6 @@ done
 # nvm itself goes first. It has no update command; its installer is what moves
 # an existing copy to a newer release. PROFILE=/dev/null, because the lines
 # that load nvm are in .zshrc already.
-step "Update nvm and Node.js"
-
-PROFILE=/dev/null install_nvm
-# shellcheck disable=SC1091 # created by the nvm installer
-\. "$NVM_DIR/nvm.sh"
 
 # The names of the global packages of one Node.js version, sorted, one per
 # line - npm's own list, which is what nvm reinstall-packages copies. --json
@@ -258,53 +303,64 @@ global_packages() {
         jq -r '.dependencies // {} | keys[]' | LC_ALL=C sort
 }
 
-log "Updating Node.js..."
-NODE_BEFORE="$(nvm version default)"
-nvm alias default "$NODE_BEFORE" > /dev/null
-nvm install "$NODE_MAJOR"
-NODE_AFTER="$(nvm version "$NODE_MAJOR")"
-if [ "$NODE_BEFORE" != "$NODE_AFTER" ]; then
-    nvm reinstall-packages "$NODE_BEFORE"
-    # nvm reports the carry-over as done whatever npm said: its exit status
-    # is that of the message it prints last, not of the npm install behind
-    # it, so a package that failed to install would go unnoticed and the
-    # default would move without it. So the result is checked here instead:
-    # every global package of the old version has to be in the new one
-    # before the default moves. When one is missing the default stays where
-    # it is, and the next run - before and after then still differ - carries
-    # the packages over again.
-    # Each list in its own assignment, so that set -e stops the script when
-    # npm cannot produce one. The old version's list can never be empty - npm
-    # itself is a global package - so an empty one is a failure too.
-    #
-    # corepack does not count as missing: it is bundled with Node.js rather
-    # than installed, nvm never carries it over, and Node.js 25 and later no
-    # longer ship it - so a move there from 24 would never pass the check.
-    PACKAGES_BEFORE="$(global_packages "$NODE_BEFORE")"
-    PACKAGES_AFTER="$(global_packages "$NODE_AFTER")"
-    if [ -z "$PACKAGES_BEFORE" ]; then
-        echo "npm under Node.js $NODE_BEFORE lists no global packages, not even npm" >&2
-        echo "itself - its output above is not to be trusted. The default stays on" >&2
-        echo "$NODE_BEFORE." >&2
-        exit 1
+update_node() {
+    PROFILE=/dev/null install_nvm
+    # shellcheck disable=SC1091 # created by the nvm installer
+    \. "$NVM_DIR/nvm.sh"
+
+    log "Updating Node.js..."
+    NODE_BEFORE="$(nvm version default)"
+    nvm alias default "$NODE_BEFORE" > /dev/null
+    nvm install "$NODE_MAJOR"
+    NODE_AFTER="$(nvm version "$NODE_MAJOR")"
+    if [ "$NODE_BEFORE" != "$NODE_AFTER" ]; then
+        nvm reinstall-packages "$NODE_BEFORE"
+        # nvm reports the carry-over as done whatever npm said: its exit status
+        # is that of the message it prints last, not of the npm install behind
+        # it, so a package that failed to install would go unnoticed and the
+        # default would move without it. So the result is checked here instead:
+        # every global package of the old version has to be in the new one
+        # before the default moves. When one is missing the default stays where
+        # it is, and the next run - before and after then still differ -
+        # carries the packages over again. Each list in its own assignment, so
+        # that set -e ends the step when npm cannot produce one. The old
+        # version's list can never be empty - npm itself is a global package -
+        # so an empty one is a failure too.
+        #
+        # corepack does not count as missing: it is bundled with Node.js rather
+        # than installed, nvm never carries it over, and Node.js 25 and later
+        # no longer ship it - so a move there from 24 would never pass the
+        # check.
+        PACKAGES_BEFORE="$(global_packages "$NODE_BEFORE")"
+        PACKAGES_AFTER="$(global_packages "$NODE_AFTER")"
+        if [ -z "$PACKAGES_BEFORE" ]; then
+            echo "npm under Node.js $NODE_BEFORE lists no global packages, not even npm" >&2
+            echo "itself - its output above is not to be trusted. The default stays on" >&2
+            echo "$NODE_BEFORE." >&2
+            exit 1
+        fi
+        MISSING_PACKAGES="$(LC_ALL=C comm -23 <(printf '%s\n' "$PACKAGES_BEFORE") <(printf '%s\n' "$PACKAGES_AFTER" corepack | LC_ALL=C sort -u))"
+        if [ -n "$MISSING_PACKAGES" ]; then
+            echo "Not every global package made it to Node.js $NODE_AFTER:" >&2
+            while IFS= read -r name; do
+                echo "  $name" >&2
+            done <<< "$MISSING_PACKAGES"
+            echo "The default stays on $NODE_BEFORE. Fix the npm error above, then run" >&2
+            echo "update-all again - it carries the packages over once more." >&2
+            exit 1
+        fi
+        nvm alias default "$NODE_AFTER"
+        nvm use default > /dev/null
+        log "Node.js $NODE_BEFORE -> $NODE_AFTER; the global packages were carried over."
+        log "Once the terminals that were open are restarted, remove the old version with:"
+        log "  nvm uninstall $NODE_BEFORE"
     fi
-    MISSING_PACKAGES="$(LC_ALL=C comm -23 <(printf '%s\n' "$PACKAGES_BEFORE") <(printf '%s\n' "$PACKAGES_AFTER" corepack | LC_ALL=C sort -u))"
-    if [ -n "$MISSING_PACKAGES" ]; then
-        echo "Not every global package made it to Node.js $NODE_AFTER:" >&2
-        while IFS= read -r name; do
-            echo "  $name" >&2
-        done <<< "$MISSING_PACKAGES"
-        echo "The default stays on $NODE_BEFORE. Fix the npm error above, then run" >&2
-        echo "update-all again - it carries the packages over once more." >&2
-        exit 1
-    fi
-    nvm alias default "$NODE_AFTER"
-    nvm use default > /dev/null
-    log "Node.js $NODE_BEFORE -> $NODE_AFTER; the global packages were carried over."
-    log "Once the terminals that were open are restarted, remove the old version with:"
-    log "  nvm uninstall $NODE_BEFORE"
-fi
-node -v
+    node -v
+}
+run_step "nvm and Node.js" "" update_node
+
+# The step may have moved the default, which the npm and npx calls below use.
+load_node || failed "the default Node.js version - setup-01-devtools.sh --force"
 
 # -----------------------------------------------------------------------------
 # Update the global npm packages
@@ -314,13 +370,15 @@ node -v
 # whatever range it was installed with, and would move TypeScript past the
 # major version it is held at - see common.sh. So everything else is updated by
 # name, and TypeScript on its own within that version.
-step "Update the global npm packages"
-log "Updating the global npm packages..."
-allow_npm_scripts
-NPM_PACKAGES="$(npm ls -g --depth=0 --json | jq -r '.dependencies // {} | keys[] | select(. != "typescript")')"
-readarray -t npm_packages <<< "$NPM_PACKAGES"
-npm update -g "${npm_packages[@]}"
-npm install -g "$TYPESCRIPT_PACKAGE"
+update_npm_packages() {
+    log "Updating the global npm packages..."
+    allow_npm_scripts
+    NPM_PACKAGES="$(npm ls -g --depth=0 --json | jq -r '.dependencies // {} | keys[] | select(. != "typescript")')"
+    readarray -t npm_packages <<< "$NPM_PACKAGES"
+    npm update -g "${npm_packages[@]}"
+    npm install -g "$TYPESCRIPT_PACKAGE"
+}
+run_step "the global npm packages" "" update_npm_packages
 
 # -----------------------------------------------------------------------------
 # Update uv
@@ -329,33 +387,38 @@ npm install -g "$TYPESCRIPT_PACKAGE"
 # it replaces its own binary in place. Only the installer's build can do that -
 # a uv from apt or pip refuses - so a failure here means uv came from somewhere
 # else, and saying so beats aborting the rest of the updates.
-step "Update uv"
-log "Updating uv..."
-if ! uv self update; then
-    log "  Could not update uv - is it the one setup-01-devtools.sh installed?"
-    FAILED+=("uv - uv self update")
-fi
-write_completion uv uv generate-shell-completion zsh
-write_completion uvx uvx --generate-shell-completion zsh
+update_uv() {
+    log "Updating uv..."
+    if ! uv self update; then
+        log "  Could not update uv - is it the one setup-01-devtools.sh installed?"
+        failed "uv - uv self update"
+    fi
+    write_completion uv uv generate-shell-completion zsh
+    write_completion uvx uvx --generate-shell-completion zsh
 
-# The tools uv installed: Ruff, nbdime and whatever has been added by hand
-# since - they are versioned independently of uv itself and do not move with
-# it. --all rather than naming them, so a tool added later is not forgotten
-# here.
-log "Updating the uv tools..."
-uv tool upgrade --all
-write_completion ruff ruff generate-shell-completion zsh
+    # The tools uv installed: Ruff, nbdime and whatever has been added by hand
+    # since - they are versioned independently of uv itself and do not move
+    # with it. --all rather than naming them, so a tool added later is not
+    # forgotten here.
+    log "Updating the uv tools..."
+    uv tool upgrade --all
+    write_completion ruff ruff generate-shell-completion zsh
+}
+run_step "uv and its tools" "uv tool upgrade --all" update_uv
 
 # -----------------------------------------------------------------------------
 # Update csharp-ls
 # -----------------------------------------------------------------------------
 # A .NET global tool, which apt knows nothing about.
-step "Update csharp-ls"
-log "Updating csharp-ls..."
-dotnet tool update --global csharp-ls
+run_step "csharp-ls" "dotnet tool update --global csharp-ls" dotnet tool update --global csharp-ls
 
 # -----------------------------------------------------------------------------
-# Update Claude Code and its plugins
+# Update Claude Code
+# -----------------------------------------------------------------------------
+run_step "Claude Code" "claude update" claude update
+
+# -----------------------------------------------------------------------------
+# Update the Claude Code plugins
 # -----------------------------------------------------------------------------
 # Claude Code refreshes the plugins of the official marketplace by itself, in
 # the background of a session, but not those of any other - codex-debate from
@@ -366,29 +429,27 @@ dotnet tool update --global csharp-ls
 # "claude plugin list" also shows plugins that are built in, come with Orca or
 # are synced from claude.ai, which "claude plugin update" cannot update, so
 # only the ones from a configured marketplace are taken. A plugin that fails
-# is reported rather than ending the script.
-step "Update Claude Code and its plugins"
-log "Updating Claude Code..."
-claude update
-
-log "Updating the Claude Code plugins..."
-CLAUDE_MARKETPLACES="$(claude plugin marketplace list --json | jq -c '[.[].name]')"
-if [ "$CLAUDE_MARKETPLACES" = "[]" ]; then
-    log "  No plugin marketplace is configured - setup-agents.sh adds them."
-else
-    claude plugin marketplace update
-    CLAUDE_PLUGINS="$(claude plugin list --json |
-        jq -r --argjson known "$CLAUDE_MARKETPLACES" \
-            '.[] | select(.scope == "user") | .id | select((split("@") | last) as $from | $known | index($from))')"
-    while IFS= read -r plugin; do
-        [ -n "$plugin" ] || continue
-        # Its own stdin, or it would read the rest of the list.
-        if ! claude plugin update "$plugin" < /dev/null; then
-            log "  Could not update $plugin."
-            FAILED+=("the Claude Code plugin $plugin - claude plugin update $plugin")
-        fi
-    done <<< "$CLAUDE_PLUGINS"
-fi
+# is reported rather than ending the step.
+update_claude_plugins() {
+    CLAUDE_MARKETPLACES="$(claude plugin marketplace list --json | jq -c '[.[].name]')"
+    if [ "$CLAUDE_MARKETPLACES" = "[]" ]; then
+        log "  No plugin marketplace is configured - setup-agents.sh adds them."
+    else
+        claude plugin marketplace update
+        CLAUDE_PLUGINS="$(claude plugin list --json |
+            jq -r --argjson known "$CLAUDE_MARKETPLACES" \
+                '.[] | select(.scope == "user") | .id | select((split("@") | last) as $from | $known | index($from))')"
+        while IFS= read -r plugin; do
+            [ -n "$plugin" ] || continue
+            # Its own stdin, or it would read the rest of the list.
+            if ! claude plugin update "$plugin" < /dev/null; then
+                log "  Could not update $plugin."
+                failed "the Claude Code plugin $plugin - claude plugin update $plugin"
+            fi
+        done <<< "$CLAUDE_PLUGINS"
+    fi
+}
+run_step "the Claude Code plugins" "" update_claude_plugins
 
 # -----------------------------------------------------------------------------
 # Update the agent skills
@@ -398,9 +459,7 @@ fi
 # CLI itself is always current too. Nothing to do until that script has been
 # run, which the CLI reports rather than fails on. The Orca skills are updated
 # together with Orca, below.
-step "Update the agent skills"
-log "Updating the agent skills..."
-npx -y skills update -g -y
+run_step "the agent skills" "npx skills update -g" npx -y skills update -g -y
 
 # -----------------------------------------------------------------------------
 # Update herdr
@@ -408,21 +467,23 @@ npx -y skills update -g -y
 # A fast static-binary swap through its own updater. The integrations
 # setup-agents.sh installs are files the binary carries, so a new version can
 # bring new ones; installing one again replaces it. Only those already there
-# are renewed, and one that fails is reported rather than ending the script.
-step "Update herdr"
-log "Updating herdr..."
-herdr update
-write_completion herdr herdr completion zsh
+# are renewed, and one that fails is reported rather than ending the step.
+update_herdr() {
+    log "Updating herdr..."
+    herdr update
+    write_completion herdr herdr completion zsh
 
-log "Updating the herdr agent integrations..."
-HERDR_INTEGRATIONS="$(herdr integration status | awk -F: '!/: not installed/ { print $1 }')"
-while IFS= read -r agent; do
-    [ -n "$agent" ] || continue
-    if ! herdr integration install "$agent" < /dev/null; then
-        log "  Could not update the integration for $agent."
-        FAILED+=("the herdr integration for $agent - herdr integration install $agent")
-    fi
-done <<< "$HERDR_INTEGRATIONS"
+    log "Updating the herdr agent integrations..."
+    HERDR_INTEGRATIONS="$(herdr integration status | awk -F: '!/: not installed/ { print $1 }')"
+    while IFS= read -r agent; do
+        [ -n "$agent" ] || continue
+        if ! herdr integration install "$agent" < /dev/null; then
+            log "  Could not update the integration for $agent."
+            failed "the herdr integration for $agent - herdr integration install $agent"
+        fi
+    done <<< "$HERDR_INTEGRATIONS"
+}
+run_step "herdr" "herdr update" update_herdr
 
 # -----------------------------------------------------------------------------
 # Update Orca ADE
@@ -435,34 +496,35 @@ done <<< "$HERDR_INTEGRATIONS"
 # The skills setup-agents.sh installs from Orca come with the app, so they are
 # brought to its version right after. Orca leaves a copy alone that differs
 # from its own and still exits with 0, so its JSON output is checked for that.
-step "Update Orca ADE"
-if dpkg-query -W -f='${Status}' orca-ide 2> /dev/null | grep -q '^install ok installed'; then
-    install_orca
-    log "If Orca is running, restart it to use a version just installed."
+update_orca() {
+    if dpkg-query -W -f='${Status}' orca-ide 2> /dev/null | grep -q '^install ok installed'; then
+        install_orca
+        log "If Orca is running, restart it to use a version just installed."
 
-    log "Updating the Orca skills..."
-    if ORCA_RESULT="$(orca-ide skills update --all --json)"; then
-        jq -r '.summary.skills[]? | "  \(.name): \(.line)"' <<< "$ORCA_RESULT"
-        ORCA_SKIPPED="$(jq -r '[.summary.skills[]? | select(.leftAlone | length > 0) | .name] | join(", ")' <<< "$ORCA_RESULT")"
-        if [ -n "$ORCA_SKIPPED" ]; then
-            FAILED+=("the Orca skills $ORCA_SKIPPED - setup-agents.sh")
+        log "Updating the Orca skills..."
+        if ORCA_RESULT="$(orca-ide skills update --all --json)"; then
+            jq -r '.summary.skills[]? | "  \(.name): \(.line)"' <<< "$ORCA_RESULT"
+            ORCA_SKIPPED="$(jq -r '[.summary.skills[]? | select(.leftAlone | length > 0) | .name] | join(", ")' <<< "$ORCA_RESULT")"
+            if [ -n "$ORCA_SKIPPED" ]; then
+                failed "the Orca skills $ORCA_SKIPPED - setup-agents.sh"
+            fi
+        else
+            log "  Could not update the Orca skills."
+            failed "the Orca skills - orca-ide skills update --all"
         fi
     else
-        log "  Could not update the Orca skills."
-        FAILED+=("the Orca skills - orca-ide skills update --all")
+        log "Orca ADE is not installed - setup-01-devtools.sh installs it."
     fi
-else
-    log "Orca ADE is not installed - setup-01-devtools.sh installs it."
-fi
+}
+run_step "Orca ADE" "" update_orca
 
 # -----------------------------------------------------------------------------
 # Update the Oh My Zsh custom plugins
 # -----------------------------------------------------------------------------
 # setup-00-packages.sh clones them from GitHub. Oh My Zsh's own updater pulls
 # the framework only and leaves custom/plugins alone, so they are pulled here.
-step "Update the Oh My Zsh custom plugins"
 for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
-    pull_clone "$plugin" "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/$plugin"
+    run_step "$plugin" "" pull_clone "$plugin" "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/$plugin"
 done
 
 # -----------------------------------------------------------------------------
@@ -471,8 +533,7 @@ done
 # setup-06-configs.sh clones the theme repository alacritty.toml imports from
 # and leaves it tracking master; the path is the literal one that script
 # uses, since the import in alacritty.toml names it that way.
-step "Update the Alacritty themes"
-pull_clone "The Alacritty themes" "$HOME/.config/alacritty/themes/alacritty-theme"
+run_step "the Alacritty themes" "" pull_clone "The Alacritty themes" "$HOME/.config/alacritty/themes/alacritty-theme"
 
 # -----------------------------------------------------------------------------
 # Update the LazyVim plugins
@@ -482,38 +543,40 @@ pull_clone "The Alacritty themes" "$HOME/.config/alacritty/themes/alacritty-them
 # failures. The lock file, which records the commit of every plugin, is copied
 # first: should an update break something, put the copy back over
 # ~/.config/nvim/lazy-lock.json and run :Lazy restore. A failure is reported
-# rather than ending the script, as in setup-04-lazyvim.sh. Only a LazyVim
+# rather than ending the step, as in setup-04-lazyvim.sh. Only a LazyVim
 # configuration is touched, and Neovim itself is not.
-step "Update the LazyVim plugins"
-NVIM_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
-if [ -f "$NVIM_CONFIG/lazyvim.json" ]; then
-    if [ -f "$NVIM_CONFIG/lazy-lock.json" ]; then
-        mkdir -p "$STATE_DIR/lazyvim"
-        cp "$NVIM_CONFIG/lazy-lock.json" "$STATE_DIR/lazyvim/lazy-lock.json.previous"
-        log "Saved the previous plugin versions -> $STATE_DIR/lazyvim/lazy-lock.json.previous"
-    fi
-    log "Updating the LazyVim plugins..."
-    tmp_dir
-    if "$HOME/.local/bin/nvim" --headless "+luafile $SETUP_DIR/config/nvim/lazy-update.lua" > "$TMP_DIR/lazy.log" 2>&1; then
-        log "The LazyVim plugins are up to date."
-    else
-        cat "$TMP_DIR/lazy.log"
-        log "The plugin update failed - start nvim and run :Lazy update by hand."
-        FAILED+=("the LazyVim plugins - :Lazy update inside Neovim")
-    fi
+update_lazyvim() {
+    NVIM_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
+    if [ -f "$NVIM_CONFIG/lazyvim.json" ]; then
+        if [ -f "$NVIM_CONFIG/lazy-lock.json" ]; then
+            mkdir -p "$STATE_DIR/lazyvim"
+            cp "$NVIM_CONFIG/lazy-lock.json" "$STATE_DIR/lazyvim/lazy-lock.json.previous"
+            log "Saved the previous plugin versions -> $STATE_DIR/lazyvim/lazy-lock.json.previous"
+        fi
+        log "Updating the LazyVim plugins..."
+        if "$HOME/.local/bin/nvim" --headless "+luafile $SETUP_DIR/config/nvim/lazy-update.lua" > "$TMP_DIR/lazy.log" 2>&1; then
+            log "The LazyVim plugins are up to date."
+        else
+            cat "$TMP_DIR/lazy.log"
+            log "The plugin update failed - start nvim and run :Lazy update by hand."
+            failed "the LazyVim plugins - :Lazy update inside Neovim"
+        fi
 
-    # The language servers, linters, formatters and debuggers, which
-    # mason.nvim installs and nothing else updates. Missing ones are installed.
-    log "Updating the tools Neovim installs..."
-    if "$HOME/.local/bin/nvim" --headless "+luafile $SETUP_DIR/config/nvim/mason-sync.lua"; then
-        log "The Neovim tools are up to date."
+        # The language servers, linters, formatters and debuggers, which
+        # mason.nvim installs and nothing else updates. Missing ones are
+        # installed.
+        log "Updating the tools Neovim installs..."
+        if "$HOME/.local/bin/nvim" --headless "+luafile $SETUP_DIR/config/nvim/mason-sync.lua"; then
+            log "The Neovim tools are up to date."
+        else
+            log "Not all of them could be updated - :Mason inside Neovim shows which."
+            failed "the tools Neovim installs - :Mason inside Neovim"
+        fi
     else
-        log "Not all of them could be updated - :Mason inside Neovim shows which."
-        FAILED+=("the tools Neovim installs - :Mason inside Neovim")
+        log "LazyVim is not installed - setup-04-lazyvim.sh installs it."
     fi
-else
-    log "LazyVim is not installed - setup-04-lazyvim.sh installs it."
-fi
+}
+run_step "the LazyVim plugins" "" update_lazyvim
 
 # -----------------------------------------------------------------------------
 # Update lazygit
@@ -524,20 +587,21 @@ fi
 # The installed version is compared first, so a run with nothing to do costs
 # one API call instead of a 10 MB download. The match is anchored to the
 # ", version=" field because "lazygit --version" also prints "git version=".
-step "Update lazygit"
-tmp_dir
-LAZYGIT_LATEST="$(github_latest jesseduffield/lazygit)"
-LAZYGIT_INSTALLED="$(lazygit --version | grep -Po ', version=\K[^,]*')"
+update_lazygit() {
+    LAZYGIT_LATEST="$(github_latest jesseduffield/lazygit)"
+    LAZYGIT_INSTALLED="$(lazygit --version | grep -Po ', version=\K[^,]*')"
 
-if [ "$LAZYGIT_INSTALLED" = "$LAZYGIT_LATEST" ]; then
-    log "lazygit $LAZYGIT_INSTALLED is up to date."
-else
-    log "Updating lazygit $LAZYGIT_INSTALLED -> $LAZYGIT_LATEST..."
-    curl -fsSL -o "$TMP_DIR/lazygit.tar.gz" "https://github.com/jesseduffield/lazygit/releases/download/v${LAZYGIT_LATEST}/lazygit_${LAZYGIT_LATEST}_Linux_x86_64.tar.gz"
-    tar -C "$TMP_DIR" -xzf "$TMP_DIR/lazygit.tar.gz" lazygit
-    sudo install -m 0755 "$TMP_DIR/lazygit" /usr/local/bin/lazygit
-    lazygit --version
-fi
+    if [ "$LAZYGIT_INSTALLED" = "$LAZYGIT_LATEST" ]; then
+        log "lazygit $LAZYGIT_INSTALLED is up to date."
+    else
+        log "Updating lazygit $LAZYGIT_INSTALLED -> $LAZYGIT_LATEST..."
+        curl -fsSL -o "$TMP_DIR/lazygit.tar.gz" "https://github.com/jesseduffield/lazygit/releases/download/v${LAZYGIT_LATEST}/lazygit_${LAZYGIT_LATEST}_Linux_x86_64.tar.gz"
+        tar -C "$TMP_DIR" -xzf "$TMP_DIR/lazygit.tar.gz" lazygit
+        sudo install -m 0755 "$TMP_DIR/lazygit" /usr/local/bin/lazygit
+        lazygit --version
+    fi
+}
+run_step "lazygit" "" update_lazygit
 
 # -----------------------------------------------------------------------------
 # Update lazydocker
@@ -545,38 +609,42 @@ fi
 # Installed by setup-01-devtools.sh from its GitHub releases, and updated the
 # same way as lazygit above. "lazydocker --version" prints "Version: x.y.z"
 # on its first line.
-step "Update lazydocker"
-LAZYDOCKER_LATEST="$(github_latest jesseduffield/lazydocker)"
-LAZYDOCKER_INSTALLED="$(lazydocker --version | grep -Po '^Version: \K.*')"
+update_lazydocker() {
+    LAZYDOCKER_LATEST="$(github_latest jesseduffield/lazydocker)"
+    LAZYDOCKER_INSTALLED="$(lazydocker --version | grep -Po '^Version: \K.*')"
 
-if [ "$LAZYDOCKER_INSTALLED" = "$LAZYDOCKER_LATEST" ]; then
-    log "lazydocker $LAZYDOCKER_INSTALLED is up to date."
-else
-    log "Updating lazydocker $LAZYDOCKER_INSTALLED -> $LAZYDOCKER_LATEST..."
-    curl -fsSL -o "$TMP_DIR/lazydocker.tar.gz" "https://github.com/jesseduffield/lazydocker/releases/download/v${LAZYDOCKER_LATEST}/lazydocker_${LAZYDOCKER_LATEST}_Linux_x86_64.tar.gz"
-    tar -C "$TMP_DIR" -xzf "$TMP_DIR/lazydocker.tar.gz" lazydocker
-    sudo install -m 0755 "$TMP_DIR/lazydocker" /usr/local/bin/lazydocker
-    lazydocker --version | head -1
-fi
+    if [ "$LAZYDOCKER_INSTALLED" = "$LAZYDOCKER_LATEST" ]; then
+        log "lazydocker $LAZYDOCKER_INSTALLED is up to date."
+    else
+        log "Updating lazydocker $LAZYDOCKER_INSTALLED -> $LAZYDOCKER_LATEST..."
+        curl -fsSL -o "$TMP_DIR/lazydocker.tar.gz" "https://github.com/jesseduffield/lazydocker/releases/download/v${LAZYDOCKER_LATEST}/lazydocker_${LAZYDOCKER_LATEST}_Linux_x86_64.tar.gz"
+        tar -C "$TMP_DIR" -xzf "$TMP_DIR/lazydocker.tar.gz" lazydocker
+        sudo install -m 0755 "$TMP_DIR/lazydocker" /usr/local/bin/lazydocker
+        lazydocker --version | head -1
+    fi
+}
+run_step "lazydocker" "" update_lazydocker
 
 # -----------------------------------------------------------------------------
 # Update dive
 # -----------------------------------------------------------------------------
 # Installed by setup-01-devtools.sh from its GitHub releases, and updated the
 # same way as the two above. "dive --version" prints "dive 0.13.1".
-step "Update dive"
-DIVE_LATEST="$(github_latest wagoodman/dive)"
-DIVE_INSTALLED="$(dive --version | grep -Po '^dive \K.*')"
+update_dive() {
+    DIVE_LATEST="$(github_latest wagoodman/dive)"
+    DIVE_INSTALLED="$(dive --version | grep -Po '^dive \K.*')"
 
-if [ "$DIVE_INSTALLED" = "$DIVE_LATEST" ]; then
-    log "dive $DIVE_INSTALLED is up to date."
-else
-    log "Updating dive $DIVE_INSTALLED -> $DIVE_LATEST..."
-    curl -fsSL -o "$TMP_DIR/dive.tar.gz" "https://github.com/wagoodman/dive/releases/download/v${DIVE_LATEST}/dive_${DIVE_LATEST}_linux_amd64.tar.gz"
-    tar -C "$TMP_DIR" -xzf "$TMP_DIR/dive.tar.gz" dive
-    sudo install -m 0755 "$TMP_DIR/dive" /usr/local/bin/dive
-    dive --version
-fi
+    if [ "$DIVE_INSTALLED" = "$DIVE_LATEST" ]; then
+        log "dive $DIVE_INSTALLED is up to date."
+    else
+        log "Updating dive $DIVE_INSTALLED -> $DIVE_LATEST..."
+        curl -fsSL -o "$TMP_DIR/dive.tar.gz" "https://github.com/wagoodman/dive/releases/download/v${DIVE_LATEST}/dive_${DIVE_LATEST}_linux_amd64.tar.gz"
+        tar -C "$TMP_DIR" -xzf "$TMP_DIR/dive.tar.gz" dive
+        sudo install -m 0755 "$TMP_DIR/dive" /usr/local/bin/dive
+        dive --version
+    fi
+}
+run_step "dive" "" update_dive
 
 # -----------------------------------------------------------------------------
 # Update yq
@@ -584,19 +652,21 @@ fi
 # Installed by setup-01-devtools.sh from its GitHub releases, and updated the
 # same way as the three above. "yq --version" prints the project URL before
 # the version, hence the anchored match rather than a bare field.
-step "Update yq"
-YQ_LATEST="$(github_latest mikefarah/yq)"
-YQ_INSTALLED="$(yq --version | grep -Po 'version v\K.*')"
+update_yq() {
+    YQ_LATEST="$(github_latest mikefarah/yq)"
+    YQ_INSTALLED="$(yq --version | grep -Po 'version v\K.*')"
 
-if [ "$YQ_INSTALLED" = "$YQ_LATEST" ]; then
-    log "yq $YQ_INSTALLED is up to date."
-else
-    log "Updating yq $YQ_INSTALLED -> $YQ_LATEST..."
-    curl -fsSL -o "$TMP_DIR/yq" "https://github.com/mikefarah/yq/releases/download/v${YQ_LATEST}/yq_linux_amd64"
-    sudo install -m 0755 "$TMP_DIR/yq" /usr/local/bin/yq
-    yq --version
-fi
-write_completion yq yq shell-completion zsh
+    if [ "$YQ_INSTALLED" = "$YQ_LATEST" ]; then
+        log "yq $YQ_INSTALLED is up to date."
+    else
+        log "Updating yq $YQ_INSTALLED -> $YQ_LATEST..."
+        curl -fsSL -o "$TMP_DIR/yq" "https://github.com/mikefarah/yq/releases/download/v${YQ_LATEST}/yq_linux_amd64"
+        sudo install -m 0755 "$TMP_DIR/yq" /usr/local/bin/yq
+        yq --version
+    fi
+    write_completion yq yq shell-completion zsh
+}
+run_step "yq" "" update_yq
 
 # -----------------------------------------------------------------------------
 # Update the tree-sitter CLI
@@ -605,19 +675,21 @@ write_completion yq yq shell-completion zsh
 # same way as the four above. "tree-sitter --version" prints the commit after
 # the version. Asked by its full path: a machine set up before that script
 # installed it has the older one from the archive, or none, and gets this one.
-step "Update the tree-sitter CLI"
-TREE_SITTER_LATEST="$(github_latest tree-sitter/tree-sitter)"
-TREE_SITTER_INSTALLED="$(/usr/local/bin/tree-sitter --version 2> /dev/null | awk '{ print $2 }' || true)"
+update_tree_sitter() {
+    TREE_SITTER_LATEST="$(github_latest tree-sitter/tree-sitter)"
+    TREE_SITTER_INSTALLED="$(/usr/local/bin/tree-sitter --version 2> /dev/null | awk '{ print $2 }' || true)"
 
-if [ "$TREE_SITTER_INSTALLED" = "$TREE_SITTER_LATEST" ]; then
-    log "tree-sitter $TREE_SITTER_INSTALLED is up to date."
-else
-    log "Updating tree-sitter ${TREE_SITTER_INSTALLED:-(not installed)} -> $TREE_SITTER_LATEST..."
-    curl -fsSL -o "$TMP_DIR/tree-sitter.gz" "https://github.com/tree-sitter/tree-sitter/releases/download/v${TREE_SITTER_LATEST}/tree-sitter-linux-x64.gz"
-    gunzip -f "$TMP_DIR/tree-sitter.gz"
-    sudo install -m 0755 "$TMP_DIR/tree-sitter" /usr/local/bin/tree-sitter
-    /usr/local/bin/tree-sitter --version
-fi
+    if [ "$TREE_SITTER_INSTALLED" = "$TREE_SITTER_LATEST" ]; then
+        log "tree-sitter $TREE_SITTER_INSTALLED is up to date."
+    else
+        log "Updating tree-sitter ${TREE_SITTER_INSTALLED:-(not installed)} -> $TREE_SITTER_LATEST..."
+        curl -fsSL -o "$TMP_DIR/tree-sitter.gz" "https://github.com/tree-sitter/tree-sitter/releases/download/v${TREE_SITTER_LATEST}/tree-sitter-linux-x64.gz"
+        gunzip -f "$TMP_DIR/tree-sitter.gz"
+        sudo install -m 0755 "$TMP_DIR/tree-sitter" /usr/local/bin/tree-sitter
+        /usr/local/bin/tree-sitter --version
+    fi
+}
+run_step "the tree-sitter CLI" "" update_tree_sitter
 
 # -----------------------------------------------------------------------------
 # Update hadolint
@@ -625,18 +697,20 @@ fi
 # Installed by setup-01-devtools.sh from its GitHub releases, and updated the
 # same way as the five above. "hadolint --version" ends in the version. A
 # machine set up before that script installed it gets it here.
-step "Update hadolint"
-HADOLINT_LATEST="$(github_latest hadolint/hadolint)"
-HADOLINT_INSTALLED="$(hadolint --version 2> /dev/null | awk '{ print $NF }' || true)"
+update_hadolint() {
+    HADOLINT_LATEST="$(github_latest hadolint/hadolint)"
+    HADOLINT_INSTALLED="$(hadolint --version 2> /dev/null | awk '{ print $NF }' || true)"
 
-if [ "$HADOLINT_INSTALLED" = "$HADOLINT_LATEST" ]; then
-    log "hadolint $HADOLINT_INSTALLED is up to date."
-else
-    log "Updating hadolint ${HADOLINT_INSTALLED:-(not installed)} -> $HADOLINT_LATEST..."
-    curl -fsSL -o "$TMP_DIR/hadolint" "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_LATEST}/hadolint-linux-x86_64"
-    sudo install -m 0755 "$TMP_DIR/hadolint" /usr/local/bin/hadolint
-    hadolint --version
-fi
+    if [ "$HADOLINT_INSTALLED" = "$HADOLINT_LATEST" ]; then
+        log "hadolint $HADOLINT_INSTALLED is up to date."
+    else
+        log "Updating hadolint ${HADOLINT_INSTALLED:-(not installed)} -> $HADOLINT_LATEST..."
+        curl -fsSL -o "$TMP_DIR/hadolint" "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_LATEST}/hadolint-linux-x86_64"
+        sudo install -m 0755 "$TMP_DIR/hadolint" /usr/local/bin/hadolint
+        hadolint --version
+    fi
+}
+run_step "hadolint" "" update_hadolint
 
 # -----------------------------------------------------------------------------
 # Update sqlcmd
@@ -644,19 +718,21 @@ fi
 # Installed by setup-01-devtools.sh from its GitHub releases, and updated the
 # same way as the six above. "sqlcmd --version" prints "Version: x.y.z" among
 # other lines. A machine set up before that script installed it gets it here.
-step "Update sqlcmd"
-SQLCMD_LATEST="$(github_latest microsoft/go-sqlcmd)"
-SQLCMD_INSTALLED="$(sqlcmd --version 2> /dev/null | grep -Po '[Vv]ersion:? v?\K[0-9][0-9.]*' | head -1 || true)"
+update_sqlcmd() {
+    SQLCMD_LATEST="$(github_latest microsoft/go-sqlcmd)"
+    SQLCMD_INSTALLED="$(sqlcmd --version 2> /dev/null | grep -Po '[Vv]ersion:? v?\K[0-9][0-9.]*' | head -1 || true)"
 
-if [ "$SQLCMD_INSTALLED" = "$SQLCMD_LATEST" ]; then
-    log "sqlcmd $SQLCMD_INSTALLED is up to date."
-else
-    log "Updating sqlcmd ${SQLCMD_INSTALLED:-(not installed)} -> $SQLCMD_LATEST..."
-    curl -fsSL -o "$TMP_DIR/sqlcmd.tar.bz2" "https://github.com/microsoft/go-sqlcmd/releases/download/v${SQLCMD_LATEST}/sqlcmd-linux-amd64.tar.bz2"
-    tar -C "$TMP_DIR" -xjf "$TMP_DIR/sqlcmd.tar.bz2" sqlcmd
-    sudo install -m 0755 "$TMP_DIR/sqlcmd" /usr/local/bin/sqlcmd
-    sqlcmd --version
-fi
+    if [ "$SQLCMD_INSTALLED" = "$SQLCMD_LATEST" ]; then
+        log "sqlcmd $SQLCMD_INSTALLED is up to date."
+    else
+        log "Updating sqlcmd ${SQLCMD_INSTALLED:-(not installed)} -> $SQLCMD_LATEST..."
+        curl -fsSL -o "$TMP_DIR/sqlcmd.tar.bz2" "https://github.com/microsoft/go-sqlcmd/releases/download/v${SQLCMD_LATEST}/sqlcmd-linux-amd64.tar.bz2"
+        tar -C "$TMP_DIR" -xjf "$TMP_DIR/sqlcmd.tar.bz2" sqlcmd
+        sudo install -m 0755 "$TMP_DIR/sqlcmd" /usr/local/bin/sqlcmd
+        sqlcmd --version
+    fi
+}
+run_step "sqlcmd" "" update_sqlcmd
 
 # -----------------------------------------------------------------------------
 # Update the Docker images
@@ -664,12 +740,14 @@ fi
 # Done by running setup-02-docker-images.sh, which holds the list of images and
 # removes the versions the pulls replace. A yes also pulls the images that are
 # not here yet. Last, so that a failed download holds nothing else up.
-step "Update the Docker images"
-if [ "$PULL_DOCKER_IMAGES" = "1" ]; then
-    PULL_DOCKER_IMAGES=1 "$SETUP_DIR/setup-02-docker-images.sh" --force
-else
-    log "Left alone - answer yes at the start to update them."
-fi
+update_docker_images() {
+    if [ "$PULL_DOCKER_IMAGES" = "1" ]; then
+        PULL_DOCKER_IMAGES=1 "$SETUP_DIR/setup-02-docker-images.sh" --force
+    else
+        log "Left alone - answer yes at the start to update them."
+    fi
+}
+run_step "the Docker images" "setup-02-docker-images.sh --force" update_docker_images
 
 # -----------------------------------------------------------------------------
 # Show the disk space Docker uses
@@ -686,15 +764,13 @@ else
 fi
 
 # Exits with 1, so that whatever runs this can tell as well.
-if [ "${#FAILED[@]}" -gt 0 ]; then
+if [ -s "$FAILED_LIST" ]; then
     echo >&2
     echo "Not everything could be updated:" >&2
-    for item in "${FAILED[@]}"; do
-        echo "  - $item" >&2
-    done
+    sed 's/^/  - /' "$FAILED_LIST" >&2
     echo >&2
-    echo "The errors are further up. Run update-all again to retry, or what is" >&2
-    echo "named after the dash." >&2
+    echo "The errors are further up. Run update-all again to retry, or the command" >&2
+    echo "after the dash." >&2
     exit 1
 fi
 
