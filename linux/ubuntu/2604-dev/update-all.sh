@@ -5,6 +5,7 @@ set -euo pipefail
 # This script performs the following tasks:
 # - Asks whether to update the Docker images as well
 # - Runs update-sys.sh (apt packages and snaps)
+# - Updates the tldr pages
 # - Updates to the latest .NET SDK, and prunes the
 #   older SDKs and runtimes
 # - Updates nvm and Node.js 26, carrying the global packages over to the new
@@ -206,6 +207,12 @@ pull_clone() {
 # stay in step. Resolved through common.sh's SETUP_DIR, so it works no matter
 # where it is called from.
 run_step "the system packages" "update-sys" "$SETUP_DIR/update-sys.sh"
+
+# -----------------------------------------------------------------------------
+# Update the tldr pages
+# -----------------------------------------------------------------------------
+# tldr itself comes from apt, its pages do not.
+run_step "the tldr pages" "tldr --update" tldr --update
 
 # -----------------------------------------------------------------------------
 # Update the .NET SDK

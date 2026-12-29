@@ -17,6 +17,7 @@ set -euo pipefail
 #   symbols and friends)
 # - Installs MesloLGM Nerd Font Mono, the terminal font
 # - Shims fdfind as fd and batcat as bat in ~/.local/bin
+# - Downloads the tldr pages
 # - Installs the VMware guest tools for the desktop (open-vm-tools-desktop)
 #   in a VMware virtual machine, or the proprietary drivers on bare metal
 # - Removes the Firefox snap, only when asked to with REMOVE_FIREFOX_SNAP=1
@@ -639,6 +640,15 @@ if ! grep -qxF 'export PATH="$HOME/.local/bin:$PATH"' ~/.zshrc; then
     echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 fi
 export PATH="$HOME/.local/bin:$PATH"
+
+# -----------------------------------------------------------------------------
+# Download the tldr pages
+# -----------------------------------------------------------------------------
+# tldr (tealdeer, from the package list above) comes without its pages and only
+# prints an error until they are there. update-all.sh keeps them current. Not
+# worth stopping the setup for: without them only tldr does not work.
+step "Download the tldr pages"
+tldr --update || log "Could not download them. To do it later: tldr --update"
 
 # -----------------------------------------------------------------------------
 # Install the VMware guest tools or the hardware drivers
