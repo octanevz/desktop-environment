@@ -769,6 +769,8 @@ chmod +x "$SETUP_DIR/update-sys.sh"
 chmod +x "$SETUP_DIR/update-all.sh"
 chmod +x "$SETUP_DIR/clean-tmp.sh"
 
+repair_aliases
+
 # An alias is parsed twice: once when it is defined, which strips one level
 # of quoting, and again at every use, when its text is re-parsed as a command
 # line. A path wrapped in single quotes therefore comes out bare at use, and

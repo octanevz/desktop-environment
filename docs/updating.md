@@ -11,6 +11,8 @@ The setup scripts register commands that keep the system up to date. Open a new 
 
 When something cannot be updated, `update-all` carries on with the rest and lists it at the end. Run it again later, or use the command it names.
 
+After moving or renaming the clone, start `./update-all.sh` once from its new folder. It corrects the aliases; open a new terminal afterwards.
+
 Three things are left out on purpose:
 
 - **Neovim:** run `setup-01-devtools.sh --force`.

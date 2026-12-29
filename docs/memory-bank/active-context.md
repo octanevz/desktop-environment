@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **Aliases follow a moved clone** (2026-12-29): `setup-01-devtools.sh --force` and `update-all.sh`, started from the new folder, correct aliases whose script is gone.
 - **Global npm packages survive `setup-01-devtools.sh --force`** (2026-12-29): it now shares `install_node` in `common.sh` with `update-all`, which carries them over before a new Node.js becomes the default.
 - **`tldr` works** (2026-12-29): setup downloads its pages, `update-all` renews them.
 - **Safe .NET updates** (2026-12-29): `install_dotnet` installs into a folder of its own, checks that the SDK starts, then moves it in. Older versions are only pruned after that.

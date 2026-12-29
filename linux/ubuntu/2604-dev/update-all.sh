@@ -107,6 +107,9 @@ load_node || exit 1
 # Created here, so that all steps share it and the EXIT trap removes it.
 tmp_dir
 
+# In case the clone was moved and this was started from its new place.
+repair_aliases
+
 # -----------------------------------------------------------------------------
 # Run one step
 # -----------------------------------------------------------------------------

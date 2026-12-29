@@ -16,6 +16,7 @@
 #   builds and clean-tmp.sh cleans up
 # - ask_yes_no and ask_docker_images: ask a yes/no question
 # - github_latest: prints the version of a repository's latest release
+# - repair_aliases: corrects the aliases after the clone was moved
 # - install_nvm, allow_npm_scripts, install_node, install_dotnet and
 #   install_orca: the steps those same two scripts share
 # - setup_begin: parses the arguments, then stops the script when a
@@ -220,6 +221,31 @@ tmp_dir() {
     if [ -z "$TMP_DIR" ]; then
         TMP_DIR="$(mktemp -d)"
     fi
+}
+
+# setup-01-devtools.sh writes aliases for three of the scripts to .zshrc, with
+# their full paths. After the clone was moved or renamed those lead nowhere, so
+# they are pointed at the scripts here. Only an alias whose script is gone is
+# changed: a second clone or a worktree must not take over working ones, and
+# an alias of your own under the same name is not touched.
+repair_aliases() {
+    local zshrc="$HOME/.zshrc" name old new target
+    [ -f "$zshrc" ] || return 0
+    for name in update-sys update-all clean-tmp; do
+        old="$(grep "^alias $name=" "$zshrc" | tail -n 1 || true)"
+        # The path is quoted twice, see setup-01-devtools.sh. xargs takes one
+        # level off each time and, unlike eval, runs nothing.
+        target="$(xargs printf '%s' <<< "${old#*=}" 2> /dev/null | xargs printf '%s' 2> /dev/null || true)"
+        if [[ "$target" != /*/"$name.sh" ]] || [ -e "$target" ]; then
+            continue
+        fi
+        new="$(printf 'alias %s=%q' "$name" "$(printf '%q' "$SETUP_DIR/$name.sh")")"
+        tmp_dir
+        OLD="$old" NEW="$new" awk '{ print ($0 == ENVIRON["OLD"]) ? ENVIRON["NEW"] : $0 }' "$zshrc" > "$TMP_DIR/zshrc"
+        # Written into the file rather than moved over it: it may be a link.
+        cat "$TMP_DIR/zshrc" > "$zshrc"
+        log "The $name alias now points to $SETUP_DIR - open a new terminal to use it."
+    done
 }
 
 # Prints the version of a GitHub repository's latest release, without the
