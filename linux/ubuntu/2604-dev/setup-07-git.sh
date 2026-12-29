@@ -226,6 +226,20 @@ set_config rebase.autoStash true
 # been Git's own default since 2.0, so setting it would only be dead config.
 set_config push.autoSetupRemote true
 
+# --force-with-lease refuses to overwrite commits this clone has not fetched.
+# An editor that fetches in the background defeats that, so it also has to
+# find them in the local branch's own history.
+set_config push.useForceIfIncludes true
+
+# "fixup!" commits, which git-absorb makes too, are squashed into the commit
+# they belong to by every interactive rebase. Branches stacked on the way move
+# along with any rebase, except one that is checked out in another worktree.
+set_config rebase.autoSquash true
+set_config rebase.updateRefs true
+
+# The diff is shown below the message while it is being written.
+set_config commit.verbose true
+
 # Remote-tracking branches for branches deleted upstream are cleared on every
 # fetch, which is what keeps clean_gone-style cleanups honest. Only the
 # remote-tracking refs: fetch.pruneTags is deliberately NOT set, because it
