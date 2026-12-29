@@ -127,7 +127,17 @@ if jq -e 'has("log-driver") or has("log-opts")' <<< "$DAEMON_CONFIG" > /dev/null
 else
     jq '. + {"log-driver": "local"}' <<< "$DAEMON_CONFIG" > "$TMP_DIR/daemon.json"
     dockerd --validate --config-file "$TMP_DIR/daemon.json"
-    sudo install -D -o root -g root -m 644 "$TMP_DIR/daemon.json" "$DAEMON_JSON"
+    if sudo test -e "$DAEMON_JSON"; then
+        # It may hold the password of a proxy or registry, so it keeps its
+        # permissions, and so does the copy.
+        DAEMON_BACKUP="$DAEMON_JSON.bak-$(date +%Y%m%d%H%M%S)"
+        sudo cp -p "$DAEMON_JSON" "$DAEMON_BACKUP"
+        log "  Backed up $DAEMON_JSON -> $DAEMON_BACKUP"
+        # Copied over a file that exists, only the content changes.
+        sudo cp "$TMP_DIR/daemon.json" "$DAEMON_JSON"
+    else
+        sudo install -D -o root -g root -m 644 "$TMP_DIR/daemon.json" "$DAEMON_JSON"
+    fi
     rm -f "$TMP_DIR/daemon.json"
 fi
 
