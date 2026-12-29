@@ -472,9 +472,12 @@ step "Configure atuin as the Ctrl-R shell history"
 log "Configuring atuin..."
 
 # The config is only written when there is none, so later hand edits survive a
-# re-run. history_filter is the reason not to skip it: gh, claude and the
-# installer curls all put credentials on the command line sooner or later, and
-# a filtered command is never recorded in the first place.
+# re-run. history_filter is the reason not to skip it: sooner or later there is
+# a credential on the command line, and a filtered command is never recorded in
+# the first place. The patterns cover the ways that is done with curl, gh,
+# claude and most others: in a header, in a variable set before the command or
+# exported, and as an option. atuin itself also knows the look of the tokens
+# of GitHub, AWS and some more.
 ATUIN_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/atuin"
 if [ ! -f "$ATUIN_CONFIG_DIR/config.toml" ]; then
     mkdir -p "$ATUIN_CONFIG_DIR"
@@ -489,8 +492,9 @@ enter_accept = true
 
 # Commands matching these are never written to the history database.
 history_filter = [
-  "(?i)^curl .*(token|key|secret|password)",
-  "(?i)^export .*(TOKEN|KEY|SECRET|PASSWORD)",
+  '(?i)^\s*(curl|xh) .*(token|key|secret|password|authorization)',
+  '(?i)^\s*(export\s+)?(\w+=\S*\s+)*\w*(token|key|secret|password)\w*=\S',
+  '(?i)\s--?(with-)?(token|password|secret|api-key)\b',
 ]
 EOF
     log "  Wrote $ATUIN_CONFIG_DIR/config.toml."
