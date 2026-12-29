@@ -1121,6 +1121,7 @@ const data = [
         ['Check a Dockerfile', '`hadolint Dockerfile`'],
         ['What makes an image large', '`dive app`'],
         ['List / remove', '`docker images` · `docker rmi app`'],
+        ['Known vulnerabilities in an image', '`grype`', '$ docker run --rm -v grype-db:/.cache/grype \\\n    -v /var/run/docker.sock:/var/run/docker.sock \\\n    anchore/grype --only-fixed app\n# its database takes 4 GB; to remove it: docker volume rm grype-db'],
         ['Get the newest version', '`docker pull image`'],
         ['Push to GitHub', '', '$ docker login ghcr.io\n$ docker tag app ghcr.io/user/app:1.0\n$ docker push ghcr.io/user/app:1.0'],
       ]},
