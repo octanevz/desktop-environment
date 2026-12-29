@@ -794,6 +794,7 @@ const data = [
         ['Sync a directory', '`rsync -avh --progress src/ host:dst/`', '# the slash after src means: its contents\n# add --dry-run to preview, --delete to mirror'],
         ['Download a file', '`curl -fLO url`'],
         ['Call a JSON API', '`curl -s url | jq`'],
+        ['The same, shorter', '`xh`', '$ xh :8000/items              # GET http://localhost:8000/items\n$ xh post :8000/items name=x   # sends {"name": "x"}\n$ xh api.example.com -A bearer -a "$TOKEN"'],
       ]},
       { title: 'Azure', label: 'az', rows: [
         ['Which account and subscription', '`az account show`'],
@@ -1144,7 +1145,7 @@ const data = [
       ]},
       { title: 'PostgreSQL 18', label: 'ready to paste', rows: [
         ['Start with a persistent volume', '', '$ docker run -d --name db \\\n    -p 127.0.0.1:5432:5432 \\\n    -e POSTGRES_PASSWORD=dev \\\n    -v pgdata:/var/lib/postgresql \\\n    postgres:18-trixie\n# up to version 17 the path was /var/lib/postgresql/data'],
-        ['Connect', '`psql -h localhost -U postgres`'],
+        ['Connect', '`psql -h localhost -U postgres`', '# pgcli takes the same options and completes tables and columns'],
         ['Dump / restore', '', '$ docker exec db pg_dump -U postgres app > app.sql\n$ docker exec -i db psql -U postgres app < app.sql'],
       ]},
       { title: 'Clean up', label: 'disk space', rows: [

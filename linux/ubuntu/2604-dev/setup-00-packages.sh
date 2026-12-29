@@ -138,6 +138,7 @@ sudo apt install -y \
     mesa-utils \
     nano \
     ncdu \
+    pgcli \
     pkg-config \
     postgresql-client \
     pre-commit \
@@ -157,6 +158,7 @@ sudo apt install -y \
     wget \
     wl-clipboard \
     xclip \
+    xh \
     zoxide \
     zsh
 sudo apt autoremove -y
