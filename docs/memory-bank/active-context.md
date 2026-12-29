@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **No login needed for `setup-agents.sh`** (2026-12-29): plugins, skills and integrations install without an account; a missing login is only pointed out at the end.
 - **Honest updates** (2026-12-29): `update-all` lists what failed and exits with 1; every `apt update` fails when a package source cannot be reached.
 - **herdr instead of tmux** (2026-12-29): tmux and its plugins are gone; `setup-agents.sh` installs the herdr integrations, which reopen agent conversations after a restart.
 - **`clean-tmp`** (2026-12-28): new script and alias that frees disk space; asks about the Docker build cache.

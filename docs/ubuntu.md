@@ -78,13 +78,13 @@ To log in later, run `./setup-07-git.sh --force` for GitHub or `az login` for Az
 
 ### 6. Set up the AI agents
 
-This logs in to Claude Code and Codex, then installs their plugins and skills.
+This installs the plugins and skills of the agents, then logs in to Claude Code and Codex. The logins open the browser and can wait: each agent asks for its own when you first start it.
 
 ```bash
 cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
+  ./setup-agents.sh &&
   claude auth login &&
-  codex login &&
-  ./setup-agents.sh
+  codex login
 ```
 
 ## What remains to be done by hand

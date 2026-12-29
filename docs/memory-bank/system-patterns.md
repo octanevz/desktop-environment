@@ -11,7 +11,7 @@ docs/                guides; docs/memory-bank/ is this memory
 linux/ubuntu/2604-dev/
   common.sh          shared functions, sourced by every script
   setup-00 … 08      numbered scripts, run in order
-  setup-agents.sh    plugins and skills, after the agent logins
+  setup-agents.sh    agent plugins, skills and herdr integrations
   update-sys.sh      apt and snap
   update-all.sh      everything
   clean-tmp.sh       temporary files, download caches, Docker build cache

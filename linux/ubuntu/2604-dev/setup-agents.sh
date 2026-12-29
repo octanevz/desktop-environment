@@ -3,16 +3,17 @@ set -euo pipefail
 
 # =============================================================================
 # This script performs the following tasks:
-# - Verifies that Claude Code and the Codex CLI are installed and logged in
+# - Verifies that Claude Code and the Codex CLI are installed
 # - Installs the Claude Code plugins from the official marketplace
 # - Adds the octanevz marketplace and installs codex-debate from it
 # - Installs agent skills for Claude Code, Codex and OpenCode at once
 # - Installs the herdr integrations of the three, so that herdr reopens their
 #   conversations after a restart
+# - Says which of the two agents still needs a login
 #
 # Not part of the numbered sequence: it can be run at any time after
 # setup-01-devtools.sh (Claude Code, the Codex CLI and the language servers
-# the plugins wrap) and after the first "claude" and "codex" logins.
+# the plugins wrap), before or after the logins: nothing here needs an account.
 # Re-running it is harmless - an installed plugin is reported as such and
 # left alone.
 # =============================================================================
@@ -46,46 +47,19 @@ if [ -s "$NVM_DIR/nvm.sh" ]; then
     fi
 fi
 
-step "Verify the agents are installed and logged in"
-
 # -----------------------------------------------------------------------------
-# Verify Claude Code is installed and logged in
-# -----------------------------------------------------------------------------
-# Plugin installs talk to the marketplaces as the logged-in account, and the
-# CLI would otherwise stop to ask for a login mid-run. "claude auth status"
-# prints JSON with a loggedIn field; one field is all that is needed, so it is
-# grepped rather than run through jq.
-log "Verifying Claude Code is installed and logged in..."
-if ! command -v claude > /dev/null 2>&1; then
-    echo "Claude Code is not installed - run setup-01-devtools.sh first." >&2
-    exit 1
-fi
-
-if ! claude auth status 2> /dev/null | grep -q '"loggedIn": *true'; then
-    echo "Claude Code is not logged in. Run 'claude' once and sign in, or" >&2
-    echo "'claude auth login', then re-run this script." >&2
-    exit 1
-fi
-log "Claude Code is logged in."
-
-# -----------------------------------------------------------------------------
-# Verify the Codex CLI is installed and logged in
+# Verify the agents are installed
 # -----------------------------------------------------------------------------
 # codex-debate drives the Codex CLI, and the skills below are installed for
-# Codex too, so a missing login is caught here rather than on the first
-# debate. "codex login status" exits 0 when logged in and 1 otherwise.
-log "Verifying the Codex CLI is installed and logged in..."
-if ! command -v codex > /dev/null 2>&1; then
-    echo "The Codex CLI is not installed - run setup-01-devtools.sh first." >&2
-    exit 1
-fi
-
-if ! codex login status > /dev/null 2>&1; then
-    echo "The Codex CLI is not logged in. Run 'codex login' and sign in, then" >&2
-    echo "re-run this script." >&2
-    exit 1
-fi
-log "The Codex CLI is logged in."
+# Codex too, so a missing one is caught here rather than on the first debate.
+step "Verify the agents are installed"
+for agent in claude codex; do
+    if ! command -v "$agent" > /dev/null 2>&1; then
+        echo "$agent is not installed - run setup-01-devtools.sh first." >&2
+        exit 1
+    fi
+done
+log "Claude Code and the Codex CLI are installed."
 
 # -----------------------------------------------------------------------------
 # Install Claude Code Plugins (official marketplace)
@@ -173,12 +147,26 @@ done
 # agent's settings, next to what is there. Installing one again replaces it,
 # and update-all.sh renews them together with herdr.
 #
-# herdr wants the settings directory of the agent to exist. Claude Code and
-# Codex create theirs at the login checked above, OpenCode at its first start.
+# herdr wants the settings directory of each agent to exist, and an agent that
+# was never started may not have made its own yet.
 step "Install the herdr integrations"
-mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+mkdir -p "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "${CODEX_HOME:-$HOME/.codex}" \
+    "${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
 for agent in claude codex opencode; do
     herdr integration install "$agent"
 done
 
 log "Claude Code plugins, agent skills and herdr integrations installed successfully!"
+
+# -----------------------------------------------------------------------------
+# Point out the missing logins
+# -----------------------------------------------------------------------------
+# Only a reminder: the agents ask for the login themselves when they are first
+# started. "claude auth status" prints JSON with a loggedIn field, "codex login
+# status" exits with 0 when logged in and 1 otherwise.
+if ! claude auth status 2> /dev/null | grep '"loggedIn": *true' > /dev/null; then
+    log "Claude Code is not logged in yet. Run: claude auth login"
+fi
+if ! codex login status > /dev/null 2>&1; then
+    log "Codex is not logged in yet. Run: codex login"
+fi
