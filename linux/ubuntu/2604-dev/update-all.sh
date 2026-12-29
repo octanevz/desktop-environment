@@ -245,7 +245,8 @@ prune_versions() {
     local dir="$1"
     [ -d "$dir" ] || return 0
     local versions
-    versions="$(find "$dir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V)"
+    # sort -V puts 11.0.100-rc.1 after 11.0.100, but anything with a ~ first.
+    versions="$(find "$dir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sed 's/-/~/' | sort -V | sed 's/~/-/')"
     [ -n "$versions" ] || return 0
     local version major newest
     while IFS= read -r version; do
