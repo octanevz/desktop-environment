@@ -902,7 +902,7 @@ const data = [
         ['Debug the nearest test', 'Space t d'],
       ]},
       { title: 'Database, CSV, Python', label: 'dadbod · csvview', rows: [
-        ['Database browser', 'Space D', '# press A in it to add a connection:\npostgresql://postgres:dev@localhost/app\nsqlserver://sa:password@localhost/app?trustServerCertificate=1'],
+        ['Database browser', 'Space D', '# press A in it to add a connection:\npostgresql://postgres:dev@localhost/app\nsqlserver://sa:password@localhost/master?trustServerCertificate=1'],
         ['Run the query', 'Space S'],
         ['CSV as columns, on and off', 'Space u v'],
         ['Choose the Python environment', 'Space c v'],
@@ -1043,7 +1043,7 @@ const data = [
       ]},
       { title: 'Remote', label: 'fetch · push', rows: [
         ['Fetch only', '`git fetch`'],
-        ['Push after a rebase', '`git push --force-with-lease`', '# refuses if someone else pushed meanwhile'],
+        ['Push after a rebase', '`git push --force-with-lease`', '# refuses if GitHub has commits that were never in your branch'],
         ['Delete a branch on GitHub', '`git push origin --delete name`'],
         ['Take over one commit', '`git cherry-pick sha`'],
       ]},
@@ -1144,12 +1144,12 @@ const data = [
       { title: 'Volumes and networks', label: 'data · names', rows: [
         ['Named volume', '`-v data:/path`'],
         ['List / remove volumes', '`docker volume ls` · `rm data`'],
-        ['Network where names resolve', '`docker network create net`', '$ docker run -d --network net --name db postgres:18-trixie\n# other containers in "net" reach it as "db"'],
+        ['Network where names resolve', '`docker network create net`', '$ docker run -d --network net --name db \\\n    -e POSTGRES_PASSWORD=dev postgres:18-trixie\n# other containers in "net" reach it as "db"'],
         ['Reach a service on this machine', '`--add-host host.docker.internal:host-gateway`'],
       ]},
       { title: 'PostgreSQL 18', label: 'ready to paste', rows: [
-        ['Start with a persistent volume', '', '$ docker run -d --name db \\\n    -p 127.0.0.1:5432:5432 \\\n    -e POSTGRES_PASSWORD=dev \\\n    -v pgdata:/var/lib/postgresql \\\n    postgres:18-trixie\n# up to version 17 the path was /var/lib/postgresql/data'],
-        ['Connect', '`psql -h localhost -U postgres`', '# pgcli takes the same options and completes tables and columns'],
+        ['Start with a persistent volume', '', '$ docker run -d --name db \\\n    -p 127.0.0.1:5432:5432 \\\n    -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=app \\\n    -v pgdata:/var/lib/postgresql \\\n    postgres:18-trixie\n# up to version 17 the path was /var/lib/postgresql/data'],
+        ['Connect', '`psql -h localhost -U postgres app`', '# app is the database. pgcli takes the same options and completes tables and columns'],
         ['Dump / restore', '', '$ docker exec db pg_dump -U postgres app > app.sql\n$ docker exec -i db psql -U postgres app < app.sql'],
       ]},
       { title: 'Clean up', label: 'disk space', rows: [
@@ -1300,8 +1300,8 @@ const data = [
         ['Let Claude and Codex argue', '`/codex-debate`', '# from the octanevz marketplace'],
       ]},
       { title: 'Orca', label: 'agents in worktrees', rows: [
-        ['Start the app', '`orca open`'],
-        ['Is it running', '`orca status`'],
+        ['Start the app', '`orca-ide open`', '# plain orca is the screen reader of the desktop'],
+        ['Is it running', '`orca-ide status`'],
       ]},
     ],
   },
