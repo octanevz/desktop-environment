@@ -11,7 +11,7 @@ set -euo pipefail
 # - Updates nvm and Node.js 26, carrying the global packages over to the new
 #   version
 # - Updates the global npm packages
-# - Updates uv and the uv tools (Ruff, nbdime)
+# - Updates uv and the uv tools (Ruff, nbdime, nbstripout)
 # - Updates csharp-ls
 # - Updates Claude Code and its plugins
 # - Updates the agent skills
@@ -329,10 +329,10 @@ update_uv() {
     write_completion uv uv generate-shell-completion zsh
     write_completion uvx uvx --generate-shell-completion zsh
 
-    # The tools uv installed: Ruff, nbdime and whatever has been added by hand
-    # since - they are versioned independently of uv itself and do not move
-    # with it. --all rather than naming them, so a tool added later is not
-    # forgotten here.
+    # The tools uv installed: Ruff, nbdime, nbstripout and whatever has been
+    # added by hand since - they are versioned independently of uv itself and
+    # do not move with it. --all rather than naming them, so a tool added later
+    # is not forgotten here.
     log "Updating the uv tools..."
     uv tool upgrade --all
     write_completion ruff ruff generate-shell-completion zsh

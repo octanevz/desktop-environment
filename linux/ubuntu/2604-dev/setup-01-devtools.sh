@@ -23,7 +23,8 @@ set -euo pipefail
 #   servers, the Dev Containers CLI)
 # - Installs uv (Python packages, projects and interpreters) and Ruff, the
 #   Python linter and formatter, with their Zsh completions
-# - Installs nbdime (readable diffs of Jupyter notebooks)
+# - Installs nbdime (readable diffs of Jupyter notebooks) and nbstripout
+#   (commits without their outputs, where turned on)
 # - Installs the csharp-ls language server and the latest .NET SDK it needs,
 #   with Microsoft's dotnet-install.sh
 # - Installs Claude Code
@@ -651,22 +652,29 @@ chmod 644 "$ZSH_COMPLETIONS/_ruff"
 ruff --version
 
 # -----------------------------------------------------------------------------
-# Install nbdime
+# Install nbdime and nbstripout
 # -----------------------------------------------------------------------------
 # nbdime understands Jupyter notebooks: nbdiff and nbdiff-web compare two of
 # them cell by cell, the latter in the browser with the images rendered, and
 # nbshow prints one as text. setup-07-git.sh has Git use nbshow, so that "git
 # diff" shows changed code instead of raw JSON.
 #
-# A uv tool like Ruff above, in an environment of its own, so nothing of it
-# gets near a project's packages. update-all.sh upgrades it.
-step "Install nbdime"
-log "Installing nbdime..."
-if uv tool list 2> /dev/null | grep -q '^nbdime '; then
-    uv tool upgrade nbdime
-else
-    uv tool install nbdime
-fi
+# nbstripout keeps the outputs, and the data in them, out of the commits of a
+# repository, while they stay in the files on disk. It does nothing until it is
+# turned on in one, with "nbstripout --install": whether outputs belong in the
+# history depends on the project.
+#
+# uv tools like Ruff above, each in an environment of its own, so nothing of
+# them gets near a project's packages. update-all.sh upgrades them.
+step "Install nbdime and nbstripout"
+for tool in nbdime nbstripout; do
+    log "Installing $tool..."
+    if uv tool list 2> /dev/null | grep -q "^$tool "; then
+        uv tool upgrade "$tool"
+    else
+        uv tool install "$tool"
+    fi
+done
 
 # Not "nbdime --version", which prints the version and then exits with 1.
 nbshow --version

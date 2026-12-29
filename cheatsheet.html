@@ -1055,12 +1055,13 @@ const data = [
         ['Wait for the checks', '`gh pr checks --watch`'],
         ['Issues', '`gh issue list` · `gh issue create`'],
       ]},
-      { title: 'Notebooks', label: 'nbdime', rows: [
+      { title: 'Notebooks', label: 'nbdime · nbstripout', rows: [
         ['Readable diff of .ipynb files', '`git diff`', '# code and outputs, images as one line'],
         ['The raw JSON instead', '`git diff --no-textconv`'],
         ['Compare in the browser, with images', '`nbdiff-web a.ipynb b.ipynb`'],
         ['Changes since the last commit', '`nbdiff-web`'],
         ['Print a notebook', '`nbshow file.ipynb`'],
+        ['Keep outputs out of the commits', '`nbstripout --install`', '# per repository; they stay in your files. --uninstall ends it'],
       ]},
       { title: 'Stash, tags, worktrees', label: 'side work', rows: [
         ['Put changes aside', '`git stash -u`', '# -u includes new files'],
