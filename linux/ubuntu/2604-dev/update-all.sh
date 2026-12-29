@@ -34,8 +34,9 @@ set -euo pipefail
 # no terminal to ask on and the variable unset, the images are left alone.
 #
 # Not updated here: Neovim (setup-01-devtools.sh --force moves it), Alacritty
-# (setup-03-alacritty.sh), the Nerd Fonts, and what updates itself - JetBrains
-# Toolbox, Oh My Zsh and the GNOME extensions.
+# (setup-03-alacritty.sh), the Nerd Fonts, JetBrains Toolbox and the GNOME
+# extensions, which update themselves, and Oh My Zsh, which asks about every
+# two weeks when a terminal opens ("omz update" does it at once).
 #
 # Registered as the update-all alias by setup-01-devtools.sh.
 # =============================================================================
