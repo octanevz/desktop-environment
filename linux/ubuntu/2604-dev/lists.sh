@@ -6,6 +6,7 @@
 # own. The setup scripts install from these lists, update-all.sh updates from
 # them and check-setup.sh checks against them, so a line added here is enough
 # for all three. How something is installed, and why, is in the scripts.
+# test-lists.sh checks that none of them has gone its own way.
 # =============================================================================
 
 # The versions that are held. NODE_MAJOR is the current Node.js LTS line.
@@ -32,11 +33,11 @@ FORMATS_LOCALE="de_DE.UTF-8"
 # - dconf-cli: the GNOME settings; git-delta: the pager of Git
 # - gnupg: checks the keys of package sources and the signatures of releases
 # - ble.sh: lets atuin record the commands in Bash
+# - golang-docker-credential-helpers: keeps the logins of Docker in the keyring
 #
 # Ubuntu has the names of the 64-bit time_t transition, such as libfuse2t64
 # instead of libfuse2. libicu-dev brings the matching libicu version along.
 APT_PACKAGES=(
-    apt-transport-https
     atuin
     bash-completion
     bat
@@ -72,6 +73,7 @@ APT_PACKAGES=(
     gnome-shell-extensions
     gnome-tweaks
     gnupg
+    golang-docker-credential-helpers
     hyperfine
     imagemagick
     jq
@@ -100,7 +102,6 @@ APT_PACKAGES=(
     postgresql-client
     pre-commit
     python3
-    python3-pip
     python3-venv
     ripgrep
     rsync
@@ -149,6 +150,13 @@ APT_KEYS=(
     "google-chrome.asc|https://dl.google.com/linux/linux_signing_key.pub|EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796"
     "microsoft.asc|https://packages.microsoft.com/keys/microsoft.asc|BC528686B50D79E339D3721CEB3E94ADBE1229CF"
     "githubcli-archive-keyring.gpg|https://cli.github.com/packages/githubcli-archive-keyring.gpg|2C6106201985B60E6C7AC87323F3D4EA75716059 7F38BBB59D064DBCB3D84D725612B36462313325"
+)
+
+# The limits for programs that watch files, per user ID: key|value. The reasons
+# are in setup-01-devtools.sh.
+INOTIFY_LIMITS=(
+    "fs.inotify.max_user_instances|1024"
+    "fs.inotify.max_user_watches|524288"
 )
 
 # The tools install_github_tool knows.

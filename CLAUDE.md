@@ -10,6 +10,8 @@ Run these after changing the files they cover:
 
 - Shell scripts, from the directory that holds them: `shfmt -d *.sh` and
   `shellcheck -x --source-path=SCRIPTDIR *.sh`
+- `lists.sh`, or what a script installs: `test-lists.sh` in the same directory.
+  It only reads, so it is safe on any machine
 - Markdown: `markdownlint-cli2 <file>`; the config is `.markdownlint-cli2.yaml`
 
 ## Rules

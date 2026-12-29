@@ -4,7 +4,8 @@ set -euo pipefail
 # =============================================================================
 # This script performs the following tasks:
 # - Installs Docker Engine and Containerd, with a size limit on container logs
-# - Raises the limit for file watchers (inotify)
+#   and the logins in the GNOME keyring
+# - Raises the limits for file watchers (inotify)
 # - Installs Neovim and the tree-sitter CLI
 # - Installs lazygit, lazydocker and dive
 # - Installs yq (the Go one)
@@ -169,28 +170,82 @@ limit_container_logs() {
 }
 attempt "the size limit for the container logs" limit_container_logs
 
+# "docker login" writes the password almost readable into ~/.docker/config.json
+# unless it is told of a better place. That is the GNOME keyring here, through
+# config/docker/docker-credential-keyring, which says more.
+#
+# A file that already names a place is left alone. So is one with logins in it:
+# Docker would no longer find those, and they would stay in the file.
+store_docker_logins() {
+    local config="${DOCKER_CONFIG:-$HOME/.docker}/config.json" content='{}' logins backup
+    need docker-credential-secretservice jq
+    log "Keeping the logins of Docker in the keyring..."
+    sudo install -m 755 "$SETUP_DIR/config/docker/docker-credential-keyring" /usr/local/bin/docker-credential-keyring
+    if [ -s "$config" ]; then
+        content="$(cat "$config")"
+    fi
+    if jq -e '(.credsStore // "") != "" or (.credHelpers // {}) != {}' <<< "$content" > /dev/null; then
+        log "  $config already says where they are kept."
+        return
+    fi
+    logins="$(jq -r "$DOCKER_FILE_LOGINS" <<< "$content")"
+    if [ -n "$logins" ]; then
+        log "  $config has logins in it, so it stays as it is:"
+        log "  $logins. Run \"docker logout\" for each, then this script with"
+        log "  --force, and log in again."
+        return
+    fi
+    if [ -s "$config" ]; then
+        backup="$config.bak-$(date +%Y%m%d%H%M%S)"
+        cp -p "$config" "$backup"
+        log "  Backed up $config -> $backup"
+    else
+        install -d -m 700 "${config%/*}"
+        install -m 600 /dev/null "$config"
+    fi
+    jq '. + {"credsStore": "keyring"}' <<< "$content" > "$TMP_DIR/docker-config.json"
+    # Only the content changes: the file may be a link.
+    cat "$TMP_DIR/docker-config.json" > "$config"
+}
+attempt "the logins of Docker in the keyring" store_docker_logins
+
 # -----------------------------------------------------------------------------
-# Raise the limit for file watchers
+# Raise the limits for file watchers
 # -----------------------------------------------------------------------------
 # Every program that watches files for changes needs at least one inotify
 # instance: editors, .NET, the watch mode of bundlers and tests. Ubuntu allows
 # 128 per user ID, and a container whose user has the same ID as you draws on
 # the same 128. When they run out, the errors rarely name the cause: "too many
-# open files", or changes that go unnoticed. An instance costs next to nothing
-# until it is used. A limit that is higher already is left alone.
-raise_watcher_limit() {
-    step "Raise the limit for file watchers"
-    INOTIFY_INSTANCES=1024
-    if [ "$(sysctl -n fs.inotify.max_user_instances)" -ge "$INOTIFY_INSTANCES" ]; then
-        log "The limit is already $(sysctl -n fs.inotify.max_user_instances)."
-    else
-        echo "fs.inotify.max_user_instances = $INOTIFY_INSTANCES" |
-            sudo tee /etc/sysctl.d/60-dev-workstation.conf > /dev/null
-        sudo sysctl -q -p /etc/sysctl.d/60-dev-workstation.conf
-        log "Raised the inotify instances per user to $INOTIFY_INSTANCES."
+# open files", or changes that go unnoticed.
+#
+# Each file or directory that is watched takes one of the watches. Ubuntu's
+# file search lowers those to 65,536, and a project with node_modules can need
+# more; Visual Studio Code recommends the value set here. Both cost next to
+# nothing until they are used.
+#
+# A limit that is higher already is left alone. One this script has raised
+# before stays in the file, which is written as a whole.
+raise_watcher_limits() {
+    local file=/etc/sysctl.d/60-dev-workstation.conf entry key value lines=() raise=()
+    step "Raise the limits for file watchers"
+    for entry in "${INOTIFY_LIMITS[@]}"; do
+        IFS='|' read -r key value <<< "$entry"
+        if [ "$(sysctl -n "$key")" -lt "$value" ]; then
+            raise+=("$key=$value")
+            lines+=("$key = $value")
+        elif grep -qs "^$key = " "$file"; then
+            lines+=("$key = $value")
+        fi
+    done
+    if [ ${#raise[@]} -eq 0 ]; then
+        log "The limits are high enough already."
+        return
     fi
+    printf '%s\n' "${lines[@]}" | sudo tee "$file" > /dev/null
+    sudo sysctl -q -w "${raise[@]}"
+    log "Raised ${raise[*]}."
 }
-attempt "the limit for file watchers" raise_watcher_limit
+attempt "the limits for file watchers" raise_watcher_limits
 
 # -----------------------------------------------------------------------------
 # Install Neovim
@@ -551,7 +606,7 @@ attempt "the npm packages" install_npm_packages
 # -----------------------------------------------------------------------------
 # uv (https://docs.astral.sh/uv) is the Python side of this setup: it installs
 # packages, manages per-project virtualenvs and downloads interpreters, none of
-# which the archive's python3-pip and python3-venv do well. It also brings
+# which the archive's pip and venv do well. It also brings
 # uvx, which runs a Python tool in a throwaway environment without installing
 # anything first. Ruff, below, is installed properly rather than run that way,
 # because an editor has to find it on PATH.
@@ -586,52 +641,24 @@ install_uv() {
 attempt "uv" install_uv
 
 # -----------------------------------------------------------------------------
-# Install Ruff
+# Install the uv tools
 # -----------------------------------------------------------------------------
-# Ruff is the Python linter and formatter, and the last gap in the set: this
-# machine already formats JavaScript and friends with Prettier, Markdown with
-# markdownlint-cli2 and shell with shfmt, while Python had nothing.
+# - Ruff is the linter and formatter for Python.
+# - nbdime understands Jupyter notebooks: nbdiff and nbdiff-web compare two of
+#   them cell by cell, the latter in the browser with the images rendered, and
+#   nbshow prints one as text. setup-07-git.sh has Git use nbshow, so that "git
+#   diff" shows changed code instead of raw JSON.
+# - nbstripout keeps the outputs, and the data in them, out of the commits of a
+#   repository, while they stay in the files on disk. It does nothing until it
+#   is turned on in one, with "nbstripout --install": whether outputs belong in
+#   the history depends on the project.
 #
-# "uv tool install" rather than "uvx ruff": uvx resolves and caches the tool on
-# each first use, and leaves nothing on PATH - fine for a one-off command, no
-# good for something an editor, a pre-commit hook or LazyVim's formatter has to
-# find by name. The shim lands in ~/.local/bin, already on PATH from
-# setup-00-packages.sh, and update-all.sh upgrades it.
-#
-# Checked before installing, the same way csharp-ls is below: "uv tool install"
-# on a tool that is already there does not upgrade it.
-install_ruff() {
-    step "Install Ruff"
-    need uv
-    log "Installing Ruff..."
-    if uv tool list 2> /dev/null | grep -q '^ruff '; then
-        uv tool upgrade ruff
-    else
-        uv tool install ruff
-    fi
-
-    write_completion ruff ruff generate-shell-completion @
-
-    ruff --version
-}
-attempt "Ruff" install_ruff
-
-# -----------------------------------------------------------------------------
-# Install nbdime and nbstripout
-# -----------------------------------------------------------------------------
-# nbdime understands Jupyter notebooks: nbdiff and nbdiff-web compare two of
-# them cell by cell, the latter in the browser with the images rendered, and
-# nbshow prints one as text. setup-07-git.sh has Git use nbshow, so that "git
-# diff" shows changed code instead of raw JSON.
-#
-# nbstripout keeps the outputs, and the data in them, out of the commits of a
-# repository, while they stay in the files on disk. It does nothing until it is
-# turned on in one, with "nbstripout --install": whether outputs belong in the
-# history depends on the project.
-#
-# uv tools like Ruff above, each in an environment of its own, so nothing of
-# them gets near a project's packages. update-all.sh upgrades them.
-step "Install nbdime and nbstripout"
+# "uv tool install" rather than uvx: that one leaves nothing on PATH, where an
+# editor, a pre-commit hook or LazyVim's formatter looks for a tool. Each gets
+# an environment of its own, so nothing of them gets near a project's packages.
+# On a tool that is already there it does not upgrade, hence the check.
+# update-all.sh upgrades them.
+step "Install the uv tools"
 install_uv_tool() {
     local tool="$1"
     need uv
@@ -641,9 +668,13 @@ install_uv_tool() {
     else
         uv tool install "$tool"
     fi
+    if [ "$tool" = "ruff" ]; then
+        write_completion ruff ruff generate-shell-completion @
+    fi
 }
-attempt "nbdime" install_uv_tool nbdime
-attempt "nbstripout" install_uv_tool nbstripout
+for tool in "${UV_TOOLS[@]}"; do
+    attempt "$tool" install_uv_tool "$tool"
+done
 
 # -----------------------------------------------------------------------------
 # Install the .NET SDK and csharp-ls

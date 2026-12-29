@@ -421,6 +421,10 @@ use_local_docker() {
     export DOCKER_CONTEXT=default
 }
 
+# For jq: the registries whose login is in Docker's config.json itself.
+# shellcheck disable=SC2034 # used by the scripts that source this
+DOCKER_FILE_LOGINS='[(.auths // {}) | to_entries[] | select((.value.auth // .value.identitytoken // "") != "") | .key] | join(", ")'
+
 # -----------------------------------------------------------------------------
 # Downloads
 # -----------------------------------------------------------------------------

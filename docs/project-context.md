@@ -15,7 +15,7 @@ Out of scope: building Docker images (a separate project; `docs/suggestions-dev-
 
 ## Conventions of the Ubuntu scripts
 
-- **`common.sh`** has the functions the scripts share, **`lists.sh`** what is installed and set. The setup scripts, `update-all.sh` and `check-setup.sh` work from these lists. Something new goes there first, then into `docs/tools.md`.
+- **`common.sh`** has the functions the scripts share, **`lists.sh`** what is installed and set. The setup scripts, `update-all.sh` and `check-setup.sh` work from these lists, and `test-lists.sh` checks that they do. Something new goes there first, then into `docs/tools.md`.
 - **Shell settings** are files in `config/shell/`, copied to `~/.config/dev-workstation`. Nothing else is written to `.zshrc` or `.bashrc`. `env.sh` has to work in a plain `sh`, `interactive.sh` in Zsh and Bash.
 - **A failure neither stops the rest nor gets lost.** Independent parts run with `attempt`, in a subshell with `set -e` on, never under `if` or `||`. A part names what it needs with `need` or `need_root`, and reports something that failed without ending it with `failed`. What a part exports is gone afterwards. The list comes at the end, with exit code 1.
 - **Completion markers** are in `~/.local/state/dev-workstation/`: a numbered script that has completed does nothing without `--force`. No script asks for the marker of another one.

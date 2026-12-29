@@ -61,13 +61,13 @@ Projects are built, run and tested in containers. That keeps the machine small a
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Docker with Compose and Buildx | Containers | From Docker's own package source. The logs of a container are limited to about 100 MB, because the default lets them fill the disk. You can use it without `sudo`, which amounts to root rights |
+| Docker with Compose and Buildx | Containers | From Docker's own package source. The logs of a container are limited to about 100 MB, because the default lets them fill the disk. You can use it without `sudo`, which amounts to root rights. `docker login` stores passwords in the GNOME keyring, because Docker would otherwise write them almost readable into a file. That needs a session on the desktop; elsewhere, as over SSH, Docker works without your logins |
 | `lazydocker`, `dive` | Manage containers, look into the layers of an image | Defaults |
 | `hadolint` | Checks Dockerfiles | Neovim uses it as well |
 | Dev Containers CLI | Starts the container of a project from the terminal | Uses the same `devcontainer.json` as Visual Studio Code |
 | Images, optional | Ubuntu 26.04, PostgreSQL 18, Jupyter with SciPy and with PyTorch | About 3 GB, so the scripts ask before they pull or update them |
 
-The limit for programs that watch files is raised to 1024. Containers share it with the machine, and the errors at 128 rarely name the cause.
+Two limits for programs that watch files are raised: 1024 programs instead of 128, and 524,288 files and directories instead of 65,536, which a project with `node_modules` can exceed. Containers share them with the machine, and the errors rarely name the cause.
 
 ## Languages
 

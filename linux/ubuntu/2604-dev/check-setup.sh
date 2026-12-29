@@ -8,7 +8,8 @@ set -uo pipefail
 # - Asks a new Zsh and a new Bash for their PATH, aliases and integrations
 # - Starts every command line tool from that PATH and shows its version
 # - Checks the packages, language, fonts and applications
-# - Checks Docker, its log settings and the limit for file watchers
+# - Checks Docker, its log settings, where it keeps logins, and the limits for
+#   file watchers
 # - Checks the plugins and tools of Neovim
 # - Checks the Git settings
 # - Checks the agents, their plugins, skills and integrations, and whether
@@ -321,10 +322,28 @@ else
 fi
 check "Docker Compose works" "Docker Compose does not work" "setup-01-devtools.sh --force" docker compose version
 check "Docker Buildx works" "Docker Buildx does not work" "setup-01-devtools.sh --force" docker buildx version
-if [ "$(sysctl -n fs.inotify.max_user_instances 2> /dev/null || echo 0)" -ge 1024 ]; then
-    ok "The limit for file watchers is raised"
+DOCKER_CONFIG_FILE="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+DOCKER_STORE="$(jq -r '.credsStore // ""' "$DOCKER_CONFIG_FILE" 2> /dev/null)"
+DOCKER_LOGINS="$(jq -r "$DOCKER_FILE_LOGINS" "$DOCKER_CONFIG_FILE" 2> /dev/null)"
+if [ -n "$DOCKER_LOGINS" ]; then
+    note "Docker logins are readable in $DOCKER_CONFIG_FILE: $DOCKER_LOGINS. Run docker logout for each, then setup-01-devtools.sh --force"
+elif [ "$DOCKER_STORE" = "keyring" ]; then
+    check "Docker keeps logins in the keyring" "The helper for Docker logins is missing" "setup-01-devtools.sh --force" \
+        test -x /usr/local/bin/docker-credential-keyring -a -x /usr/bin/docker-credential-secretservice
+elif [ -n "$DOCKER_STORE" ] || jq -e '(.credHelpers // {}) != {}' "$DOCKER_CONFIG_FILE" > /dev/null 2>&1; then
+    note "Docker logins are kept where $DOCKER_CONFIG_FILE says, not in the keyring"
 else
-    problem "The limit for file watchers is too low" "setup-01-devtools.sh --force"
+    problem "Docker would write logins into $DOCKER_CONFIG_FILE" "setup-01-devtools.sh --force"
+fi
+LOW_LIMITS=""
+for entry in "${INOTIFY_LIMITS[@]}"; do
+    IFS='|' read -r key value <<< "$entry"
+    [ "$(sysctl -n "$key" 2> /dev/null || echo 0)" -ge "$value" ] || LOW_LIMITS+=" $key"
+done
+if [ -z "$LOW_LIMITS" ]; then
+    ok "The limits for file watchers are raised"
+else
+    problem "Limits for file watchers are too low:$LOW_LIMITS" "setup-01-devtools.sh --force"
 fi
 
 # -----------------------------------------------------------------------------

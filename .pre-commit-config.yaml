@@ -41,6 +41,15 @@ repos:
         types: [shell]
         exclude: \.zsh$
 
+      # Setup, update-all and check-setup work from the same lists. This only
+      # reads the scripts.
+      - id: test-lists
+        name: test-lists
+        entry: linux/ubuntu/2604-dev/test-lists.sh
+        language: system
+        files: ^(linux/ubuntu/2604-dev/|docs/tools\.md$)
+        pass_filenames: false
+
       # Reads .markdownlint-cli2.yaml for the rules this document turns off.
       - id: markdownlint-cli2
         name: markdownlint-cli2

@@ -61,7 +61,7 @@ Run `check-setup`. It lists what does not work and which script solves it. [More
 
 ## Development
 
-The commit hooks run shfmt, shellcheck, markdownlint, Prettier, Ruff and gitleaks, all of which the Ubuntu setup installs. Turn them on once per clone:
+The commit hooks run shfmt, shellcheck, markdownlint, Prettier, Ruff and gitleaks, all of which the Ubuntu setup installs, and check that the Ubuntu scripts agree with their lists. Turn them on once per clone:
 
 ```bash
 pre-commit install

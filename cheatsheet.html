@@ -1124,7 +1124,7 @@ const data = [
         ['List / remove', '`docker images` · `docker rmi app`'],
         ['Known vulnerabilities in an image', '`grype`', '$ docker save app -o app.tar\n$ docker run --rm -v grype-db:/.cache/grype \\\n    -v "$PWD/app.tar:/app.tar:ro" \\\n    anchore/grype --only-fixed docker-archive:/app.tar\n# its database takes 4 GB; to remove it: docker volume rm grype-db'],
         ['Get the newest version', '`docker pull image`'],
-        ['Push to GitHub', '', '$ docker login ghcr.io\n$ docker tag app ghcr.io/user/app:1.0\n$ docker push ghcr.io/user/app:1.0'],
+        ['Push to GitHub', '', '$ docker login ghcr.io   # the password goes into the keyring\n$ docker tag app ghcr.io/user/app:1.0\n$ docker push ghcr.io/user/app:1.0'],
       ]},
       { title: 'Compose', label: 'several containers', rows: [
         ['Start / rebuild and start', '`docker compose up -d` · `--build`'],

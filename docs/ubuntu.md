@@ -139,6 +139,7 @@ If the icon of Toolbox is missing in the dock, open it from the application list
 | OpenCode | `opencode auth login` |
 | GitHub Copilot in Neovim | `nvim`, then `:Copilot auth` |
 | Azure, if you skipped it | `az login` |
+| Docker Hub or another registry, for private images | `docker login`, for example `docker login ghcr.io` |
 
 ### 7. Check the result
 
