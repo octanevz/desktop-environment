@@ -127,6 +127,8 @@ Docker does not work in the sandbox of Claude Code, so it asks each time. That i
 
 ## If something goes wrong
 
+Run `check-setup`. It starts every tool, compares the settings and lists the problems, each with the script that solves it. It changes nothing.
+
 - **A script stopped:** fix what it reports and run it again. It is safe to repeat.
 - **What happened?** The scripts 00 to 04, `update-sys` and `update-all` record each run in `~/.local/state/dev-workstation/logs/`; show one with `less -R`. The last ten of each are kept.
 - **"already completed":** a finished script does nothing when run again. Use `--force` to repeat it.
@@ -142,7 +144,7 @@ The comments at the top of each script describe in detail what it does and why.
 | Script | What it does |
 |--------|--------------|
 | `setup-00-packages.sh` | System update, packages, locale, Zsh and its tools, fonts; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
-| `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools, `update-*` and `clean-tmp` aliases |
+| `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools, `update-*`, `clean-tmp` and `check-setup` aliases |
 | `setup-02-docker-images.sh` | Asks once whether to pull the Docker images (about 3 GB) |
 | `setup-03-alacritty.sh` | Builds Alacritty in a container and installs it |
 | `setup-04-lazyvim.sh` | LazyVim with its plugins, language servers, linters, formatters and debuggers |
@@ -151,4 +153,5 @@ The comments at the top of each script describe in detail what it does and why.
 | `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS; asks whether to log in to GitHub |
 | `setup-08-azure.sh` | Asks whether to log in to Azure |
 | `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, and the sandbox of Claude Code; can be repeated at any time |
+| `check-setup.sh` | Checks whether everything works; changes nothing |
 | `update-sys.sh`, `update-all.sh`, `clean-tmp.sh` | See [Updating](updating.md) |

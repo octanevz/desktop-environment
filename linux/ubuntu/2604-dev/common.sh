@@ -42,10 +42,10 @@
 # that is replaced is backed up next to itself as <name>.bak-<timestamp>.
 #
 # The scripts that are meant to run repeatedly - setup-agents.sh,
-# update-sys.sh, update-all.sh and clean-tmp.sh - source this file for log,
-# step, sudo_keepalive, tmp_dir and the directories, and never call
-# setup_begin, setup_invalidate or setup_end, so they carry no marker and run
-# every time.
+# update-sys.sh, update-all.sh, clean-tmp.sh and check-setup.sh - source this
+# file for log, step, sudo_keepalive, tmp_dir and the directories, and never
+# call setup_begin, setup_invalidate or setup_end, so they carry no marker and
+# run every time.
 #
 # Sourcing this file sets the EXIT trap that ends the sudo loop and removes
 # TMP_DIR; no script sets an EXIT trap of its own, which would replace it.
@@ -277,7 +277,7 @@ use_local_docker() {
 repair_aliases() {
     local zshrc="$HOME/.zshrc" name old new target
     [ -f "$zshrc" ] || return 0
-    for name in update-sys update-all clean-tmp; do
+    for name in update-sys update-all clean-tmp check-setup; do
         old="$(grep "^alias $name=" "$zshrc" | tail -n 1 || true)"
         # The path is quoted twice, see setup-01-devtools.sh. xargs takes one
         # level off each time and, unlike eval, runs nothing.

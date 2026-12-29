@@ -15,6 +15,7 @@ linux/ubuntu/2604-dev/
   update-sys.sh      apt and snap
   update-all.sh      everything
   clean-tmp.sh       temporary files, download caches, Docker build cache
+  check-setup.sh     read-only check of what the scripts installed
   config/            files that are deployed to the home directory
 linux/debian/        the Debian scripts
 ```
@@ -30,6 +31,7 @@ linux/debian/        the Debian scripts
 - **Failed updates are never swallowed:** `update-all.sh` runs each step with `run_step`, in a subshell with `set -e` on, never under `if` or `||`. What fails is listed at the end; a step reports a part that failed without ending it with `failed`. `apt update` always runs with `--error-on=any`.
 - **Long runs are recorded** by `log_run` in `~/.local/state/dev-workstation/logs/`, through `script`, so that the terminal stays one. Scripts with logins are not.
 - **Optional parts** ask first; a no completes the script as well. Without a terminal, the answer is no.
+- **A new tool or setting** also gets a line in `check-setup.sh`. Problems count, deviations that may be intended are only notes.
 - **Replaced files** are kept as `<name>.bak-<timestamp>`.
 
 ## Key Decisions

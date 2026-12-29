@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **`check-setup`** (2026-12-29): starts every tool, checks shell, Docker, Neovim, Git, agents, sandboxes and settings, and names the script that solves each problem. Changes nothing.
 - **Sandbox of Claude Code** (2026-12-29): `setup-agents.sh` turns it on and checks that `bubblewrap` works. Docker stays outside of it and asks each time.
 - **`nbstripout` and `grype`** (2026-12-29): the first is installed and turned on per repository. The second runs from its image, see the cheatsheet, because its database takes 4 GB.
 - **Log files** (2026-12-29): the long scripts record each run in `~/.local/state/dev-workstation/logs/`.

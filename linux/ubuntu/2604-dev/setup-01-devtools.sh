@@ -29,7 +29,8 @@ set -euo pipefail
 #   with Microsoft's dotnet-install.sh
 # - Installs Claude Code
 # - Installs herdr and its Zsh completion
-# - Registers the update-sys, update-all and clean-tmp aliases in .zshrc
+# - Registers the update-sys, update-all, clean-tmp and check-setup aliases in
+#   .zshrc
 # - Reboots the system after installation
 # =============================================================================
 
@@ -805,13 +806,14 @@ herdr --version
 log "herdr installation completed successfully!"
 
 # -----------------------------------------------------------------------------
-# Register the update-sys, update-all and clean-tmp aliases in .zshrc
+# Register the aliases for the update and check scripts in .zshrc
 # -----------------------------------------------------------------------------
-step "Register the update-sys, update-all and clean-tmp aliases in .zshrc"
+step "Register the aliases for the update and check scripts in .zshrc"
 
 chmod +x "$SETUP_DIR/update-sys.sh"
 chmod +x "$SETUP_DIR/update-all.sh"
 chmod +x "$SETUP_DIR/clean-tmp.sh"
+chmod +x "$SETUP_DIR/check-setup.sh"
 
 repair_aliases
 
@@ -824,7 +826,7 @@ repair_aliases
 # so the usual line reads as before. %q escapes with backslashes, which zsh
 # reads as bash does. Matched as the start of a line, like the aliases in
 # setup-00-packages.sh, so a commented-out copy does not count as installed.
-for alias_name in update-sys update-all clean-tmp; do
+for alias_name in update-sys update-all clean-tmp check-setup; do
     if ! grep -q "^alias $alias_name=" ~/.zshrc; then
         printf 'alias %s=%q\n' "$alias_name" "$(printf '%q' "$SETUP_DIR/$alias_name.sh")" >> ~/.zshrc
         log "Added $alias_name alias to .zshrc."
