@@ -5,17 +5,18 @@ set -euo pipefail
 # This script performs the following tasks:
 # - Installs the Alacritty configuration and the theme it imports
 # - Installs the herdr configuration
+# - Installs the lazygit configuration, which shows diffs with delta
 # - Installs the file-picker helper herdr binds
 # - Makes Alacritty the default terminal (Ctrl+Alt+T, "Open in Terminal")
 # - Applies the GNOME desktop settings from config/dconf/gnome-settings.ini
 # - Pins the installed applications to the GNOME dock
 # - Logs out, on Enter, so the shell loads the extensions of setup-05
 #
-# Run this AFTER setup-00-packages.sh (fzf, fd, git), setup-01-devtools.sh
-# (herdr) and setup-03-alacritty.sh (Alacritty, whose configuration and
-# default-terminal entry are deployed here) - an order the completion markers
-# enforce anyway. The Alacritty checks below are for a binary or desktop entry
-# removed since, not for a script skipped.
+# Run this AFTER setup-00-packages.sh (fzf, fd, git, delta),
+# setup-01-devtools.sh (herdr, lazygit) and setup-03-alacritty.sh (Alacritty,
+# whose configuration and default-terminal entry are deployed here) - an order
+# the completion markers enforce anyway. The Alacritty checks below are for a
+# binary or desktop entry removed since, not for a script skipped.
 #
 # Nothing is ever overwritten in place: every file that already exists is
 # copied to <name>.bak-<timestamp> before the new one is written, and the
@@ -200,6 +201,13 @@ if command -v herdr > /dev/null 2>&1; then
         INCOMPLETE+=("the herdr configuration - 'herdr config check' rejects it; fix config/herdr/config.toml, then re-run this script")
     fi
 fi
+
+# -----------------------------------------------------------------------------
+# Install the lazygit configuration
+# -----------------------------------------------------------------------------
+step "Install the lazygit configuration"
+log "Installing the lazygit configuration..."
+install_config "$CONFIG_DIR/lazygit/config.yml" "$CONFIG_HOME/lazygit/config.yml"
 
 # -----------------------------------------------------------------------------
 # Apply the GNOME settings

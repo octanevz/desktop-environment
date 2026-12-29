@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **lazygit shows diffs with delta** (2026-12-29): `config/lazygit/config.yml`, deployed by `setup-06-configs.sh`. The setting is `diffRenderers`; older lazygit versions had other names for it.
 - **LazyVim completes only with all plugins** (2026-12-29): otherwise `setup-04-lazyvim.sh` stays unrecorded, and the next plain run continues there. The file `.setup-04-unfinished` in the configuration tells it apart from one of your own. Missing Mason tools do not hold it up; `update-all` installs them. With `--force`, the old configuration is moved aside only when the new one is ready.
 - **`update-all` carries on** (2026-12-29): every step runs in its own subshell through `run_step`; a failure ends only that step. `update-sys` refreshes the snaps even when the upgrade fails.
 - **Orca skills from Orca** (2026-12-29): `orca-ide skills install` instead of the skills CLI, whose copies Orca does not update; only `find-skills` still comes through npx.

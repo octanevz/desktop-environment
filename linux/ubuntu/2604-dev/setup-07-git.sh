@@ -267,9 +267,9 @@ set_config help.autocorrect prompt
 # -----------------------------------------------------------------------------
 # git-delta comes from setup-00-packages.sh. It is checked for rather than
 # assumed: pointing core.pager at a binary that is not there breaks every diff
-# command, which is a bad trade for a cosmetic improvement. The lazygit that
-# setup-01-devtools.sh installs picks delta up through this same
-# configuration.
+# command, which is a bad trade for a cosmetic improvement. lazygit does not
+# read core.pager; config/lazygit/config.yml names delta for it, which then
+# takes its options from here.
 if command -v delta > /dev/null 2>&1; then
     log "Configuring delta as the pager..."
     set_config core.pager delta
