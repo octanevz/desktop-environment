@@ -16,7 +16,7 @@ set -euo pipefail
 # - Installs GitHub CLI
 # - Installs Azure CLI
 # - Installs sqlcmd, the SQL Server command line client
-# - Installs Node.js 26 using nvm
+# - Installs Node.js 26 using nvm, which new shells load only when it is used
 # - Installs npm packages (Codex CLI, OpenCode, markdown-tree-parser,
 #   Prettier, markdownlint-cli2, the Pyright and TypeScript language
 #   servers, the Dev Containers CLI)
@@ -459,10 +459,59 @@ log "Installing Node.js..."
 export NVM_DIR="$HOME/.nvm"
 mkdir -p "$NVM_DIR"
 
-# Download and install nvm. PROFILE names the file that gets the lines loading
-# it. Left to itself, the installer goes by the login shell, which is still
-# Bash until the reboot after setup-00-packages.sh, and picks .bashrc.
-PROFILE="$HOME/.zshrc" install_nvm
+# Download and install nvm. PROFILE=/dev/null, because the lines for .zshrc
+# come from below.
+PROFILE=/dev/null install_nvm
+
+# The installer's own lines load nvm in every new shell, which takes about 0.3
+# seconds each time - in every herdr pane, too. So the default Node.js goes on
+# PATH directly, and nvm is only loaded when it is called. The lines an earlier
+# version of this script had the installer add are taken out.
+#
+# The default is read when the shell starts, so it follows update-all.sh and
+# "nvm alias default". Both scripts write an exact version there; for anything
+# else, such as lts/*, nvm is loaded to work it out. A version that is on PATH
+# already stays, so that a shell started after "nvm use" keeps it, as with the
+# lines from nvm.
+if grep -qxF '# nvm, loaded when it is first used' ~/.zshrc; then
+    log "nvm is already set up in .zshrc."
+else
+    # shellcheck disable=SC2016 # matched as they are in .zshrc
+    grep -vxF \
+        -e 'export NVM_DIR="$HOME/.nvm"' \
+        -e '[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm' \
+        -e '[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion' \
+        ~/.zshrc > "$TMP_DIR/zshrc" || true
+    cat >> "$TMP_DIR/zshrc" << 'EOF'
+
+# nvm, loaded when it is first used
+export NVM_DIR="$HOME/.nvm"
+if [ -s "$NVM_DIR/nvm.sh" ]; then
+    nvm() {
+        unfunction nvm
+        \. "$NVM_DIR/nvm.sh"
+        \. "$NVM_DIR/bash_completion"
+        nvm "$@"
+    }
+    () {
+        local dir
+        for dir in ${(M)path:#$NVM_DIR/versions/node/*/bin}; do
+            [ -d "$dir" ] && return
+        done
+        dir="$NVM_DIR/versions/node/$(cat "$NVM_DIR/alias/default" 2> /dev/null)/bin"
+        if [ -d "$dir" ]; then
+            path=("$dir" $path)
+        else
+            nvm use default > /dev/null 2>&1
+        fi
+    }
+fi
+EOF
+    # Written into the file rather than moved over it: it may be a link.
+    cat "$TMP_DIR/zshrc" > ~/.zshrc
+    rm -f "$TMP_DIR/zshrc"
+    log "Set up nvm in .zshrc."
+fi
 
 # in lieu of restarting the shell
 # shellcheck disable=SC1091 # created by the nvm installer just above

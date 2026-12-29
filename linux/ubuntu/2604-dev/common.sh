@@ -315,10 +315,10 @@ install_github_tool() {
 }
 
 # Installs the latest nvm release into NVM_DIR, or moves the one there to it;
-# the caller sets NVM_DIR and sources nvm.sh afterwards. The installer also
-# adds the lines that load nvm to the shell profile unless they are there
-# already; PROFILE=/dev/null keeps it from touching one. An nvm that is loaded
-# and current is left alone.
+# the caller sets NVM_DIR and sources nvm.sh afterwards. The installer would
+# also add lines that load nvm to the shell profile; PROFILE=/dev/null, which
+# both callers set, keeps it from touching one. An nvm that is loaded and
+# current is left alone.
 install_nvm() {
     local version
     version="$(github_latest nvm-sh/nvm)"
