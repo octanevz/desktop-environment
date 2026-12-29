@@ -1132,6 +1132,7 @@ const data = [
         ['Shell in a service', '`docker compose exec app bash`'],
         ['One-off command', '`docker compose run --rm app pytest`'],
         ['Update on code changes', '`docker compose watch`', '# needs a develop: section in the compose file'],
+        ['Several copies at once, such as worktrees', '`docker compose -p name up -d`', '# own containers, networks and volumes per name; give -p every time.\n# container_name, volumes with a name: and fixed ports still collide'],
         ['Show the final configuration', '`docker compose config`'],
       ]},
       { title: 'Dev containers', label: 'devcontainer', rows: [
