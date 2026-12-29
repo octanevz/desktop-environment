@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **Your own npm `allow-scripts` list is kept** (2026-12-29): `allow_npm_scripts` only adds OpenCode to it.
 - **One function for the GitHub tools** (2026-12-29): `install_github_tool` in `common.sh` replaces the copied code for seven tools.
 - **nvm always loads from `.zshrc`** (2026-12-29): its installer picked `.bashrc` when `setup-01-devtools.sh` ran before the reboot.
 - **Aliases follow a moved clone** (2026-12-29): `setup-01-devtools.sh --force` and `update-all.sh`, started from the new folder, correct aliases whose script is gone.

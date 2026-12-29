@@ -335,8 +335,19 @@ install_nvm() {
 # script unless it is allowed by name, and without its own, which puts the
 # platform binary in place, OpenCode does not start. None of the other global
 # packages has one.
+#
+# Only added to the list, which may hold packages you allowed yourself. npm
+# prints it separated by commas, however the file spells it, and as
+# "undefined" when an older version that does not know the setting finds none.
 allow_npm_scripts() {
-    npm config set allow-scripts=opencode-ai --location=user
+    local allowed
+    allowed="$(npm config get allow-scripts --location=user)"
+    if [ "$allowed" = "undefined" ]; then
+        allowed=""
+    fi
+    if [[ ",${allowed// /}," != *,opencode-ai,* ]]; then
+        npm config set "allow-scripts=${allowed:+$allowed,}opencode-ai" --location=user
+    fi
 }
 
 # The names of the global packages of one Node.js version, sorted, one per
