@@ -274,6 +274,10 @@ docker run --rm -i \
     -w /build \
     "$BUILD_IMAGE" bash -euo pipefail -s << 'CONTAINER_SCRIPT'
 
+# Hand the build output back to the invoking user, also when the build fails:
+# it is written as root, and clean-tmp.sh could not remove it otherwise.
+trap 'chown -R "$HOST_UID:$HOST_GID" target 2> /dev/null || true' EXIT
+
 # Build dependencies. scdoc is included because the man pages are generated
 # from extra/man/*.scd, which keeps scdoc off the host as well.
 apt update -y --error-on=any
@@ -313,9 +317,6 @@ scdoc < extra/man/alacritty-msg.1.scd      | gzip -c > target/man/alacritty-msg.
 scdoc < extra/man/alacritty.5.scd          | gzip -c > target/man/alacritty.5.gz
 scdoc < extra/man/alacritty-bindings.5.scd | gzip -c > target/man/alacritty-bindings.5.gz
 scdoc < extra/man/alacritty-escapes.7.scd  | gzip -c > target/man/alacritty-escapes.7.gz
-
-# Hand the build output back to the invoking user.
-chown -R "$HOST_UID:$HOST_GID" target
 
 CONTAINER_SCRIPT
 

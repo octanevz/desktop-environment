@@ -138,7 +138,8 @@ if docker volume inspect "$ALACRITTY_CACHE_VOLUME" > /dev/null 2>&1 &&
     ! docker volume rm "$ALACRITTY_CACHE_VOLUME"; then
     log "The volume is in use - left alone."
 else
-    rm -rf -- "$ALACRITTY_SRC/target"
+    # sudo, because a build that was killed leaves files owned by root.
+    sudo rm -rf -- "$ALACRITTY_SRC/target"
     log "Done."
 fi
 
