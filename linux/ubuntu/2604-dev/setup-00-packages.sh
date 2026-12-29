@@ -223,8 +223,10 @@ sudo locale-gen "$UI_LOCALE" "$FORMATS_LOCALE"
 
 # The same check update-locale performs, so a missing locale is reported
 # here by name rather than as a rejected update-locale call further down.
+# locale exits with 0 either way; what gives a missing one away is the error
+# it prints.
 for locale_name in "$UI_LOCALE" "$FORMATS_LOCALE"; do
-    if ! LC_ALL="$locale_name" locale charmap > /dev/null 2>&1; then
+    if [ -n "$(LC_ALL="$locale_name" locale charmap 2>&1 > /dev/null)" ]; then
         echo "The locale $locale_name is not available after locale-gen." >&2
         echo "Check the locale-gen output above; 'locale -a' lists what exists." >&2
         exit 1
