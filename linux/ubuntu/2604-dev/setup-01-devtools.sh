@@ -35,6 +35,7 @@ set -euo pipefail
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
+log_run "$@"
 sudo_keepalive
 
 # Nothing between here and the end leaves the machine untouched - it writes an

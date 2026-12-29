@@ -42,6 +42,7 @@ set -euo pipefail
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+log_run "$@"
 use_local_docker
 
 # Asked before anything else, the sudo password included, so that the rest

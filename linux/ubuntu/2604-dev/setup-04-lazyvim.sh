@@ -65,6 +65,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 # --force (or FORCE=1), parsed by setup_begin, the four Neovim directories
 # are moved aside to timestamped backups and LazyVim is installed fresh.
 setup_begin "$@"
+log_run "$@"
 
 # -----------------------------------------------------------------------------
 # Verify the prerequisites

@@ -116,6 +116,7 @@ VS Code avoids the question with its Dev Containers extension, which works entir
 ## If something goes wrong
 
 - **A script stopped:** fix what it reports and run it again. It is safe to repeat.
+- **What happened?** The scripts 00 to 04, `update-sys` and `update-all` record each run in `~/.local/state/dev-workstation/logs/`; show one with `less -R`. The last ten of each are kept.
 - **"already completed":** a finished script does nothing when run again. Use `--force` to repeat it.
 - **"has not completed yet":** the numbered scripts have to run in order. Run the one it names first.
 - **It ended as incomplete:** something did not go through, such as a login you had started. The script says what; fix that and run it again.

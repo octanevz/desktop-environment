@@ -28,6 +28,7 @@ linux/debian/        the Debian scripts
 - **Tools from GitHub releases** go to `/usr/local/bin`, always in their latest version, through `install_github_tool` in `common.sh`. `github_download` checks them against the published SHA-256 digest.
 - **Commands run from `/`** where a tool would otherwise read the settings of the current project.
 - **Failed updates are never swallowed:** `update-all.sh` runs each step with `run_step`, in a subshell with `set -e` on, never under `if` or `||`. What fails is listed at the end; a step reports a part that failed without ending it with `failed`. `apt update` always runs with `--error-on=any`.
+- **Long runs are recorded** by `log_run` in `~/.local/state/dev-workstation/logs/`, through `script`, so that the terminal stays one. Scripts with logins are not.
 - **Optional parts** ask first; a no completes the script as well. Without a terminal, the answer is no.
 - **Replaced files** are kept as `<name>.bak-<timestamp>`.
 

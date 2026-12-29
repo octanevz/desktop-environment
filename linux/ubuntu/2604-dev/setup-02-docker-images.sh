@@ -43,6 +43,7 @@ DOCKER_IMAGES=(
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
+log_run "$@"
 use_local_docker
 
 # -----------------------------------------------------------------------------

@@ -12,6 +12,7 @@ set -euo pipefail
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+log_run "$@"
 sudo_keepalive
 
 # Ctrl+C ends the script. Without this, a command that handles it itself would

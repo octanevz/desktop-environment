@@ -15,6 +15,7 @@
 # - ALACRITTY_SRC and ALACRITTY_CACHE_VOLUME, where setup-03-alacritty.sh
 #   builds and clean-tmp.sh cleans up
 # - ask_yes_no and ask_docker_images: ask a yes/no question
+# - log_run: records a long run in a log file
 # - use_local_docker: keeps docker commands off a remote machine
 # - github_latest: prints the version of a repository's latest release
 # - github_download: downloads a file of a release and checks it
@@ -225,6 +226,38 @@ tmp_dir() {
     if [ -z "$TMP_DIR" ]; then
         TMP_DIR="$(mktemp -d)"
     fi
+}
+
+# Records the run in a log file under STATE_DIR/logs, which is named at the
+# end. Called with the script's arguments, after setup_begin and before the
+# first question. It starts the script once more under "script", which gives it
+# a terminal of its own: with a plain pipe to tee, questions, progress bars and
+# colours would change. The outer run only waits and passes the exit status on.
+#
+# For the long runs only. The scripts with logins stay out, because one-time
+# codes and account details would be written down. A password for sudo is not
+# recorded, as it is not shown either. Without a terminal, as in cron, there is
+# no log; the output can simply be redirected then.
+#
+# The last ten logs of each script are kept. "less -R" shows the colours.
+LOG_KEEP=10
+log_run() {
+    local dir="$STATE_DIR/logs" file status=0 old
+    if [ -n "${DEV_WORKSTATION_LOG:-}" ] || [ ! -t 0 ] || [ ! -t 1 ] || ! command -v script > /dev/null 2>&1; then
+        return
+    fi
+    mkdir -p "$dir"
+    file="$dir/$SETUP_NAME-$(date +%Y%m%d-%H%M%S).log"
+    (umask 077 && : > "$file")
+    # The names sort by date.
+    old=("$dir/$SETUP_NAME-"20*.log)
+    if [ ${#old[@]} -gt "$LOG_KEEP" ]; then
+        rm -f -- "${old[@]:0:${#old[@]}-LOG_KEEP}"
+    fi
+    DEV_WORKSTATION_LOG="$file" script -qefc \
+        "$(printf '%q ' "$SETUP_DIR/$SETUP_NAME.sh" "$@")" "$file" || status=$?
+    log "Log of this run: $file"
+    exit "$status"
 }
 
 # Makes the docker commands that follow act on this machine, whatever context
