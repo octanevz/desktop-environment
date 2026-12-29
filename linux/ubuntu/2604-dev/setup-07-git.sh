@@ -315,7 +315,8 @@ fi
 # included. Git appends the file name to the command, hence the function.
 #
 # Which files it applies to can only be said in an attributes file, so this
-# adds a line to the global one, unless that already mentions *.ipynb.
+# adds a line to the global one, unless that already has one that says how to
+# diff *.ipynb. One in a comment, or about something else, does not count.
 if command -v nbshow > /dev/null 2>&1; then
     log "Configuring the notebook diffs..."
     # shellcheck disable=SC2016 # $1 is for the shell Git runs this in
@@ -324,7 +325,7 @@ if command -v nbshow > /dev/null 2>&1; then
 
     ATTRIBUTES="$(git config --global --type=path --get core.attributesFile || true)"
     ATTRIBUTES="${ATTRIBUTES:-${XDG_CONFIG_HOME:-$HOME/.config}/git/attributes}"
-    if ! grep -qsF '*.ipynb' "$ATTRIBUTES"; then
+    if ! grep -qsE '^[[:space:]]*\*\.ipynb[[:space:]](.*[[:space:]])?[-!]?diff(=|[[:space:]]|$)' "$ATTRIBUTES"; then
         mkdir -p "$(dirname "$ATTRIBUTES")"
         # The leading newline keeps a last line without one intact.
         printf '\n*.ipynb diff=jupyternotebook\n' >> "$ATTRIBUTES"
