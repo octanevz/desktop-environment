@@ -17,6 +17,7 @@ set -euo pipefail
 #   symbols and friends)
 # - Installs MesloLGM Nerd Font Mono, the terminal font
 # - Shims fdfind as fd and batcat as bat in ~/.local/bin
+# - Shows man pages with bat
 # - Downloads the tldr pages
 # - Installs the VMware guest tools for the desktop (open-vm-tools-desktop)
 #   in a VMware virtual machine, or the proprietary drivers on bare metal
@@ -642,6 +643,19 @@ if ! grep -qxF 'export PATH="$HOME/.local/bin:$PATH"' ~/.zshrc; then
     echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 fi
 export PATH="$HOME/.local/bin:$PATH"
+
+# -----------------------------------------------------------------------------
+# Show man pages with bat
+# -----------------------------------------------------------------------------
+# man hands its output to the program in MANPAGER. bat colours the headings and
+# options; it understands the bold and underline that man itself puts in.
+step "Show man pages with bat"
+if ! grep -qxF "export MANPAGER='bat -plman'" ~/.zshrc; then
+    echo "export MANPAGER='bat -plman'" >> ~/.zshrc
+    log "Set bat as the viewer for man pages in .zshrc."
+else
+    log "bat is already the viewer for man pages in .zshrc."
+fi
 
 # -----------------------------------------------------------------------------
 # Download the tldr pages
