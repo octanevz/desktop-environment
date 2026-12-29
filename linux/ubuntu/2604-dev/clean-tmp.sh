@@ -11,8 +11,9 @@ set -euo pipefail
 # - Removes the Docker build cache, if the answer was yes
 # - Shows the free disk space before and after
 #
-# Everything it removes is downloaded or built again when it is needed. With
-# no terminal to ask on, the Docker build cache is left alone.
+# What it removes is downloaded or built again when it is needed - except your
+# own files in /tmp and /var/tmp, which are gone: keep nothing there that you
+# still need. With no terminal to ask on, the Docker build cache is left alone.
 #
 # Not touched: Docker images, containers and volumes other than the one
 # Alacritty is built with, the trash, logs, the *.bak-* backups of the setup
@@ -133,14 +134,25 @@ fi
 # The Rust toolchain in a Docker volume and the build output in the source
 # tree, about 2 GB together. setup-03-alacritty.sh fetches the toolchain again
 # the next time a new version is built. Docker refuses to remove a volume that
-# is in use: then a build is running, and its output stays as well.
+# is in use: then a build is running, and its output stays as well. When Docker
+# does not answer, there is no telling, so nothing is removed.
+#
+# The build output only goes when setup-03-alacritty.sh made it: it leaves a
+# file there, and the man pages it generates are in the output of an earlier
+# version of it. ALACRITTY_SRC may name a checkout you work in.
 step "Remove the build files of Alacritty"
-if docker volume inspect "$ALACRITTY_CACHE_VOLUME" > /dev/null 2>&1 &&
+if ! docker info > /dev/null 2>&1; then
+    log "Docker cannot be reached - left alone."
+elif docker volume inspect "$ALACRITTY_CACHE_VOLUME" > /dev/null 2>&1 &&
     ! docker volume rm "$ALACRITTY_CACHE_VOLUME"; then
     log "The volume is in use - left alone."
 else
-    # sudo, because a build that was killed leaves files owned by root.
-    sudo rm -rf -- "$ALACRITTY_SRC/target"
+    if [ -e "$ALACRITTY_SRC/target/.setup-03-alacritty" ] || [ -d "$ALACRITTY_SRC/target/man" ]; then
+        # sudo, because a build that was killed leaves files owned by root.
+        sudo rm -rf -- "$ALACRITTY_SRC/target"
+    elif [ -d "$ALACRITTY_SRC/target" ]; then
+        log "$ALACRITTY_SRC/target is not from setup-03-alacritty.sh - left alone."
+    fi
     log "Done."
 fi
 

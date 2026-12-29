@@ -260,6 +260,12 @@ log "Building Alacritty $ALACRITTY_VERSION in a $BUILD_IMAGE container..."
 
 docker volume create "$ALACRITTY_CACHE_VOLUME" > /dev/null
 
+# clean-tmp.sh only deletes a build directory with this file in it, so that it
+# never takes the output of a checkout you build in yourself. sudo, because an
+# earlier build that was killed leaves the directory to root.
+mkdir -p "$ALACRITTY_SRC/target"
+sudo touch "$ALACRITTY_SRC/target/.setup-03-alacritty"
+
 # The container runs as root because it has to apt install its build
 # dependencies, so everything it writes into the bind mount lands as root.
 # HOST_UID/HOST_GID are passed in so the container hands the artifacts back

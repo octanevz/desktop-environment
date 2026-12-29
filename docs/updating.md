@@ -25,14 +25,14 @@ If a Neovim plugin breaks after an update, copy `~/.local/state/dev-workstation/
 
 ### Freeing disk space
 
-`clean-tmp` removes what is only temporary and gets downloaded or built again when needed:
+`clean-tmp` removes what is only temporary:
 
 - files in `/tmp` and `/var/tmp` that nobody has used for three days
 - the download caches of apt, nvm, npm and uv, and old Orca installers
 - the Rust toolchain and build files Alacritty was built with
 - the Docker build cache, if you say yes at the start; the next image builds take longer afterwards
 
-Docker images, containers, your other volumes, the trash and your project files are not touched.
+Docker images, containers, your other volumes, the trash and your project files are not touched. Your own files in `/tmp` and `/var/tmp` are not downloaded again, so keep nothing there that you still need.
 
 ## Debian
 

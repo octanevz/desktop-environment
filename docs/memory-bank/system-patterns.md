@@ -40,4 +40,4 @@ linux/debian/        the Debian scripts
 - **herdr is the only terminal multiplexer** (2026-12-29): it does what tmux did here and knows the agents. Two tools for one job were not worth it.
 - **Docker images are asked for once** in `setup-02-docker-images.sh` and once in `update-all.sh`.
 - **Docker logs** are limited in size.
-- **`clean-tmp` removes only what can be downloaded or built again**, through each tool's own command, and skips what is in use. `systemd-tmpfiles` cleans `/tmp` by age, because running programs keep files there. Images and volumes are never cleaned, except the volume Alacritty is built with.
+- **`clean-tmp` removes only what can be downloaded or built again**, and old files in `/tmp` and `/var/tmp`, through each tool's own command, and skips what is in use. `systemd-tmpfiles` cleans `/tmp` by age, because running programs keep files there. Images and volumes are never cleaned, except the volume Alacritty is built with.
