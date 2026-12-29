@@ -760,4 +760,4 @@ step "Reboot after installation"
 log "The machine has to reboot for the changes to take effect."
 read -r -p "Press Enter to reboot..."
 echo "Rebooting..."
-exec sudo /sbin/reboot now
+exec sudo /sbin/reboot

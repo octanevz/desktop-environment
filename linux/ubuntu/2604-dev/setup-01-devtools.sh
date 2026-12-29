@@ -17,7 +17,7 @@ set -euo pipefail
 # - Installs GitHub CLI
 # - Installs Azure CLI
 # - Installs sqlcmd, the SQL Server command line client
-# - Installs Node.js 26 using nvm, which new shells load only when it is used
+# - Installs Node.js using nvm, which new shells load only when it is used
 # - Installs npm packages (Codex CLI, OpenCode, markdown-tree-parser,
 #   Prettier, markdownlint-cli2, the Pyright and TypeScript language
 #   servers, the Dev Containers CLI)
@@ -847,4 +847,4 @@ step "Reboot after installation"
 log "The machine has to reboot for the changes to take effect."
 read -r -p "Press Enter to reboot..."
 echo "Rebooting..."
-exec sudo /sbin/reboot now
+exec sudo /sbin/reboot

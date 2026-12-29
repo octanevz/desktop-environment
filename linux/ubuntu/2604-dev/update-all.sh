@@ -8,7 +8,7 @@ set -euo pipefail
 # - Updates the tldr pages
 # - Updates to the latest .NET SDK, and prunes the
 #   older SDKs and runtimes
-# - Updates nvm and Node.js 26, carrying the global packages over to the new
+# - Updates nvm and Node.js, carrying the global packages over to the new
 #   version
 # - Updates the global npm packages
 # - Updates uv and the uv tools (Ruff, nbdime, nbstripout)
