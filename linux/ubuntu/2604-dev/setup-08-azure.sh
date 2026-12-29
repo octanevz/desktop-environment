@@ -25,10 +25,17 @@ if ! command -v az > /dev/null 2>&1; then
     exit 1
 fi
 
-# "az account show" reads the subscription the last login left behind and does
-# not contact Azure, so it is no proof that the login is still valid - only
-# that there was one.
-if az account show > /dev/null 2>&1; then
+# "az account show" only reads what the last login left behind, which may have
+# expired since. A token proves that it is still valid: az gets a new one from
+# Azure when the one it has is no longer good.
+AZURE_LOGGED_IN=0
+if az account get-access-token --output none > /dev/null 2>&1; then
+    AZURE_LOGGED_IN=1
+elif az account show > /dev/null 2>&1; then
+    log "The last login to Azure is no longer valid, or Azure cannot be reached."
+fi
+
+if [ "$AZURE_LOGGED_IN" = "1" ]; then
     log "Already logged in to Azure: $(az account show --query name --output tsv)"
 elif ask_yes_no "Log in to Azure now?"; then
     setup_invalidate
