@@ -127,12 +127,10 @@ fi
 nvim --version | head -1
 
 # -----------------------------------------------------------------------------
-# Move an existing configuration aside
+# Leave an existing configuration alone
 # -----------------------------------------------------------------------------
-# Only an existing configuration is a reason to stop. With --force all four
-# directories are moved aside whether or not the configuration exists: LazyVim
-# owns them all, and a leftover data or state directory would mix an old
-# plugin state into the new configuration.
+# Only an existing configuration is a reason to stop. With --force it is moved
+# aside, but not before the new one is ready - see further down.
 #
 # Keeping the configuration is what this script is meant to do on a machine
 # that has one, so that outcome is recorded as complete. Without the marker
@@ -157,22 +155,6 @@ if [ -e "$NVIM_CONFIG" ] && [ "$FORCE" != "1" ]; then
     fi
 fi
 
-# Below the exit 0 for an existing configuration; the backup move just
-# below (with --force) or the rename of the staged configuration further
-# down is the first thing that touches the machine.
-setup_invalidate
-
-if [ "$FORCE" = "1" ]; then
-    BACKUP_SUFFIX="bak-$(date +%Y%m%d%H%M%S)"
-    log "Backing up the existing Neovim directories (.$BACKUP_SUFFIX)..."
-    for dir in "$NVIM_CONFIG" "$NVIM_DATA" "$NVIM_STATE" "$NVIM_CACHE"; do
-        if [ -e "$dir" ]; then
-            mv "$dir" "$dir.$BACKUP_SUFFIX"
-            log "  $dir -> $dir.$BACKUP_SUFFIX"
-        fi
-    done
-fi
-
 # -----------------------------------------------------------------------------
 # Install the LazyVim starter
 # -----------------------------------------------------------------------------
@@ -195,7 +177,12 @@ clone_starter() {
     NVIM_STAGE="$(mktemp -d "$NVIM_CONFIG_PARENT/nvim.setup-04.XXXXXX")"
 
     log "Cloning the LazyVim starter into $NVIM_CONFIG..."
-    git clone "$LAZYVIM_STARTER" "$NVIM_STAGE"
+    if ! git clone "$LAZYVIM_STARTER" "$NVIM_STAGE"; then
+        rm -rf "$NVIM_STAGE"
+        echo "Could not download the LazyVim starter. An existing Neovim configuration" >&2
+        echo "is unchanged. Run this script again with the same arguments to retry." >&2
+        exit 1
+    fi
     rm -rf "$NVIM_STAGE/.git"
 }
 
@@ -350,12 +337,35 @@ allow_slow_link() {
 # -----------------------------------------------------------------------------
 # Once every edit went through, it takes its place in one rename - marked as
 # unfinished, because the plugins are still to come.
+#
+# With --force the old directories are moved aside just before that, so that a
+# failed download leaves them, and the completion marker, as they were. All
+# four are moved whether or not the configuration exists: LazyVim owns them
+# all, and a leftover data or state directory would mix an old plugin state
+# into the new configuration.
+move_old_aside() {
+    local suffix dir
+    suffix="bak-$(date +%Y%m%d%H%M%S)"
+    log "Backing up the existing Neovim directories (.$suffix)..."
+    for dir in "$NVIM_CONFIG" "$NVIM_DATA" "$NVIM_STATE" "$NVIM_CACHE"; do
+        if [ -e "$dir" ]; then
+            mv "$dir" "$dir.$suffix"
+            log "  $dir -> $dir.$suffix"
+        fi
+    done
+}
+
 if [ "$RESUME" != "1" ]; then
     clone_starter
     enable_extras
     set_spelllang
     allow_slow_link
     echo "Removed by setup-04-lazyvim.sh once all plugins are installed." > "$NVIM_STAGE/$UNFINISHED"
+
+    setup_invalidate
+    if [ "$FORCE" = "1" ]; then
+        move_old_aside
+    fi
     mv "$NVIM_STAGE" "$NVIM_CONFIG"
     log "Installed the configuration in $NVIM_CONFIG."
 fi
