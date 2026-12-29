@@ -35,7 +35,8 @@ set -euo pipefail
 #       ./setup-07-git.sh
 #
 # With no terminal attached, the script uses those variables and whatever is
-# already configured, and stops if that leaves the identity unset.
+# already configured. If that leaves the identity unset, it is listed as
+# missing at the end, and everything else is set up nevertheless.
 #
 # Every setting is written with "git config --global" rather than by copying
 # a complete ~/.gitconfig into place. A .gitconfig is not only ours: "gh auth
@@ -61,15 +62,10 @@ GIT_USER_EMAIL="${GIT_USER_EMAIL:-}"
 GIT_DEFAULT_BRANCH="main"
 GIT_EDITOR="nvim"
 
-# The steps that could not be carried out, as opposed to the ones deliberately
-# turned down. The script records itself as complete only when this is empty,
-# so a step that was blocked by something fixable - a login that did not go
-# through - is retried on the next plain run instead of needing --force that
-# nobody remembers to pass.
-#
-# A tool that is simply not installed does not land here - absent reads as
-# unwanted.
-INCOMPLETE=()
+# A part that could not be carried out is listed at the end, and the script is
+# not recorded as complete, so the next plain run retries it: a login that did
+# not go through, or a program that setup-00-packages.sh or
+# setup-01-devtools.sh could not install. A login that was turned down is none.
 
 # Whether there is someone to ask. Everything interactive below is skipped
 # when there is not, so the script still runs unattended.
@@ -82,6 +78,7 @@ fi
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
+collect_failures
 
 # -----------------------------------------------------------------------------
 # Set one global configuration key
@@ -183,14 +180,6 @@ if [ -z "$GIT_USER_EMAIL" ] && [ "$INTERACTIVE" = "1" ]; then
 fi
 GIT_USER_EMAIL="${GIT_USER_EMAIL:-$CURRENT_EMAIL}"
 
-# Without a terminal and without either source, there is nothing to set, and
-# committing with a guessed identity is worse than stopping.
-if [ -z "$GIT_USER_NAME" ] || [ -z "$GIT_USER_EMAIL" ]; then
-    echo "No Git identity available and no terminal to ask on." >&2
-    echo "Set GIT_USER_NAME and GIT_USER_EMAIL, or run this from a terminal." >&2
-    exit 1
-fi
-
 # From here on this run is no longer "the run that completed earlier", so the
 # marker goes before the first write rather than at the end: a --force run
 # that dies in the middle - or simply ends incomplete - would otherwise leave
@@ -201,80 +190,97 @@ fi
 # at the name prompt changes nothing, and must therefore lose nothing either.
 setup_invalidate
 
-set_config user.name "$GIT_USER_NAME"
-set_config user.email "$GIT_USER_EMAIL"
-log "  Commits are authored as $GIT_USER_NAME <$GIT_USER_EMAIL>."
+# Without a terminal and without either source, there is nothing to set, and
+# committing with a guessed identity is worse than none.
+set_identity() {
+    if [ -z "$GIT_USER_NAME" ] || [ -z "$GIT_USER_EMAIL" ]; then
+        echo "No Git identity available and no terminal to ask on." >&2
+        echo "Set GIT_USER_NAME and GIT_USER_EMAIL, or run this from a terminal." >&2
+        return 1
+    fi
+    set_config user.name "$GIT_USER_NAME"
+    set_config user.email "$GIT_USER_EMAIL"
+    log "  Commits are authored as $GIT_USER_NAME <$GIT_USER_EMAIL>."
+}
+attempt "the Git identity" set_identity
 
 # -----------------------------------------------------------------------------
 # Set the behaviour
 # -----------------------------------------------------------------------------
 # Only settings that change what a bare Git command does, each one because the
 # default is a worse fit for this setup - not a dump of every knob Git has.
-log "Setting the Git behaviour..."
+set_behaviour() {
+    log "Setting the Git behaviour..."
 
-# Branch and remote handling
-set_config init.defaultBranch "$GIT_DEFAULT_BRANCH"
-set_config core.editor "$GIT_EDITOR"
+    # Branch and remote handling
+    set_config init.defaultBranch "$GIT_DEFAULT_BRANCH"
+    set_config core.editor "$GIT_EDITOR"
 
-# A pull is a rebase, never an implicit merge commit; autostash lets it run
-# with a dirty tree, which is how a pull is usually reached for.
-set_config pull.rebase true
-set_config rebase.autoStash true
+    # A pull is a rebase, never an implicit merge commit; autostash lets it run
+    # with a dirty tree, which is how a pull is usually reached for.
+    set_config pull.rebase true
+    set_config rebase.autoStash true
 
-# "git push" on a new branch creates it on the remote instead of failing with
-# the "--set-upstream" hint. push.default is deliberately NOT set: "simple" has
-# been Git's own default since 2.0, so setting it would only be dead config.
-set_config push.autoSetupRemote true
+    # "git push" on a new branch creates it on the remote instead of failing
+    # with the "--set-upstream" hint. push.default is deliberately NOT set:
+    # "simple" has been Git's own default since 2.0, so setting it would only
+    # be dead config.
+    set_config push.autoSetupRemote true
 
-# --force-with-lease refuses to overwrite commits this clone has not fetched.
-# An editor that fetches in the background defeats that, so it also has to
-# find them in the local branch's own history.
-set_config push.useForceIfIncludes true
+    # --force-with-lease refuses to overwrite commits this clone has not
+    # fetched. An editor that fetches in the background defeats that, so it
+    # also has to find them in the local branch's own history.
+    set_config push.useForceIfIncludes true
 
-# "fixup!" commits, which git-absorb makes too, are squashed into the commit
-# they belong to by every interactive rebase. Branches stacked on the way move
-# along with any rebase, except one that is checked out in another worktree.
-set_config rebase.autoSquash true
-set_config rebase.updateRefs true
+    # "fixup!" commits, which git-absorb makes too, are squashed into the
+    # commit they belong to by every interactive rebase. Branches stacked on
+    # the way move along with any rebase, except one that is checked out in
+    # another worktree.
+    set_config rebase.autoSquash true
+    set_config rebase.updateRefs true
 
-# The diff is shown below the message while it is being written.
-set_config commit.verbose true
+    # The diff is shown below the message while it is being written.
+    set_config commit.verbose true
 
-# Remote-tracking branches for branches deleted upstream are cleared on every
-# fetch, which is what keeps clean_gone-style cleanups honest. Only the
-# remote-tracking refs: fetch.pruneTags is deliberately NOT set, because it
-# also deletes local tags that are not on the remote - including one just
-# created and not yet pushed.
-set_config fetch.prune true
+    # Remote-tracking branches for branches deleted upstream are cleared on
+    # every fetch, which is what keeps clean_gone-style cleanups honest. Only
+    # the remote-tracking refs: fetch.pruneTags is deliberately NOT set,
+    # because it also deletes local tags that are not on the remote - including
+    # one just created and not yet pushed.
+    set_config fetch.prune true
 
-# Branches are listed most recently worked on first rather than alphabetically.
-set_config branch.sort -committerdate
+    # Branches are listed most recently worked on first rather than
+    # alphabetically.
+    set_config branch.sort -committerdate
 
-# Conflict resolutions are recorded and replayed, so the same conflict in a
-# rebased or repeatedly merged branch only has to be solved once. A replayed
-# resolution is left unstaged: rerere.autoUpdate is deliberately NOT set, so
-# what rerere reapplies is reviewed before it goes into a commit.
-set_config rerere.enabled true
+    # Conflict resolutions are recorded and replayed, so the same conflict in a
+    # rebased or repeatedly merged branch only has to be solved once. A
+    # replayed resolution is left unstaged: rerere.autoUpdate is deliberately
+    # NOT set, so what rerere reapplies is reviewed before it goes into a
+    # commit.
+    set_config rerere.enabled true
 
-# Diff and merge output
-# histogram produces markedly more readable hunks than the default myers for
-# code that was moved or re-indented, and colorMoved distinguishes a block
-# that moved from one that was rewritten.
-set_config diff.algorithm histogram
-set_config diff.colorMoved zebra
-set_config diff.renames copies
+    # Diff and merge output: histogram produces markedly more readable hunks
+    # than the default myers for code that was moved or re-indented, and
+    # colorMoved distinguishes a block that moved from one that was rewritten.
+    set_config diff.algorithm histogram
+    set_config diff.colorMoved zebra
+    set_config diff.renames copies
 
-# zdiff3 shows the common ancestor in a conflict, without the noise diff3
-# leaves in; it is what makes a conflict readable without opening a merge tool.
-set_config merge.conflictstyle zdiff3
+    # zdiff3 shows the common ancestor in a conflict, without the noise diff3
+    # leaves in; it is what makes a conflict readable without opening a merge
+    # tool.
+    set_config merge.conflictstyle zdiff3
 
-# Dates in the ISO form the eza aliases already use.
-set_config log.date iso
-set_config column.ui auto
+    # Dates in the ISO form the eza aliases already use.
+    set_config log.date iso
+    set_config column.ui auto
 
-# Mistyped subcommands are listed rather than run: 0.1s would auto-execute the
-# guess, "prompt" asks first.
-set_config help.autocorrect prompt
+    # Mistyped subcommands are listed rather than run: 0.1s would auto-execute
+    # the guess, "prompt" asks first.
+    set_config help.autocorrect prompt
+}
+attempt "the Git behaviour" set_behaviour
 
 # -----------------------------------------------------------------------------
 # Configure delta as the pager
@@ -284,7 +290,8 @@ set_config help.autocorrect prompt
 # command, which is a bad trade for a cosmetic improvement. lazygit does not
 # read core.pager; config/lazygit/config.yml names delta for it, which then
 # takes its options from here.
-if command -v delta > /dev/null 2>&1; then
+use_delta() {
+    need delta
     log "Configuring delta as the pager..."
     set_config core.pager delta
     set_config interactive.diffFilter "delta --color-only"
@@ -293,10 +300,8 @@ if command -v delta > /dev/null 2>&1; then
     set_config delta.navigate true
     set_config delta.line-numbers true
     set_config delta.hyperlinks true
-else
-    log "delta is not installed - leaving the default pager in place."
-    log "  Install it with: sudo apt install -y git-delta"
-fi
+}
+attempt "delta as the pager" use_delta
 
 # -----------------------------------------------------------------------------
 # Make the diffs of Jupyter notebooks readable
@@ -317,7 +322,8 @@ fi
 # Which files it applies to can only be said in an attributes file, so this
 # adds a line to the global one, unless that already has one that says how to
 # diff *.ipynb. One in a comment, or about something else, does not count.
-if command -v nbshow > /dev/null 2>&1; then
+show_notebook_diffs() {
+    need nbshow
     log "Configuring the notebook diffs..."
     # shellcheck disable=SC2016 # $1 is for the shell Git runs this in
     set_config diff.jupyternotebook.textconv \
@@ -331,10 +337,8 @@ if command -v nbshow > /dev/null 2>&1; then
         printf '\n*.ipynb diff=jupyternotebook\n' >> "$ATTRIBUTES"
         log "  Added *.ipynb to $ATTRIBUTES"
     fi
-else
-    log "nbdime is not installed - leaving the notebook diffs as they are."
-    log "  Install it with: uv tool install nbdime"
-fi
+}
+attempt "the notebook diffs" show_notebook_diffs
 
 # -----------------------------------------------------------------------------
 # Register the Git LFS filters
@@ -361,15 +365,16 @@ lfs_registered() {
     done
 }
 
-if ! command -v git-lfs > /dev/null 2>&1; then
-    log "git-lfs is not installed - skipping the LFS filters."
-    log "  Install it with: sudo apt install -y git-lfs"
-elif lfs_registered; then
-    log "The Git LFS filters are already registered."
-else
-    log "Registering the Git LFS filters..."
-    git lfs install --skip-repo
-fi
+register_lfs() {
+    need git-lfs
+    if lfs_registered; then
+        log "The Git LFS filters are already registered."
+    else
+        log "Registering the Git LFS filters..."
+        git lfs install --skip-repo
+    fi
+}
+attempt "the Git LFS filters" register_lfs
 
 # -----------------------------------------------------------------------------
 # Log in to GitHub and register its CLI as the credential helper
@@ -394,16 +399,15 @@ github_logged_in() {
     gh auth status --hostname github.com > /dev/null 2>&1
 }
 
-if ! command -v gh > /dev/null 2>&1; then
-    log "The GitHub CLI is not installed - skipping the login."
-else
+log_in_to_github() {
+    need gh
     if github_logged_in; then
         log "Already logged in to GitHub."
     elif ask_yes_no "Log in to GitHub now?"; then
         gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web ||
             log "The login did not go through."
         if ! github_logged_in; then
-            INCOMPLETE+=("the GitHub login - run this script again to retry it")
+            failed "the GitHub login"
         fi
     else
         log "Not logging in. To do it later: $0 --force"
@@ -414,28 +418,9 @@ else
         gh auth setup-git --hostname github.com
         log "  HTTPS remotes on github.com authenticate through gh."
     fi
-fi
+}
+attempt "the GitHub login" log_in_to_github
 
-# -----------------------------------------------------------------------------
-# Verify the installation
-# -----------------------------------------------------------------------------
-log "Git configured successfully!"
 log "Review the result with: git config --global --list"
-
-# Everything above has already been written either way - this only decides
-# whether the script counts as done. Left unrecorded, it runs again on the
-# next plain invocation and picks up what is still missing; every step it
-# performs is idempotent, so the repeat costs nothing.
-if [ ${#INCOMPLETE[@]} -gt 0 ]; then
-    echo >&2
-    echo "Not everything could be set up:" >&2
-    for item in "${INCOMPLETE[@]}"; do
-        echo "  - $item" >&2
-    done
-    echo >&2
-    echo "Fix the above, then run $0 again - it is NOT recorded as complete," >&2
-    echo "so no --force is needed." >&2
-    exit 0
-fi
 
 setup_end

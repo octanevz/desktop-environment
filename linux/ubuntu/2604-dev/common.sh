@@ -2,6 +2,7 @@
 
 # =============================================================================
 # Sourced by the numbered setup scripts - not run on its own. It provides:
+# - PATH and the variables of nvm and .NET, see set_user_path
 # - log: prints a green status line
 # - step: prints a colour-ruled header that opens a step of the script
 # - sudo_keepalive: asks for the sudo password once, up front, and keeps the
@@ -14,6 +15,8 @@
 #   installs and update-all.sh keeps current
 # - ALACRITTY_SRC and ALACRITTY_CACHE_VOLUME, where setup-03-alacritty.sh
 #   builds and clean-tmp.sh cleans up
+# - collect_failures, attempt, need, failed and show_failures: run the parts of
+#   a script so that one that fails does not keep the others from running
 # - ask_yes_no and ask_docker_images: ask a yes/no question
 # - log_run: records a long run in a log file
 # - use_local_docker: keeps docker commands off a remote machine
@@ -24,19 +27,20 @@
 # - repair_aliases: corrects the aliases after the clone was moved
 # - install_nvm, allow_npm_scripts, install_node, install_dotnet and
 #   install_orca: the steps those same two scripts share
-# - setup_begin: parses the arguments, then stops the script when a
-#   lower-numbered script has not completed yet, or when the script itself
-#   has already completed
+# - setup_begin: parses the arguments, then stops the script when it has
+#   already completed
 # - setup_invalidate: drops the script's completion marker at the point it
 #   starts changing the machine, so an interrupted run is not taken for the
 #   completed one it replaced
-# - setup_end: records the script's completion
+# - setup_end: records the script's completion, or lists what failed
+# - offer_reboot and offer_logout: end a script with a reboot or log-out
 #
 # Completion is recorded as one file per script under STATE_DIR, named after
 # the script and holding the completion time. A script whose file exists
 # exits at once; pass --force (or FORCE=1) to run it again, or delete the
-# file. A numbered script also requires the file of every lower-numbered
-# script, so the sequence is run in order and no step is skipped. The
+# file. The numbers are the order to run the scripts in, but no script asks
+# for the file of another one: it tests for the programs it uses, so that a
+# font that could not be downloaded does not keep Git from being set up. The
 # backups of desktop settings - the dconf keys and the dock - live under
 # STATE_DIR too, each kind in its own subdirectory; a file or directory
 # that is replaced is backed up next to itself as <name>.bak-<timestamp>.
@@ -103,6 +107,35 @@ if [ -n "${TMPDIR:-}" ]; then
     TMPDIR="$(realpath -m -- "$TMPDIR")"
     export TMPDIR
 fi
+
+# Puts what the setup scripts install for this user on PATH, and sets the
+# variables nvm and .NET need. The lines they write to .zshrc only reach an
+# interactive zsh. Started from anywhere else - a bash shell, cron, "ssh host
+# update-all.sh" - a script would not find nvim, uv, claude and herdr in
+# ~/.local/bin, dotnet in ~/.dotnet, or npm and codex under nvm, and would
+# take them for not installed.
+#
+# NVM_DIR and DOTNET_ROOT are set outright, not taken from the environment:
+# they name the directories the installers are given. ~/.dotnet goes before
+# /usr/bin, see setup-01-devtools.sh. The Node.js on PATH is nvm's default, as
+# that is the one the global packages belong to. A default that is not an exact
+# version, which only one set by hand is, needs nvm itself to be resolved.
+#
+# Called below for every script, and again once Node.js has been installed.
+set_user_path() {
+    local node dir
+    export NVM_DIR="$HOME/.nvm"
+    export DOTNET_ROOT="$HOME/.dotnet"
+    export DOTNET_CLI_TELEMETRY_OPTOUT=1
+    node="$(cat "$NVM_DIR/alias/default" 2> /dev/null || true)"
+    for dir in "$DOTNET_ROOT/tools" "$DOTNET_ROOT" "$HOME/.local/bin" "${node:+$NVM_DIR/versions/node/$node/bin}"; do
+        if [ -n "$dir" ] && [[ "$PATH" != "$dir:"* ]]; then
+            PATH="$dir:$PATH"
+        fi
+    done
+    export PATH
+}
+set_user_path
 
 # The trap's kill fails when the loop has already ended, and under set -e a
 # failing command in an EXIT trap would replace the script's exit status
@@ -226,6 +259,89 @@ tmp_dir() {
     if [ -z "$TMP_DIR" ]; then
         TMP_DIR="$(mktemp -d)"
     fi
+}
+
+# -----------------------------------------------------------------------------
+# Carry on after a failure
+# -----------------------------------------------------------------------------
+# One part that fails must not keep the others from running, but it has to end
+# itself at the command that failed. "if part" or "part ||" would not do that:
+# they switch set -e off inside the function, which then carries on and may
+# report success. So attempt runs each part in a subshell with set -e on, and
+# only looks at its exit status. Always call it as a plain statement, for the
+# same reason.
+#
+# Being in a subshell, a part cannot hand variables to the next one. What went
+# wrong is therefore collected in a file. It is listed at the end, where a
+# message from the middle of a long run would have scrolled away.
+#
+# Call collect_failures first, after log_run. Its trap makes Ctrl+C end the
+# whole script. Without that, a program that handles it itself would look like
+# one that failed, and the next part would start. A subshell does not inherit
+# the trap, so attempt sets it again.
+FAILED_LIST=""
+collect_failures() {
+    tmp_dir
+    FAILED_LIST="$TMP_DIR/failed"
+    : > "$FAILED_LIST"
+    trap 'exit 130' INT
+}
+
+# Adds a line to the list. Also called by a part itself, for something that
+# failed without ending it.
+failed() {
+    printf '%s\n' "$1" >> "$FAILED_LIST"
+}
+
+# attempt WHAT COMMAND... - WHAT is the line for the list, with the command to
+# retry it after a dash where there is one.
+attempt() {
+    local what="$1" status
+    shift
+    rm -f "$TMP_DIR/missing"
+    set +e
+    (
+        trap 'exit 130' INT
+        set -e
+        "$@"
+    )
+    status=$?
+    set -e
+    if [ "$status" -eq 0 ]; then
+        return
+    fi
+    if [ -s "$TMP_DIR/missing" ]; then
+        what+=" (skipped, because $(cat "$TMP_DIR/missing") is missing)"
+    fi
+    log "This failed: $what. Continuing with the rest."
+    failed "$what"
+}
+
+# need NAME... - put at the start of a part: ends it when a program, or a file
+# given with its path, that an earlier part should have installed is missing.
+need() {
+    local name
+    for name in "$@"; do
+        if [[ "$name" == */* ]]; then
+            [ ! -e "$name" ] || continue
+        elif command -v "$name" > /dev/null 2>&1; then
+            continue
+        fi
+        echo "$name is missing." >&2
+        printf '%s' "$name" > "$TMP_DIR/missing"
+        return 1
+    done
+}
+
+# Prints the list under the title it is given; fails when there is nothing.
+show_failures() {
+    if [ ! -s "$FAILED_LIST" ]; then
+        return 1
+    fi
+    echo >&2
+    echo "$1" >&2
+    sed 's/^/  - /' "$FAILED_LIST" >&2
+    echo >&2
 }
 
 # Records the run in a log file under STATE_DIR/logs, which is named at the
@@ -608,7 +724,7 @@ install_orca() {
 # so a typo cannot be taken for a plain run. A script's own FORCE=1 counts
 # the same as the flag.
 setup_begin() {
-    local arg script name number marker
+    local arg marker
     for arg in "$@"; do
         case "$arg" in
             -f | --force)
@@ -622,20 +738,6 @@ setup_begin() {
         esac
     done
     FORCE="${FORCE:-0}"
-
-    # 10# reads the two-digit numbers as decimal; 08 and 09 would otherwise
-    # be taken for (invalid) octal.
-    number=$((10#$(echo "$SETUP_NAME" | cut -d- -f2)))
-    for script in "$SETUP_DIR"/setup-[0-9][0-9]-*.sh; do
-        name="$(basename "$script" .sh)"
-        if [ $((10#$(echo "$name" | cut -d- -f2))) -ge "$number" ]; then
-            continue
-        fi
-        if [ ! -f "$STATE_DIR/$name.done" ]; then
-            echo "$SETUP_NAME.sh: $name.sh has not completed yet - run it first." >&2
-            exit 1
-        fi
-    done
 
     marker="$STATE_DIR/$SETUP_NAME.done"
     if [ -f "$marker" ] && [ "$FORCE" != "1" ]; then
@@ -662,10 +764,63 @@ setup_invalidate() {
     rm -f "$STATE_DIR/$SETUP_NAME.done"
 }
 
-# Call once the script has done everything it is for - before a reboot
-# prompt, since that never returns.
+# Call once the script has done everything it can - before a reboot prompt,
+# since that never returns. When a part failed, it lists them, records nothing
+# and fails, which ends the script with 1 unless the caller handles it. The
+# next plain run then does everything again; what is in place already is
+# quickly passed.
 setup_end() {
+    if show_failures "Not everything could be set up:"; then
+        echo "The errors are further up. Run this again to retry, no --force needed:" >&2
+        echo "  $SETUP_DIR/$SETUP_NAME.sh" >&2
+        return 1
+    fi
     mkdir -p "$STATE_DIR"
     date '+%Y-%m-%d %H:%M' > "$STATE_DIR/$SETUP_NAME.done"
     log "Completion recorded in $STATE_DIR/$SETUP_NAME.done."
+}
+
+# The end of setup-00-packages.sh and setup-01-devtools.sh. Not a question:
+# what they change only takes effect at the next login, and the scripts after
+# them depend on it. Enter reboots; Ctrl-C is the way out for whoever wants to
+# reboot later or run the script again first - the completion marker, when
+# earned, is written already.
+offer_reboot() {
+    local status=0
+    setup_end || status=1
+    step "Reboot after installation"
+    log "The machine has to reboot for the changes to take effect."
+    if [ "$status" -ne 0 ]; then
+        log "You can also press Ctrl+C and run this script again first."
+    fi
+    if [ ! -t 0 ]; then
+        log "Reboot it before you run the next script."
+        exit "$status"
+    fi
+    read -r -p "Press Enter to reboot..."
+    echo "Rebooting..."
+    exec sudo /sbin/reboot
+}
+
+# The GNOME Shell only loads a new extension at login, and on Wayland, the
+# default of Ubuntu 26.04, it cannot be restarted on its own. This is the last
+# command of a script, called with the exit status to end with where there is
+# no session to log out of, as over SSH. NO_LOGOUT=1 leaves the log-out to the
+# caller.
+offer_logout() {
+    if [ "${NO_LOGOUT:-0}" = "1" ]; then
+        return "$1"
+    fi
+    step "Log out to load the extensions"
+    log "The session has to end for the GNOME extensions to load. Continue with"
+    log "setup-07-git.sh after logging back in. Ctrl+Alt+T now opens Alacritty."
+    log ""
+    if [ -t 0 ] && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] &&
+        command -v gnome-session-quit > /dev/null 2>&1; then
+        read -r -p "Press Enter to log out..."
+        echo "Logging out..."
+        exec gnome-session-quit --logout --no-prompt
+    fi
+    log "Log out and log back in."
+    return "$1"
 }

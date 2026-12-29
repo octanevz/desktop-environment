@@ -53,28 +53,13 @@ ask_docker_images "Update the Docker images too (can be several GB)?"
 sudo_keepalive
 
 # -----------------------------------------------------------------------------
-# Put the user-local tools on PATH
+# Select the default Node.js, and run from a directory no project can reach
 # -----------------------------------------------------------------------------
-# The PATH entries setup-00-packages.sh and setup-01-devtools.sh write to
-# .zshrc only reach an interactive zsh. Started through the update-all alias
-# this script inherits them; started from anywhere else - a bash shell, cron,
-# "ssh host update-all.sh" - it would not find uv, ruff, claude and herdr in
-# ~/.local/bin, dotnet in ~/.dotnet, csharp-ls in ~/.dotnet/tools or nvm's npm
-# at all. So the same entries are made here, as setup-01-devtools.sh makes
-# them for its own run, and the telemetry opt-out it sets comes with them.
-# DOTNET_ROOT is set outright, as setup-01-devtools.sh sets it, not taken from
-# the environment: the install below always lands in ~/.dotnet, and the
-# pruning after it must work on that same tree - an inherited DOTNET_ROOT
-# pointing elsewhere would have it prune one tree and install into another.
-# ~/.dotnet goes first on PATH, as setup-01-devtools.sh puts it - see there:
-# an apt dotnet-host or runtime would otherwise own "dotnet", find no SDK
-# and fail at "dotnet --version".
-# NVM_DIR is pinned the same way, to the directory setup-01-devtools.sh
-# told the installer to use. Sourcing nvm.sh keeps whatever Node.js version
-# is already active in the calling shell - an "nvm use 22" for some project,
-# say - so the default is selected outright: it is the default's global
-# packages that setup-01-devtools.sh installed and this script updates. No
-# default means that script has not run, which is said rather than left to
+# common.sh puts the user-local tools on PATH. Sourcing nvm.sh keeps whatever
+# Node.js version is already active in the calling shell - an "nvm use 22" for
+# some project, say - so the default is selected outright: it is the default's
+# global packages that setup-01-devtools.sh installed and this script updates.
+# No default means that script has not run, which is said rather than left to
 # the npm step to trip over.
 #
 # The script runs from /. Some of the tools updated below take settings from
@@ -91,11 +76,6 @@ sudo_keepalive
 # changes. setup-01-devtools.sh does the same.
 cd /
 
-export PATH="$HOME/.local/bin:$PATH"
-export DOTNET_ROOT="$HOME/.dotnet"
-export PATH="$DOTNET_ROOT:$PATH:$DOTNET_ROOT/tools"
-export DOTNET_CLI_TELEMETRY_OPTOUT=1
-export NVM_DIR="$HOME/.nvm"
 load_node() {
     # shellcheck disable=SC1091 # created by the nvm installer in setup-01
     if [ -s "$NVM_DIR/nvm.sh" ]; then
@@ -108,8 +88,8 @@ load_node() {
 }
 load_node || exit 1
 
-# Created here, so that all steps share it and the EXIT trap removes it.
-tmp_dir
+# Also creates TMP_DIR, which all steps share.
+collect_failures
 
 # In case the clone was moved and this was started from its new place.
 repair_aliases
@@ -117,49 +97,15 @@ repair_aliases
 # -----------------------------------------------------------------------------
 # Run one step
 # -----------------------------------------------------------------------------
-# A step that fails must not keep the others from running, but it has to end
-# itself at the command that failed. "if update_x" or "update_x ||" would not
-# do that: they switch set -e off inside the function, which then carries on
-# and may report success. So each step runs in a subshell with set -e on, and
-# only its exit status is looked at. Always called as a plain statement, for
-# the same reason.
-#
-# Being in a subshell, a step cannot hand variables to the next one. What went
-# wrong is therefore collected in a file. It is listed at the end, where a
-# message from the middle of a long run would have scrolled away.
-#
-# Called with what is updated, the command to retry it with ("" if there is
-# none) and the function or command that does it.
-FAILED_LIST="$TMP_DIR/failed-updates"
-: > "$FAILED_LIST"
-
-# Also called by a step itself, for a part that failed without ending it.
-failed() {
-    printf '%s\n' "$1" >> "$FAILED_LIST"
-}
-
+# With attempt from common.sh, which explains why a step that fails does not
+# end the script. Called with what is updated, the command to retry it with (""
+# if there is none) and the function or command that does it.
 run_step() {
-    local what=$1 retry=$2 status
+    local what=$1 retry=$2
     shift 2
     step "Update $what"
-    set +e
-    (
-        trap 'exit 130' INT
-        set -e
-        "$@"
-    )
-    status=$?
-    set -e
-    if [ "$status" -ne 0 ]; then
-        log "Could not update $what - continuing with the rest."
-        failed "$what${retry:+ - $retry}"
-    fi
+    attempt "$what${retry:+ - $retry}" "$@"
 }
-
-# Ctrl+C ends the whole script. Without this, a program that handles it itself
-# would look like one that failed, and the next one would start. A subshell
-# does not inherit the trap, so run_step sets it again.
-trap 'exit 130' INT
 
 # -----------------------------------------------------------------------------
 # Regenerate one Zsh completion
@@ -594,11 +540,7 @@ else
 fi
 
 # Exits with 1, so that whatever runs this can tell as well.
-if [ -s "$FAILED_LIST" ]; then
-    echo >&2
-    echo "Not everything could be updated:" >&2
-    sed 's/^/  - /' "$FAILED_LIST" >&2
-    echo >&2
+if show_failures "Not everything could be updated:"; then
     echo "The errors are further up. Run update-all again to retry, or the command" >&2
     echo "after the dash." >&2
     exit 1

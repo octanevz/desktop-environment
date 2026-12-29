@@ -71,14 +71,19 @@ check_present() {
     done
 }
 
-# check_tools SOLUTION NAME... - each has to be on PATH and to start.
+# check_tools SOLUTION NAME... - each has to be on PATH and to start. Ubuntu's
+# gitleaks does not know --version; it only says that it has none.
 check_tools() {
-    local solution="$1" name output version
+    local solution="$1" name output version option
     shift
     for name in "$@"; do
+        option=--version
+        if [ "$name" = "gitleaks" ]; then
+            option=version
+        fi
         if ! command -v "$name" > /dev/null 2>&1; then
             problem "$name is not on PATH" "$solution"
-        elif ! output="$(timeout 30 "$name" --version 2>&1 < /dev/null)"; then
+        elif ! output="$(timeout 30 "$name" "$option" 2>&1 < /dev/null)"; then
             problem "$name does not start" "$solution"
         else
             version="$(grep -Eo '[0-9]+(\.[0-9]+)+[^ ,)]*' <<< "$output" | sed -n 1p)"

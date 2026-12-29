@@ -17,7 +17,7 @@ Setup scripts that turn a fresh Linux installation into a complete development w
 
 ## Goals
 
-- Every script can be run again safely, and stops with a clear message when something is missing.
+- Every script can be run again safely, and carries on when a part fails: it lists what is missing, and the next run repeats only that script.
 - Large downloads and logins are optional and asked for.
 
 ## Out of Scope

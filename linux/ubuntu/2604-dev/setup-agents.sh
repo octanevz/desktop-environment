@@ -3,13 +3,13 @@ set -euo pipefail
 
 # =============================================================================
 # This script performs the following tasks:
-# - Verifies that Claude Code and the Codex CLI are installed
 # - Installs the Claude Code plugins from the official marketplace
 # - Adds the octanevz marketplace and installs codex-debate from it
 # - Installs agent skills for Claude Code, Codex and OpenCode at once
 # - Installs the herdr integrations of the three, so that herdr reopens their
 #   conversations after a restart
 # - Turns on the sandbox of Claude Code, and checks that sandboxes work here
+# - Lists what failed. A part that fails does not keep the others from running
 # - Says which of the two agents still needs a login
 #
 # Not part of the numbered sequence: it can be run at any time after
@@ -23,44 +23,22 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 # -----------------------------------------------------------------------------
-# Put the user-local tools on PATH, and run from a directory no project can
-# reach
+# Run from a directory no project can reach, and select the default Node.js
 # -----------------------------------------------------------------------------
-# The same two measures update-all.sh takes, for the same reasons. claude
-# lives in ~/.local/bin and codex under nvm, and the PATH entries
-# setup-01-devtools.sh writes for them only reach an interactive zsh: started
-# from a bash shell, cron or "ssh host setup-agents.sh" this script would
-# report an installed agent as missing. So the entries are made here, and
-# nvm's default - the version setup-01-devtools.sh installed codex under -
-# is selected outright. And npx reads a project .npmrc from the working
-# directory, which could point the skills CLI at a registry that does not
-# carry it, so the script runs from /, the one directory that cannot be
-# inside a project. Nothing below depends on the working directory.
+# As in update-all.sh, for the same reasons. npx reads a project .npmrc from
+# the working directory, which could point the skills CLI at a registry that
+# does not carry it, so the script runs from /, the one directory that cannot
+# be inside a project. Nothing below depends on the working directory.
+#
+# common.sh puts nvm's default Node.js, which has codex, on PATH. nvm itself is
+# only needed for a default that is not an exact version.
 cd /
-export PATH="$HOME/.local/bin:$PATH"
-export NVM_DIR="$HOME/.nvm"
-# shellcheck disable=SC1091 # created by the nvm installer in setup-01
-if [ -s "$NVM_DIR/nvm.sh" ]; then
+if ! command -v codex > /dev/null 2>&1 && [ -s "$NVM_DIR/nvm.sh" ]; then
+    # shellcheck disable=SC1091 # created by the nvm installer in setup-01
     \. "$NVM_DIR/nvm.sh"
-    if ! nvm use default > /dev/null 2>&1; then
-        echo "nvm has no default Node.js version - run setup-01-devtools.sh first." >&2
-        exit 1
-    fi
+    nvm use default > /dev/null 2>&1 || true
 fi
-
-# -----------------------------------------------------------------------------
-# Verify the agents are installed
-# -----------------------------------------------------------------------------
-# codex-debate drives the Codex CLI, and the skills below are installed for
-# Codex too, so a missing one is caught here rather than on the first debate.
-step "Verify the agents are installed"
-for agent in claude codex; do
-    if ! command -v "$agent" > /dev/null 2>&1; then
-        echo "$agent is not installed - run setup-01-devtools.sh first." >&2
-        exit 1
-    fi
-done
-log "Claude Code and the Codex CLI are installed."
+collect_failures
 
 # -----------------------------------------------------------------------------
 # Install Claude Code Plugins (official marketplace)
@@ -68,29 +46,41 @@ log "Claude Code and the Codex CLI are installed."
 # The three *-lsp plugins only wrap a language server: csharp-ls, pyright and
 # typescript-language-server, all installed by setup-01-devtools.sh.
 step "Install the Claude Code plugins"
+install_plugin() {
+    need claude
+    claude plugin install "$1"
+}
 log "Installing the plugins from the official marketplace..."
-claude plugin install claude-code-setup@claude-plugins-official
-claude plugin install code-simplifier@claude-plugins-official
-claude plugin install commit-commands@claude-plugins-official
-claude plugin install context7@claude-plugins-official
-claude plugin install csharp-lsp@claude-plugins-official
-claude plugin install feature-dev@claude-plugins-official
-claude plugin install frontend-design@claude-plugins-official
-claude plugin install hookify@claude-plugins-official
-claude plugin install playground@claude-plugins-official
-claude plugin install pyright-lsp@claude-plugins-official
-claude plugin install security-guidance@claude-plugins-official
-claude plugin install skill-creator@claude-plugins-official
-claude plugin install typescript-lsp@claude-plugins-official
+for plugin in \
+    claude-code-setup \
+    code-simplifier \
+    commit-commands \
+    context7 \
+    csharp-lsp \
+    feature-dev \
+    frontend-design \
+    hookify \
+    playground \
+    pyright-lsp \
+    security-guidance \
+    skill-creator \
+    typescript-lsp; do
+    attempt "the plugin $plugin" install_plugin "$plugin@claude-plugins-official"
+done
 
 # -----------------------------------------------------------------------------
 # Install Claude Code Plugins (own marketplace)
 # -----------------------------------------------------------------------------
 # codex-debate drives the Codex CLI, which setup-01-devtools.sh installs via
-# npm install -g @openai/codex - so run this script after setup-01-devtools.sh.
+# npm install -g @openai/codex. A missing one is caught here rather than on the
+# first debate.
+install_codex_debate() {
+    need claude codex
+    claude plugin marketplace add octanevz/codex-debate
+    claude plugin install codex-debate@octanevz
+}
 log "Installing the plugins from the own marketplace..."
-claude plugin marketplace add octanevz/codex-debate
-claude plugin install codex-debate@octanevz
+attempt "the plugin codex-debate" install_codex_debate
 
 # -----------------------------------------------------------------------------
 # Install agent skills for Claude Code, Codex and OpenCode
@@ -103,8 +93,12 @@ claude plugin install codex-debate@octanevz
 # CLI (https://skills.sh), run through npx so nothing has to be installed or
 # updated - update-all.sh runs "skills update" the same way.
 step "Install the agent skills"
-log "Installing find-skills..."
-npx -y skills add vercel-labs/skills -g -y -a claude-code -a codex -a opencode -s find-skills
+install_find_skills() {
+    need npx
+    log "Installing find-skills..."
+    npx -y skills add vercel-labs/skills -g -y -a claude-code -a codex -a opencode -s find-skills
+}
+attempt "the skill find-skills" install_find_skills
 
 # The Orca skills come from Orca itself. It carries the versions that match the
 # app and only updates copies it recognizes as its own; the skills CLI would
@@ -114,7 +108,8 @@ npx -y skills add vercel-labs/skills -g -y -a claude-code -a codex -a opencode -
 # Orca's is removed first, or its next "skills update" would overwrite the
 # copies from Orca. computer-use is the former name of orca-computer-use.
 ORCA_SKILLS=(orca-cli orca-computer-use orchestration)
-if command -v orca-ide > /dev/null 2>&1; then
+install_orca_skills() {
+    need orca-ide npx
     SKILL_LOCK="$HOME/.agents/.skill-lock.json"
     for skill in computer-use "${ORCA_SKILLS[@]}"; do
         if [ -f "$SKILL_LOCK" ] &&
@@ -132,9 +127,8 @@ if command -v orca-ide > /dev/null 2>&1; then
         ORCA_ARGS+=(--skill "$skill")
     done
     orca-ide skills install "${ORCA_ARGS[@]}" --agent claude,codex,opencode --force
-else
-    log "Orca ADE is not installed, so its skills are left out."
-fi
+}
+attempt "the Orca skills" install_orca_skills
 
 # -----------------------------------------------------------------------------
 # Install the herdr integrations
@@ -150,11 +144,13 @@ fi
 step "Install the herdr integrations"
 mkdir -p "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "${CODEX_HOME:-$HOME/.codex}" \
     "${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+install_integration() {
+    need herdr
+    herdr integration install "$1"
+}
 for agent in claude codex opencode; do
-    herdr integration install "$agent"
+    attempt "the herdr integration for $agent" install_integration "$agent"
 done
-
-log "Claude Code plugins, agent skills and herdr integrations installed successfully!"
 
 # -----------------------------------------------------------------------------
 # Turn on the sandbox of Claude Code
@@ -171,38 +167,44 @@ log "Claude Code plugins, agent skills and herdr integrations installed successf
 #
 # Only what is missing is added to the settings: a value that is there wins, so
 # "enabled": false stays. /sandbox in Claude Code changes it for one project.
-step "Turn on the sandbox of Claude Code"
-CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
-CLAUDE_CURRENT='{}'
-if [ -s "$CLAUDE_SETTINGS" ]; then
-    CLAUDE_CURRENT="$(cat "$CLAUDE_SETTINGS")"
-fi
-if ! CLAUDE_MERGED="$(jq -n --slurpfile new "$SETUP_DIR/config/claude/settings.json" \
-    --argjson old "$CLAUDE_CURRENT" '$new[0] * $old' 2> /dev/null)"; then
-    log "$CLAUDE_SETTINGS is not valid JSON - leaving it alone."
-elif [ "$(jq -S . <<< "$CLAUDE_MERGED")" = "$(jq -S . <<< "$CLAUDE_CURRENT")" ]; then
-    log "$CLAUDE_SETTINGS already has these settings."
-else
+turn_on_sandbox() {
+    step "Turn on the sandbox of Claude Code"
+    need jq
+    CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+    CLAUDE_CURRENT='{}'
     if [ -s "$CLAUDE_SETTINGS" ]; then
-        CLAUDE_BACKUP="$CLAUDE_SETTINGS.bak-$(date +%Y%m%d%H%M%S)"
-        cp -p "$CLAUDE_SETTINGS" "$CLAUDE_BACKUP"
-        log "Backed up $CLAUDE_SETTINGS -> $CLAUDE_BACKUP"
+        CLAUDE_CURRENT="$(cat "$CLAUDE_SETTINGS")"
     fi
-    printf '%s\n' "$CLAUDE_MERGED" > "$CLAUDE_SETTINGS"
-    log "Added the sandbox to $CLAUDE_SETTINGS."
-fi
+    if ! CLAUDE_MERGED="$(jq -n --slurpfile new "$SETUP_DIR/config/claude/settings.json" \
+        --argjson old "$CLAUDE_CURRENT" '$new[0] * $old' 2> /dev/null)"; then
+        log "$CLAUDE_SETTINGS is not valid JSON - leaving it alone."
+        failed "the sandbox of Claude Code - correct $CLAUDE_SETTINGS"
+    elif [ "$(jq -S . <<< "$CLAUDE_MERGED")" = "$(jq -S . <<< "$CLAUDE_CURRENT")" ]; then
+        log "$CLAUDE_SETTINGS already has these settings."
+    else
+        if [ -s "$CLAUDE_SETTINGS" ]; then
+            CLAUDE_BACKUP="$CLAUDE_SETTINGS.bak-$(date +%Y%m%d%H%M%S)"
+            cp -p "$CLAUDE_SETTINGS" "$CLAUDE_BACKUP"
+            log "Backed up $CLAUDE_SETTINGS -> $CLAUDE_BACKUP"
+        fi
+        printf '%s\n' "$CLAUDE_MERGED" > "$CLAUDE_SETTINGS"
+        log "Added the sandbox to $CLAUDE_SETTINGS."
+    fi
 
-# A folder that does not exist when Claude Code starts cannot be written to.
-mkdir -p "$HOME/.cache/uv" "$HOME/.npm/_cacache" "$HOME/.nuget/packages"
+    # A folder that does not exist when Claude Code starts cannot be written
+    # to.
+    mkdir -p "$HOME/.cache/uv" "$HOME/.npm/_cacache" "$HOME/.nuget/packages"
+}
+attempt "the sandbox of Claude Code" turn_on_sandbox
 
 # Without a working bubblewrap, Claude Code runs the commands without a sandbox
 # and only says so in /status. Ubuntu allows bubblewrap what it needs through a
 # profile in its apparmor package.
 if ! command -v bwrap > /dev/null 2>&1 || ! command -v socat > /dev/null 2>&1; then
-    log "The sandboxes do not work yet. Run: sudo apt install bubblewrap socat"
+    failed "the sandboxes, which do not work yet - sudo apt install bubblewrap socat"
 elif ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net true; then
     log "The sandboxes do not work: bubblewrap cannot start, see above."
-    log "Check that /etc/apparmor.d/bwrap-userns-restrict exists and is loaded."
+    failed "the sandboxes - check that /etc/apparmor.d/bwrap-userns-restrict exists and is loaded"
 else
     log "The sandboxes of Claude Code and Codex can start."
 fi
@@ -213,9 +215,17 @@ fi
 # Only a reminder: the agents ask for the login themselves when they are first
 # started. "claude auth status" prints JSON with a loggedIn field, "codex login
 # status" exits with 0 when logged in and 1 otherwise.
-if ! claude auth status 2> /dev/null | grep '"loggedIn": *true' > /dev/null; then
+if command -v claude > /dev/null 2>&1 &&
+    ! claude auth status 2> /dev/null | grep '"loggedIn": *true' > /dev/null; then
     log "Claude Code is not logged in yet. Run: claude auth login"
 fi
-if ! codex login status > /dev/null 2>&1; then
+if command -v codex > /dev/null 2>&1 && ! codex login status > /dev/null 2>&1; then
     log "Codex is not logged in yet. Run: codex login"
 fi
+
+if show_failures "Not everything could be set up:"; then
+    echo "The errors are further up. Run this again to retry:" >&2
+    echo "  $SETUP_DIR/$SETUP_NAME.sh" >&2
+    exit 1
+fi
+log "The plugins, skills and integrations of the agents are installed."

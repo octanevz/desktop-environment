@@ -27,7 +27,7 @@ If a Neovim plugin breaks after an update, copy `~/.local/state/dev-workstation/
 
 `clean-tmp` removes what is only temporary:
 
-- files in `/tmp` and `/var/tmp` that nobody has used for three days
+- files in `/tmp` and `/var/tmp` that nobody has used for three days, except those a running program has open or still needs, such as Chrome and Orca
 - the download caches of apt, nvm, npm and uv, and old Orca installers
 - the Rust toolchain and build files Alacritty was built with
 - the Docker build cache, if you say yes at the start; the next image builds take longer afterwards

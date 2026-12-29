@@ -18,15 +18,17 @@ The scripts are in [`linux/ubuntu/2604-dev/`](../linux/ubuntu/2604-dev/). Back t
 
 ## Installation
 
-Run everything from a terminal on the desktop, not over SSH, because the GNOME settings need a running session. Each block stops at the first script that fails.
+Run everything from a terminal on the desktop, not over SSH, because the GNOME settings need a running session.
+
+When something fails, the scripts carry on with the rest and list at the end what is missing. Run the same block again to retry only that; it is safe to repeat.
 
 ### 1. Clone the repository
 
-This installs Git first and puts a link to the cheatsheet on the desktop. HTTPS works without an SSH key.
+This installs Git first and puts a link to the cheatsheet on the desktop. HTTPS works without an SSH key. `--branch` is needed until the Ubuntu scripts are on `main`.
 
 ```bash
 sudo apt update && sudo apt install -y git &&
-  git clone https://github.com/octanevz/dev-workstation.git ~/github/octanevz/dev-workstation &&
+  git clone --branch octanevz/ubuntu https://github.com/octanevz/dev-workstation.git ~/github/octanevz/dev-workstation &&
   ln -sf ~/github/octanevz/dev-workstation/cheatsheet.html "$(xdg-user-dir DESKTOP)/"
 ```
 
@@ -50,15 +52,11 @@ cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
 
 ### 4. Set up the terminal, the editor and the desktop
 
-The first script asks whether to pull the Docker images. The last one **logs you out** when you confirm it.
+`run-setup.sh` runs the scripts 02 to 06. The first one asks whether to pull the Docker images. At the end it **logs you out** when you confirm it.
 
 ```bash
 cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
-  ./setup-02-docker-images.sh &&
-  ./setup-03-alacritty.sh &&
-  ./setup-04-lazyvim.sh &&
-  ./setup-05-gnome-extensions.sh &&
-  ./setup-06-configs.sh
+  ./run-setup.sh
 ```
 
 > [!NOTE]
@@ -70,8 +68,7 @@ The first script asks for your name and email and whether you want to log in to 
 
 ```bash
 cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
-  ./setup-07-git.sh &&
-  ./setup-08-azure.sh
+  { ./setup-07-git.sh; ./setup-08-azure.sh; }
 ```
 
 To log in later, run `./setup-07-git.sh --force` for GitHub or `az login` for Azure.
@@ -82,9 +79,7 @@ This installs the plugins and skills of the agents, then logs in to Claude Code 
 
 ```bash
 cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
-  ./setup-agents.sh &&
-  claude auth login &&
-  codex login
+  { ./setup-agents.sh; claude auth login; codex login; }
 ```
 
 ## What remains to be done by hand
@@ -129,11 +124,10 @@ Docker does not work in the sandbox of Claude Code, so it asks each time. That i
 
 Run `check-setup`. It starts every tool, compares the settings and lists the problems, each with the script that solves it. It changes nothing.
 
-- **A script stopped:** fix what it reports and run it again. It is safe to repeat.
+- **"Not everything could be set up":** the list names what is missing; the errors are further up. Fix what it says, or just try again if it was the network, and run the script again without `--force`. Until everything is there, it does not count as completed and ends with exit code 1.
+- **"skipped, because … is missing":** a program from an earlier script is not there. Run that script again first.
 - **What happened?** The scripts 00 to 04, `update-sys` and `update-all` record each run in `~/.local/state/dev-workstation/logs/`; show one with `less -R`. The last ten of each are kept.
 - **"already completed":** a finished script does nothing when run again. Use `--force` to repeat it.
-- **"has not completed yet":** the numbered scripts have to run in order. Run the one it names first.
-- **It ended as incomplete:** something did not go through, such as a login you had started. The script says what; fix that and run it again.
 - **A setting was replaced:** the old file is next to the new one as `<name>.bak-<timestamp>`. Backups of GNOME settings are in `~/.local/state/dev-workstation/`, where completed scripts are recorded as well.
 - **Nothing helps:** go back to the [backup of the fresh installation](virtual-machine.md#4-back-up-the-fresh-installation).
 
@@ -150,6 +144,7 @@ The comments at the top of each script describe in detail what it does and why.
 | `setup-04-lazyvim.sh` | LazyVim with its plugins, language servers, linters, formatters and debuggers |
 | `setup-05-gnome-extensions.sh` | The Caffeine and Tiling Shell extensions with their settings |
 | `setup-06-configs.sh` | Deploys `config/`: Alacritty, herdr, lazygit, GNOME settings and the dock; makes Chrome the default browser |
+| `run-setup.sh` | Runs 02 to 06 one after the other, carries on when one fails, and lists those that did not complete |
 | `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS; asks whether to log in to GitHub |
 | `setup-08-azure.sh` | Asks whether to log in to Azure |
 | `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, and the sandbox of Claude Code; can be repeated at any time |

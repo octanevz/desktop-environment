@@ -40,7 +40,8 @@ set -euo pipefail
 # The plugins are installed at the end by running Neovim headlessly, so the
 # first interactive start does not drop you into a cloning progress screen.
 # When one is missing afterwards, the script is not recorded as complete, and
-# the next plain run picks up there.
+# the next plain run picks up there. A missing language server or other tool is
+# only listed, because update-all.sh installs it.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -66,6 +67,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 # are moved aside to timestamped backups and LazyVim is installed fresh.
 setup_begin "$@"
 log_run "$@"
+collect_failures
 
 # -----------------------------------------------------------------------------
 # Verify the prerequisites
@@ -134,9 +136,7 @@ nvim --version | head -1
 # aside, but not before the new one is ready - see further down.
 #
 # Keeping the configuration is what this script is meant to do on a machine
-# that has one, so that outcome is recorded as complete. Without the marker
-# setup-05-gnome-extensions.sh would refuse to run, and the only way on would
-# be --force - which replaces the very configuration this branch preserves.
+# that has one, so that outcome is recorded as complete.
 #
 # The exception is a configuration this script put there without getting to its
 # end, which the file UNFINISHED in it tells. That one is kept as it is, with
@@ -395,7 +395,6 @@ fi
 # When lazy.nvim itself cannot be cloned, the starter waits for a key before it
 # ends Neovim, which without a window never comes. getchar is what it waits
 # with, so that returns at once here.
-INCOMPLETE=()
 NVIM_HEADLESS=(nvim --headless --cmd "lua vim.fn.getchar = function() return 0 end")
 
 log "Installing the plugins (this takes a minute on a good link)..."
@@ -412,7 +411,7 @@ else
     cat "$TMP_DIR/install.log"
     echo
     MISSING_PLUGINS="${MISSING_PLUGINS:-all, because Neovim did not start properly - see above}"
-    INCOMPLETE+=("the Neovim plugins: ${MISSING_PLUGINS//$'\n'/, }")
+    failed "the Neovim plugins: ${MISSING_PLUGINS//$'\n'/, }"
 fi
 
 # -----------------------------------------------------------------------------
@@ -421,35 +420,30 @@ fi
 # Language servers, linters, formatters and debuggers, more than 25, which
 # Neovim keeps to itself through mason.nvim. Left out, they would be downloaded
 # at the first start instead, and update-all.sh installs missing ones too. So
-# one that fails does not keep this script from completing, which would hold up
-# the scripts after it. The treesitter parsers do come at the first start; they
-# take a few seconds.
+# one that fails is said at the end, but does not keep this script from
+# completing: update-all.sh leaves an unfinished installation alone. The
+# treesitter parsers do come at the first start; they take a few seconds.
+MASON_COMPLETE=1
 log "Installing the language servers and other tools (a few minutes)..."
 if ! "${NVIM_HEADLESS[@]}" "+luafile $SETUP_DIR/config/nvim/mason-sync.lua"; then
-    log "Not all of them could be installed - update-all tries again later, and"
-    log ":Mason inside Neovim shows which are missing."
+    MASON_COMPLETE=0
 fi
 
 # -----------------------------------------------------------------------------
 # Finish
 # -----------------------------------------------------------------------------
-# As in setup-05-gnome-extensions.sh: left unrecorded, the script runs again on
-# the next plain invocation and installs what is missing.
-if [ "${#INCOMPLETE[@]}" -gt 0 ]; then
-    echo >&2
-    echo "Not everything could be set up:" >&2
-    for item in "${INCOMPLETE[@]}"; do
-        echo "  - $item" >&2
-    done
-    echo >&2
-    echo "Run $0 again to retry - it is NOT recorded as complete," >&2
-    echo "so no --force is needed." >&2
-    exit 0
+# The file goes first: a marker next to it would have update-all.sh leave the
+# plugins alone for good.
+if [ ! -s "$FAILED_LIST" ]; then
+    rm -f "$NVIM_CONFIG/$UNFINISHED"
 fi
+if [ "$MASON_COMPLETE" = "0" ]; then
+    echo >&2
+    echo "Not all language servers and tools could be installed. To install the" >&2
+    echo "missing ones, run update-all; :Mason inside Neovim shows which they are." >&2
+fi
+setup_end
 
-rm -f "$NVIM_CONFIG/$UNFINISHED"
 log "LazyVim installation completed successfully!"
 log "Start nvim and run :checkhealth to confirm everything is in order,"
 log "then :Copilot auth to sign in to GitHub Copilot."
-
-setup_end

@@ -31,11 +31,11 @@ set -euo pipefail
 # Whatever is currently in dconf is dumped to a backup before anything is
 # written, so a load never loses settings that were never dumped.
 #
-# The script records itself as complete only when nothing was left undone:
-# a step that could not reach dconf - over SSH, say - prints the command to
-# run inside the desktop and leaves the marker unwritten, so the next plain
-# run retries it without --force. This is the same rule setup-07-git.sh
-# applies to a login that did not go through.
+# An extension that has no release for this shell does not keep the other one
+# from being installed. The script records itself as complete only when nothing
+# was left undone: a step that could not reach dconf - over SSH, say - is
+# listed with the command to run inside the desktop, and the next plain run
+# retries it without --force.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -64,11 +64,6 @@ DCONF_SETTINGS=(
 
 TIMESTAMP="$(date +%Y%m%d%H%M%S)"
 
-# The steps that could not be carried out, each with the command that does
-# it by hand. The script records itself as complete only when this is empty
-# - see the header.
-INCOMPLETE=()
-
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
@@ -82,6 +77,7 @@ DCONF_BACKUP_DIR="$STATE_DIR/gnome-extension-settings"
 # setup_begin, re-downloads and reinstalls them, which also picks up a newer
 # release.
 setup_begin "$@"
+collect_failures
 
 # -----------------------------------------------------------------------------
 # Verify the prerequisites
@@ -143,18 +139,17 @@ log "Detected GNOME Shell $SHELL_VERSION (extensions for shell $SHELL_MAJOR)."
 # release built for it, and that entry's "pk" is the version_tag the download
 # URL needs. The top-level download_url is not used: for an unsupported shell
 # version it falls back to some other build instead of failing.
-# Below every prerequisite and shell-version check. The loop can install
-# one extension and then fail on the next, so the marker goes before it.
+#
+# Below every prerequisite and shell-version check, so the marker goes now.
 log "Installing the extensions..."
 setup_invalidate
-
-tmp_dir
 
 # An installed extension is skipped only when its metadata.json lists the
 # running shell version: a home directory restored from an older
 # installation carries builds for the shell of that time, which the running
 # one would refuse to load, and those are reinstalled like a missing one.
-for uuid in "${EXTENSION_UUIDS[@]}"; do
+install_extension() {
+    local uuid="$1"
     METADATA="$EXTENSIONS_DIR/$uuid/metadata.json"
     if [ -f "$METADATA" ] && [ "$FORCE" != "1" ] &&
         python3 -c '
@@ -163,7 +158,7 @@ metadata = json.load(open(sys.argv[1]))
 sys.exit(0 if sys.argv[2] in map(str, metadata.get("shell-version", [])) else 1)
 ' "$METADATA" "$SHELL_MAJOR"; then
         log "$uuid is already installed for GNOME Shell $SHELL_MAJOR. Skipping (use --force to reinstall)."
-        continue
+        return
     fi
 
     log "Querying extensions.gnome.org for $uuid..."
@@ -182,7 +177,7 @@ if release:
         echo "$uuid has no release for GNOME Shell $SHELL_MAJOR." >&2
         echo "Refusing to install a build for a different shell version." >&2
         echo "Check $EGO_URL/extension/ for its supported versions." >&2
-        exit 1
+        return 1
     fi
 
     VERSION_TAG="${RELEASE% *}"
@@ -196,6 +191,9 @@ if release:
     gnome-extensions install --force "$ZIP"
 
     log "Installed $uuid version $EXTENSION_VERSION."
+}
+for uuid in "${EXTENSION_UUIDS[@]}"; do
+    attempt "the extension $uuid" install_extension "$uuid"
 done
 
 # -----------------------------------------------------------------------------
@@ -213,17 +211,19 @@ done
 # exits 0 even when it could not reach dconf (see setup-00-packages.sh);
 # without the session bus, as over SSH, the commands to run inside the
 # desktop are printed instead.
-log "Enabling the extensions..."
-if command -v gsettings > /dev/null 2>&1 &&
-    gsettings list-schemas 2> /dev/null | grep -x "org.gnome.shell" > /dev/null; then
-    for key in enabled-extensions disabled-extensions; do
-        CURRENT="$(gsettings get org.gnome.shell "$key")"
+enable_extensions() {
+    log "Enabling the extensions..."
+    if command -v gsettings > /dev/null 2>&1 &&
+        gsettings list-schemas 2> /dev/null | grep -x "org.gnome.shell" > /dev/null; then
+        for key in enabled-extensions disabled-extensions; do
+            CURRENT="$(gsettings get org.gnome.shell "$key")"
 
-        # Prints the list with the UUIDs added (enabled) or removed
-        # (disabled) as a GVariant literal, or nothing when it is unchanged.
-        # The type prefix is always carried, because dconf cannot infer the
-        # type of a bare [].
-        WANTED="$(python3 -c "
+            # Prints the list with the UUIDs added (enabled) or removed
+            # (disabled) as a GVariant literal, or nothing when it is
+            # unchanged.
+            # The type prefix is always carried, because dconf cannot infer the
+            # type of a bare [].
+            WANTED="$(python3 -c "
 import ast, sys
 key, current = sys.argv[1], sys.argv[2]
 uuids = sys.argv[3:]
@@ -236,24 +236,23 @@ if new != items:
     print('@as [' + ', '.join(repr(u) for u in new) + ']')
 " "$key" "$CURRENT" "${EXTENSION_UUIDS[@]}")"
 
-        if [ -z "$WANTED" ]; then
-            log "$key is already up to date."
-        elif dconf write "/org/gnome/shell/$key" "$WANTED" 2> /dev/null; then
-            log "Updated $key: ${WANTED#@as }"
-        else
-            log "Could not reach dconf. Inside a desktop session, run:"
-            log "  gsettings set org.gnome.shell $key \"${WANTED#@as }\""
-            INCOMPLETE+=("$key - inside a desktop session, run: gsettings set org.gnome.shell $key \"${WANTED#@as }\"")
-        fi
-    done
-else
-    log "No GNOME Shell schema found - the extensions were installed but not"
-    log "enabled. After logging in, run:"
-    for uuid in "${EXTENSION_UUIDS[@]}"; do
-        log "  gnome-extensions enable $uuid"
-        INCOMPLETE+=("enabling $uuid - after logging in, run: gnome-extensions enable $uuid")
-    done
-fi
+            if [ -z "$WANTED" ]; then
+                log "$key is already up to date."
+            elif dconf write "/org/gnome/shell/$key" "$WANTED" 2> /dev/null; then
+                log "Updated $key: ${WANTED#@as }"
+            else
+                log "Could not reach dconf."
+                failed "$key - inside a desktop session, run: gsettings set org.gnome.shell $key \"${WANTED#@as }\""
+            fi
+        done
+    else
+        log "No GNOME Shell schema found - the extensions are not enabled."
+        for uuid in "${EXTENSION_UUIDS[@]}"; do
+            failed "enabling $uuid - after logging in, run: gnome-extensions enable $uuid"
+        done
+    fi
+}
+attempt "enabling the extensions" enable_extensions
 
 # -----------------------------------------------------------------------------
 # Load the extension settings
@@ -271,22 +270,22 @@ fi
 #
 # last-version-name-installed in tiling-shell.ini is written by the extension
 # and suppresses its "what's new" screen; it is carried over as dumped.
-log "Loading the extension settings..."
-for entry in "${DCONF_SETTINGS[@]}"; do
+load_settings() {
+    local entry="$1"
     DCONF_PATH="${entry%%|*}"
     DUMP_NAME="${entry##*|}"
     DUMP_FILE="$DCONF_DIR/$DUMP_NAME"
 
     if [ ! -f "$DUMP_FILE" ]; then
         echo "Missing $DUMP_FILE - is the repo complete?" >&2
-        exit 1
+        return 1
     fi
 
     CURRENT="$(dconf dump "$DCONF_PATH")"
 
     if [ "$CURRENT" = "$(cat "$DUMP_FILE")" ]; then
         log "$DCONF_PATH is already up to date."
-        continue
+        return
     fi
 
     # Nothing to back up on a fresh machine, where the subtree is still empty.
@@ -303,10 +302,13 @@ for entry in "${DCONF_SETTINGS[@]}"; do
         # The path is shell-quoted for the printed command, as the alias in
         # setup-01-devtools.sh is: a checkout under a directory with a space
         # would otherwise split when the line is pasted.
-        log "Could not write $DCONF_PATH. Load it by hand with:"
-        log "  dconf load $DCONF_PATH < $(printf '%q' "$DUMP_FILE")"
-        INCOMPLETE+=("the settings in $DUMP_NAME - inside a desktop session, run: dconf load $DCONF_PATH < $(printf '%q' "$DUMP_FILE")")
+        log "Could not write $DCONF_PATH."
+        failed "the settings in $DUMP_NAME - inside a desktop session, run: dconf load $DCONF_PATH < $(printf '%q' "$DUMP_FILE")"
     fi
+}
+log "Loading the extension settings..."
+for entry in "${DCONF_SETTINGS[@]}"; do
+    attempt "the settings in ${entry##*|}" load_settings "$entry"
 done
 
 # -----------------------------------------------------------------------------
@@ -326,8 +328,6 @@ print(json.load(open(sys.argv[1])).get("version", "unknown"))
     fi
 done
 
-log "GNOME extensions installation completed successfully!"
-
 # -----------------------------------------------------------------------------
 # Log out to load the extensions
 # -----------------------------------------------------------------------------
@@ -342,21 +342,5 @@ log "script, logs out when it is done - run it now and log back in after it."
 log ""
 log "After changing anything in Extension Manager, re-dump it into the repo"
 log "so the next machine gets it - see the comment at the top of this script."
-
-# Everything above has already been done either way - this only decides
-# whether the script counts as done. Left unrecorded, it runs again on the
-# next plain invocation and retries what was blocked; every step it performs
-# is idempotent, so the repeat costs nothing.
-if [ ${#INCOMPLETE[@]} -gt 0 ]; then
-    echo >&2
-    echo "Not everything could be set up:" >&2
-    for item in "${INCOMPLETE[@]}"; do
-        echo "  - $item" >&2
-    done
-    echo >&2
-    echo "Fix the above, then run $0 again - it is NOT recorded as complete," >&2
-    echo "so no --force is needed." >&2
-    exit 0
-fi
 
 setup_end

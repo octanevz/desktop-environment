@@ -50,10 +50,8 @@ fi
 sudo_keepalive
 
 # The tools below must not take settings from the project the terminal happens
-# to be in; update-all.sh explains this and the PATH in detail.
+# to be in; update-all.sh explains this in detail.
 cd /
-export PATH="$HOME/.local/bin:$PATH"
-export NVM_DIR="$HOME/.nvm"
 
 free_space() {
     df -h --output=avail "$HOME" | tail -n 1 | tr -d ' '
@@ -72,11 +70,32 @@ FREE_BEFORE="$(free_space)"
 #
 # The x lines are exceptions: the sockets and lock files of the display
 # server, and the private directories of services and snaps, which a running
-# one still needs when they are old and empty.
+# one still needs when they are old and empty. The same goes for the
+# directories Chrome, programs based on Chromium and Electron programs such as
+# Orca and VS Code make at their start. A link in there leads new windows to
+# the running program; without it, a link clicked elsewhere no longer opens in
+# a Chrome that has been running for longer. /tmp/ssh-* is the exception
+# Ubuntu makes for the sockets of ssh-agent, which only its own daily run
+# knows.
+#
+# A file that a program has open is spared as well, however old it is. Which
+# ones these are is read from /proc: the open files, and the mapped ones, such
+# as a library that was unpacked to /tmp. Anybody can choose a name in /tmp,
+# and root reads this configuration: characters with a meaning in it are
+# escaped, and a name with control characters is left out. LC_ALL=C has sed
+# take the names as bytes, or one that is not valid UTF-8 would get past the
+# quotes.
 #
 # Orca downloads each update of itself, over 250 MB, and keeps the file. The
 # line for a directory that does not exist has no effect.
 step "Clean the temporary directories"
+open_tmp_files() {
+    { sudo find /proc/[0-9]*/fd /proc/[0-9]*/map_files -type l \
+        \( -lname '/tmp/*' -o -lname '/var/tmp/*' \) -printf '%l\0' 2> /dev/null || true; } |
+        sort -zu |
+        LC_ALL=C sed -z -e '/[[:cntrl:]]/d' -e 's/[][*?\]/\\&/g' -e 's/[\"]/\\&/g' -e 's/%/%%/g' -e 's/.*/x "&"/' |
+        tr '\0' '\n'
+}
 show_tmp() {
     sudo du -xsh /tmp /var/tmp 2> /dev/null || true
 }
@@ -91,6 +110,11 @@ x /tmp/.X*-lock
 x /tmp/snap-private-tmp
 x /tmp/systemd-private-*
 x /var/tmp/systemd-private-*
+x /tmp/com.google.Chrome.*
+x /tmp/.org.chromium.*
+x /tmp/scoped_dir*
+x /tmp/ssh-*
+$(open_tmp_files)
 CONFIG
 log "After removing what was unused for $TMP_MAX_AGE:"
 show_tmp

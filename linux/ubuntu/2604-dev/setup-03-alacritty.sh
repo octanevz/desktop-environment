@@ -192,12 +192,11 @@ log "Source tree is at $ALACRITTY_VERSION ($(git -C "$ALACRITTY_SRC" rev-parse -
 # script ends here: the install steps below read the build output from
 # $ALACRITTY_SRC/target, which a fresh clone does not have.
 #
-# That exit records completion. Without the marker a run that finds Alacritty
-# already at the wanted version - the state directory lost, or the binary put
-# there by hand - would leave setup-04-lazyvim.sh refusing to run. And it is
-# every installed file that is checked, not the binary alone: one that was
-# deleted since is put back. An update that died halfway is not taken for
-# complete either, because the binary is installed last.
+# That exit records completion too: the state directory may have been lost, or
+# the binary put there by hand, and check-setup.sh would report the script as
+# not completed. And it is every installed file that is checked, not the binary
+# alone: one that was deleted since is put back. An update that died halfway is
+# not taken for complete either, because the binary is installed last.
 #
 # "alacritty --version" prints "alacritty 0.17.0", while ALACRITTY_VERSION is
 # a tag like "v0.17.0", so the leading "v" is stripped before comparing.

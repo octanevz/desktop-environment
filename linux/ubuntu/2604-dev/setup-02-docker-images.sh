@@ -6,6 +6,7 @@ set -euo pipefail
 # - Asks once whether to pull the Docker images listed below, so that the
 #   first "docker run" of one does not start with a large download
 # - Removes the previous version of each image a pull replaced
+# - Lists the images that could not be pulled, and leaves them to the next run
 #
 # The answer covers all of them and defaults to no: they are large, and
 # "docker run" fetches a missing one anyway. A no completes the script like a
@@ -44,6 +45,7 @@ DOCKER_IMAGES=(
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
 log_run "$@"
+collect_failures
 use_local_docker
 
 # -----------------------------------------------------------------------------
@@ -98,43 +100,45 @@ setup_invalidate
 # pulled here is removed, by remembering its ID across the pull - a blanket
 # "docker image prune" would also delete unrelated untagged images that have
 # nothing to do with this script.
-log "Pulling the images..."
-for entry in "${DOCKER_IMAGES[@]}"; do
-    image="${entry%%|*}"
-    OLD_ID="$(docker image inspect --format '{{.Id}}' "$image" 2> /dev/null || true)"
+pull_image() {
+    local image="$1" old_id new_id old_tags
+    old_id="$(docker image inspect --format '{{.Id}}' "$image" 2> /dev/null || true)"
 
     docker pull "$image"
 
-    NEW_ID="$(docker image inspect --format '{{.Id}}' "$image")"
+    new_id="$(docker image inspect --format '{{.Id}}' "$image")"
 
-    if [ -z "$OLD_ID" ] || [ "$OLD_ID" = "$NEW_ID" ]; then
-        continue
+    if [ -z "$old_id" ] || [ "$old_id" = "$new_id" ]; then
+        return
     fi
 
     # Docker may have dropped the old image already, in which case there is
     # nothing left to clean up.
-    if ! docker image inspect "$OLD_ID" > /dev/null 2>&1; then
-        continue
+    if ! docker image inspect "$old_id" > /dev/null 2>&1; then
+        return
     fi
 
     # The pull replaced the image. Remove the previous one, but only if the
     # pull left it untagged - if it still carries a tag, something else refers
     # to it and it is not ours to delete. Docker deletes an image by ID as long
     # as it has at most one tag, so this check is what protects that tag. The
-    # inspect is its own statement so that a failure stops the script (set -e)
+    # inspect is its own statement so that a failure ends the function (set -e)
     # instead of reading as "no tags left".
-    OLD_TAGS="$(docker image inspect --format '{{len .RepoTags}}' "$OLD_ID")"
-    if [ "$OLD_TAGS" != "0" ]; then
+    old_tags="$(docker image inspect --format '{{len .RepoTags}}' "$old_id")"
+    if [ "$old_tags" != "0" ]; then
         log "Previous $image is still tagged elsewhere - keeping it."
-        continue
+        return
     fi
 
-    log "Removing the previous $image (${OLD_ID:7:12})..."
-    if ! docker image rm "$OLD_ID" > /dev/null 2>&1; then
+    log "Removing the previous $image (${old_id:7:12})..."
+    if ! docker image rm "$old_id" > /dev/null 2>&1; then
         log "Could not remove it - a container is probably still using it."
     fi
-done
+}
 
-log "The Docker images are up to date."
+log "Pulling the images..."
+for entry in "${DOCKER_IMAGES[@]}"; do
+    attempt "the image ${entry%%|*}" pull_image "${entry%%|*}"
+done
 
 setup_end

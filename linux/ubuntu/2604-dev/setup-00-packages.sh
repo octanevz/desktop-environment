@@ -23,6 +23,8 @@ set -euo pipefail
 # - Installs the VMware guest tools for the desktop (open-vm-tools-desktop)
 #   in a VMware virtual machine, or the proprietary drivers on bare metal
 # - Removes the Firefox snap, only when asked to with REMOVE_FIREFOX_SNAP=1
+# - Lists what failed, and leaves it to the next run. A part that fails does
+#   not keep the others from running
 # - Reboots the system after installation
 # =============================================================================
 
@@ -38,6 +40,7 @@ FORMATS_LOCALE="de_DE.UTF-8"
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
 log_run "$@"
+collect_failures
 sudo_keepalive
 
 # Nothing between here and the end leaves the machine untouched - it installs
@@ -53,9 +56,12 @@ setup_invalidate
 # to main. -n skips the apt update add-apt-repository would otherwise run -
 # the next section updates once for everything.
 step "Install the packages"
-log "Enabling the universe component..."
-sudo apt install -y software-properties-common
-sudo add-apt-repository -y -n universe
+enable_universe() {
+    log "Enabling the universe component..."
+    sudo apt install -y software-properties-common
+    sudo add-apt-repository -y -n universe
+}
+attempt "the universe component" enable_universe
 
 # -----------------------------------------------------------------------------
 # Update OS and install some required packages
@@ -74,99 +80,122 @@ sudo add-apt-repository -y -n universe
 # libxkbcommon* entries are the Alacritty runtime libraries
 # setup-03-alacritty.sh verifies - see that script for why the split exists.
 #
-# Separate statements rather than one && chain: set -e ignores a failure
-# anywhere but the last link of a chain, so a failed upgrade would otherwise
-# go unnoticed. --error-on=any for a similar reason: without it, apt update
-# exits with 0 even when it could not reach a package source. The other scripts
-# pass it as well.
+# --error-on=any, because apt update otherwise exits with 0 even when it could
+# not reach a package source. The other scripts pass it as well.
 log "Updating the OS and installing the required packages..."
-sudo apt update -y --error-on=any
-sudo apt upgrade -y
-sudo apt install -y \
-    apt-transport-https \
-    atuin \
-    bash-completion \
-    bat \
-    btop \
-    bubblewrap \
-    bzip2 \
-    build-essential \
-    ca-certificates \
-    cmake \
-    curl \
-    dconf-cli \
-    desktop-file-utils \
-    direnv \
-    duf \
-    entr \
-    eza \
-    fastfetch \
-    fd-find \
-    ffmpeg \
-    fontconfig \
-    fonts-jetbrains-mono \
-    fzf \
-    gimp \
-    git \
-    git-absorb \
-    git-delta \
-    git-lfs \
-    gitleaks \
-    glow \
-    gnome-keyring \
-    gnome-shell-extension-manager \
-    gnome-shell-extensions \
-    gnome-tweaks \
-    gnupg \
-    hyperfine \
-    imagemagick \
-    jq \
-    just \
-    libfontconfig1 \
-    libfreetype6 \
-    libfuse2t64 \
-    libicu-dev \
-    libjpeg-turbo8 \
-    liblttng-ust1t64 \
-    libsecret-1-0 \
-    libsecret-1-dev \
-    libssl3t64 \
-    libwayland-client0 \
-    libxcb-xfixes0 \
-    libxkbcommon0 \
-    libxkbcommon-x11-0 \
-    locales \
-    lsb-release \
-    lsof \
-    mesa-utils \
-    nano \
-    ncdu \
-    pgcli \
-    pkg-config \
-    postgresql-client \
-    pre-commit \
-    python3 \
-    python3-pip \
-    python3-venv \
-    ripgrep \
-    rsync \
-    shellcheck \
-    shfmt \
-    socat \
-    sqlite3 \
-    tealdeer \
-    tree \
-    ubuntu-drivers-common \
-    unzip \
-    uuid-runtime \
-    wget \
-    wl-clipboard \
-    xclip \
-    xh \
-    zoxide \
+attempt "the package lists - sudo apt update" sudo apt update -y --error-on=any
+attempt "the system update - sudo apt upgrade" sudo apt upgrade -y
+
+PACKAGES=(
+    apt-transport-https
+    atuin
+    bash-completion
+    bat
+    btop
+    bubblewrap
+    bzip2
+    build-essential
+    ca-certificates
+    cmake
+    curl
+    dconf-cli
+    desktop-file-utils
+    direnv
+    duf
+    entr
+    eza
+    fastfetch
+    fd-find
+    ffmpeg
+    fontconfig
+    fonts-jetbrains-mono
+    fzf
+    gimp
+    git
+    git-absorb
+    git-delta
+    git-lfs
+    gitleaks
+    glow
+    gnome-keyring
+    gnome-shell-extension-manager
+    gnome-shell-extensions
+    gnome-tweaks
+    gnupg
+    hyperfine
+    imagemagick
+    jq
+    just
+    libfontconfig1
+    libfreetype6
+    libfuse2t64
+    libicu-dev
+    libjpeg-turbo8
+    liblttng-ust1t64
+    libsecret-1-0
+    libsecret-1-dev
+    libssl3t64
+    libwayland-client0
+    libxcb-xfixes0
+    libxkbcommon0
+    libxkbcommon-x11-0
+    locales
+    lsb-release
+    lsof
+    mesa-utils
+    nano
+    ncdu
+    pgcli
+    pkg-config
+    postgresql-client
+    pre-commit
+    python3
+    python3-pip
+    python3-venv
+    ripgrep
+    rsync
+    shellcheck
+    shfmt
+    socat
+    sqlite3
+    tealdeer
+    tree
+    ubuntu-drivers-common
+    unzip
+    uuid-runtime
+    wget
+    wl-clipboard
+    xclip
+    xh
+    zoxide
     zsh
-sudo apt autoremove -y
-sudo apt clean -y
+)
+
+# apt installs all of them or none: a single name it does not know, after a
+# package was renamed for example, would leave the machine without any. Then
+# they are installed one by one, and only what is really missing gets listed.
+install_packages() {
+    local package missing=()
+    if sudo apt install -y "${PACKAGES[@]}"; then
+        return
+    fi
+    log "Not all packages could be installed together - trying them one by one..."
+    for package in "${PACKAGES[@]}"; do
+        if ! sudo apt install -y "$package"; then
+            missing+=("$package")
+        fi
+    done
+    if [ "${#missing[@]}" -gt 0 ]; then
+        failed "these packages: ${missing[*]}"
+    fi
+}
+attempt "the packages" install_packages
+
+remove_unused_packages() {
+    sudo apt autoremove -y
+    sudo apt clean -y
+}
+attempt "removing unused packages - sudo apt autoremove" remove_unused_packages
 
 # -----------------------------------------------------------------------------
 # Configure the locale
@@ -186,123 +215,138 @@ sudo apt clean -y
 # and tools that parse numbers in the C format can misread them. Remove
 # LC_NUMERIC from the list if that gets in the way; nothing else here depends
 # on it.
-step "Configure the locale"
-FORMAT_CATEGORIES=(
-    LC_ADDRESS
-    LC_MEASUREMENT
-    LC_MONETARY
-    LC_NUMERIC
-    LC_PAPER
-    LC_TELEPHONE
-    LC_TIME
-)
+configure_locale() {
+    step "Configure the locale"
+    FORMAT_CATEGORIES=(
+        LC_ADDRESS
+        LC_MEASUREMENT
+        LC_MONETARY
+        LC_NUMERIC
+        LC_PAPER
+        LC_TELEPHONE
+        LC_TIME
+    )
 
-log "Configuring the locale ($UI_LOCALE interface, $FORMATS_LOCALE formats)..."
+    log "Configuring the locale ($UI_LOCALE interface, $FORMATS_LOCALE formats)..."
 
-# Both locales are made available, not just the German one: update-locale
-# validates every value it is given and refuses the entire call if any of
-# them is missing, so assuming the installer already produced en_US.UTF-8
-# would make this fail on an install done in another language.
-#
-# Ubuntu locales come from language packs, not from /etc/locale.gen: each
-# language-pack-XX-base registers its locales in /var/lib/locales/supported.d
-# and compiles them, and GNOME's Formats list only offers regions whose
-# language pack is installed. So the pack for each locale's language is
-# installed first, which also brings the translations.
-#
-# Do NOT edit /etc/locale.gen and run a bare "locale-gen" instead. Ubuntu's
-# locale-gen pipes that file through "sort -u", and under the en_US.UTF-8
-# collation the template line "# de_DE.UTF-8 UTF-8" compares equal to the
-# real entry "de_DE.UTF-8 UTF-8". sort keeps the first of the two - the
-# comment - and the locale is silently never generated. Called with the
-# locale names as arguments, locale-gen resolves them against
-# /usr/share/i18n/SUPPORTED itself, compiles them and keeps the archive,
-# which is the form used here after the packs, as a belt-and-braces step.
-LANGUAGE_PACKS=()
-for locale_name in "$UI_LOCALE" "$FORMATS_LOCALE"; do
-    LANGUAGE_PACKS+=("language-pack-${locale_name%%_*}-base")
-done
-log "  Installing the language packs (${LANGUAGE_PACKS[*]})..."
-sudo apt install -y "${LANGUAGE_PACKS[@]}"
+    # Both locales are made available, not just the German one: update-locale
+    # validates every value it is given and refuses the entire call if any of
+    # them is missing, so assuming the installer already produced en_US.UTF-8
+    # would make this fail on an install done in another language.
+    #
+    # Ubuntu locales come from language packs, not from /etc/locale.gen: each
+    # language-pack-XX-base registers its locales in
+    # /var/lib/locales/supported.d and compiles them, and GNOME's Formats list
+    # only offers regions whose language pack is installed. So the pack for
+    # each locale's language is installed first, which also brings the
+    # translations.
+    #
+    # Do NOT edit /etc/locale.gen and run a bare "locale-gen" instead. Ubuntu's
+    # locale-gen pipes that file through "sort -u", and under the en_US.UTF-8
+    # collation the template line "# de_DE.UTF-8 UTF-8" compares equal to the
+    # real entry "de_DE.UTF-8 UTF-8". sort keeps the first of the two - the
+    # comment - and the locale is silently never generated. Called with the
+    # locale names as arguments, locale-gen resolves them against
+    # /usr/share/i18n/SUPPORTED itself, compiles them and keeps the archive,
+    # which is the form used here after the packs, as a belt-and-braces step.
+    LANGUAGE_PACKS=()
+    for locale_name in "$UI_LOCALE" "$FORMATS_LOCALE"; do
+        LANGUAGE_PACKS+=("language-pack-${locale_name%%_*}-base")
+    done
+    log "  Installing the language packs (${LANGUAGE_PACKS[*]})..."
+    sudo apt install -y "${LANGUAGE_PACKS[@]}"
 
-log "  Generating the locales..."
-sudo locale-gen "$UI_LOCALE" "$FORMATS_LOCALE"
+    log "  Generating the locales..."
+    sudo locale-gen "$UI_LOCALE" "$FORMATS_LOCALE"
 
-# The same check update-locale performs, so a missing locale is reported
-# here by name rather than as a rejected update-locale call further down.
-# locale exits with 0 either way; what gives a missing one away is the error
-# it prints.
-for locale_name in "$UI_LOCALE" "$FORMATS_LOCALE"; do
-    if [ -n "$(LC_ALL="$locale_name" locale charmap 2>&1 > /dev/null)" ]; then
-        echo "The locale $locale_name is not available after locale-gen." >&2
-        echo "Check the locale-gen output above; 'locale -a' lists what exists." >&2
-        exit 1
-    fi
-done
+    # The same check update-locale performs, so a missing locale is reported
+    # here by name rather than as a rejected update-locale call further down.
+    # locale exits with 0 either way; what gives a missing one away is the
+    # error it prints.
+    for locale_name in "$UI_LOCALE" "$FORMATS_LOCALE"; do
+        if [ -n "$(LC_ALL="$locale_name" locale charmap 2>&1 > /dev/null)" ]; then
+            echo "The locale $locale_name is not available after locale-gen." >&2
+            echo "Check the locale-gen output above; 'locale -a' lists what exists." >&2
+            return 1
+        fi
+    done
 
-# update-locale writes /etc/locale.conf (Ubuntu 26.04 links the old
-# /etc/default/locale to it), which PAM puts into the environment of every
-# login - terminals, SSH sessions and cron alike.
-LOCALE_ASSIGNMENTS=(
-    "LANG=$UI_LOCALE"
-    "LANGUAGE=${UI_LOCALE%%.*}:${UI_LOCALE%%_*}"
-)
-for category in "${FORMAT_CATEGORIES[@]}"; do
-    LOCALE_ASSIGNMENTS+=("$category=$FORMATS_LOCALE")
-done
+    # update-locale writes /etc/locale.conf (Ubuntu 26.04 links the old
+    # /etc/default/locale to it), which PAM puts into the environment of every
+    # login - terminals, SSH sessions and cron alike.
+    LOCALE_ASSIGNMENTS=(
+        "LANG=$UI_LOCALE"
+        "LANGUAGE=${UI_LOCALE%%.*}:${UI_LOCALE%%_*}"
+    )
+    for category in "${FORMAT_CATEGORIES[@]}"; do
+        LOCALE_ASSIGNMENTS+=("$category=$FORMATS_LOCALE")
+    done
 
-sudo update-locale "${LOCALE_ASSIGNMENTS[@]}"
-log "  Wrote /etc/locale.conf."
+    sudo update-locale "${LOCALE_ASSIGNMENTS[@]}"
+    log "  Wrote /etc/locale.conf."
 
-# GNOME does not take its formats from /etc/locale.conf: gnome-session
-# exports the same categories from its own Formats setting, so that has to be
-# set as well or the desktop session would quietly override what was just
-# written. The two are set from the same variables above, so they cannot drift.
-#
-# The schema is org.gnome.system.locale, but the dconf path behind it is the
-# legacy /system/locale/ - NOT /org/gnome/system/locale/ - which is why the
-# write below names that path. It is written with dconf rather than gsettings
-# set: gsettings exits 0 even when it could not reach dconf (it only prints a
-# warning), so its status says nothing, whereas dconf write fails properly and
-# the fallback below can trigger. Both tools need the session bus to write.
-if gsettings list-schemas 2> /dev/null | grep -x "org.gnome.system.locale" > /dev/null; then
-    if dconf write /system/locale/region "'$FORMATS_LOCALE'" 2> /dev/null; then
-        log "  Set the GNOME Formats region to $FORMATS_LOCALE."
+    # GNOME does not take its formats from /etc/locale.conf: gnome-session
+    # exports the same categories from its own Formats setting, so that has to
+    # be set as well or the desktop session would quietly override what was
+    # just written. The two are set from the same variables above, so they
+    # cannot drift.
+    #
+    # The schema is org.gnome.system.locale, but the dconf path behind it is
+    # the legacy /system/locale/ - NOT /org/gnome/system/locale/ - which is why
+    # the write below names that path. It is written with dconf rather than
+    # gsettings set: gsettings exits 0 even when it could not reach dconf (it
+    # only prints a warning), so its status says nothing, whereas dconf write
+    # fails properly and the fallback below can trigger. Both tools need the
+    # session bus to write.
+    if gsettings list-schemas 2> /dev/null | grep -x "org.gnome.system.locale" > /dev/null; then
+        if dconf write /system/locale/region "'$FORMATS_LOCALE'" 2> /dev/null; then
+            log "  Set the GNOME Formats region to $FORMATS_LOCALE."
+        else
+            log "  Could not reach dconf."
+            failed "the GNOME formats - inside a desktop session, run: gsettings set org.gnome.system.locale region $FORMATS_LOCALE"
+        fi
     else
-        log "  Could not reach dconf. Inside a desktop session, run:"
-        log "    gsettings set org.gnome.system.locale region $FORMATS_LOCALE"
+        log "  No GNOME schemas found - skipping the desktop Formats setting."
     fi
-else
-    log "  No GNOME schemas found - skipping the desktop Formats setting."
-fi
 
-log "  Log out and back in for the new locale to take effect."
+    log "  Log out and back in for the new locale to take effect."
+}
+attempt "the locale" configure_locale
 
 # -----------------------------------------------------------------------------
 # Install Oh My Zsh and plugins
 # -----------------------------------------------------------------------------
 step "Install Oh My Zsh and plugins"
 
-# Install Oh My Zsh if not already installed
-if [ -d "$HOME/.oh-my-zsh" ]; then
-    log "Oh My Zsh is already installed at $HOME/.oh-my-zsh. Skipping installation."
-else
-    log "Installing Oh My Zsh..."
-    # Downloaded into a variable first: a failed substitution inside a command
-    # argument does not trip set -e, and sh -c "" would "succeed" silently.
-    OMZ_INSTALLER="$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
-    sh -c "$OMZ_INSTALLER" "" --unattended
-fi
+# The lines for .zshrc that follow need the file its installer creates. It
+# would also move an existing one aside, so nothing is written to it before.
+install_oh_my_zsh() {
+    if [ -d "$HOME/.oh-my-zsh" ]; then
+        log "Oh My Zsh is already installed at $HOME/.oh-my-zsh. Skipping installation."
+    else
+        log "Installing Oh My Zsh..."
+        # Downloaded into a variable first: a failed substitution inside a
+        # command argument does not trip set -e, and sh -c "" would "succeed"
+        # silently.
+        OMZ_INSTALLER="$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+        sh -c "$OMZ_INSTALLER" "" --unattended
+    fi
+}
+attempt "Oh My Zsh" install_oh_my_zsh
 
 # Set Zsh as the default shell. Through sudo rather than plain chsh: chsh
 # authenticates on its own and would ask for the password a second time,
 # where sudo is covered by the timestamp sudo_keepalive primed at the start.
-if [ "$(getent passwd "$USER" | cut -d: -f7)" != "$(command -v zsh)" ]; then
-    log "Setting Zsh as the default shell..."
-    sudo chsh -s "$(command -v zsh)" "$USER"
-else
-    log "Zsh is already the default shell."
-fi
+set_login_shell() {
+    need zsh
+    if [ "$(getent passwd "$USER" | cut -d: -f7)" != "$(command -v zsh)" ]; then
+        log "Setting Zsh as the default shell..."
+        sudo chsh -s "$(command -v zsh)" "$USER"
+    else
+        log "Zsh is already the default shell."
+    fi
+}
+attempt "Zsh as the default shell" set_login_shell
 
 # The plugins go under Oh My Zsh's custom directory, resolved through
 # ZSH_CUSTOM the way setup-01-devtools.sh places the completions and
@@ -311,50 +355,44 @@ fi
 # cloned here.
 ZSH_CUSTOM_PLUGINS="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins"
 
-# Install Zsh autosuggestions
-if [ ! -d "$ZSH_CUSTOM_PLUGINS/zsh-autosuggestions" ]; then
-    log "Installing Zsh autosuggestions..."
-    git clone https://github.com/zsh-users/zsh-autosuggestions "$ZSH_CUSTOM_PLUGINS/zsh-autosuggestions"
-else
-    log "Zsh autosuggestions already installed. Skipping."
-fi
-
-# Install Zsh syntax highlighting
-if [ ! -d "$ZSH_CUSTOM_PLUGINS/zsh-syntax-highlighting" ]; then
-    log "Installing Zsh syntax highlighting..."
-    git clone https://github.com/zsh-users/zsh-syntax-highlighting.git "$ZSH_CUSTOM_PLUGINS/zsh-syntax-highlighting"
-else
-    log "Zsh syntax highlighting already installed. Skipping."
-fi
-
-# Install fzf-tab
-if [ ! -d "$ZSH_CUSTOM_PLUGINS/fzf-tab" ]; then
-    log "Installing fzf-tab..."
-    git clone https://github.com/Aloxaf/fzf-tab "$ZSH_CUSTOM_PLUGINS/fzf-tab"
-else
-    log "fzf-tab already installed. Skipping."
-fi
+clone_zsh_plugin() {
+    local name="$1" url="$2"
+    if [ -d "$ZSH_CUSTOM_PLUGINS/$name" ]; then
+        log "$name is already installed. Skipping."
+        return
+    fi
+    log "Installing $name..."
+    git clone "$url" "$ZSH_CUSTOM_PLUGINS/$name"
+}
+attempt "zsh-autosuggestions" clone_zsh_plugin zsh-autosuggestions https://github.com/zsh-users/zsh-autosuggestions
+attempt "zsh-syntax-highlighting" clone_zsh_plugin zsh-syntax-highlighting https://github.com/zsh-users/zsh-syntax-highlighting.git
+attempt "fzf-tab" clone_zsh_plugin fzf-tab https://github.com/Aloxaf/fzf-tab
 
 # Update .zshrc to enable plugins. fzf-tab has to come before the two others,
 # which wrap the keys it binds.
-log "Configuring Zsh plugins in .zshrc..."
-if ! grep -q "zsh-autosuggestions" ~/.zshrc; then
-    sed -i --follow-symlinks 's/plugins=(git)/plugins=(git zsh-autosuggestions zsh-syntax-highlighting)/' ~/.zshrc
-fi
-sed -i --follow-symlinks '/^plugins=(/{/fzf-tab/!s/zsh-autosuggestions/fzf-tab zsh-autosuggestions/}' ~/.zshrc
-
-# The sed only knows the stock template line, so verify the result instead of
-# trusting it: read the entries between the parentheses of the active plugins=
-# line and check each plugin is one of them. A mention in a comment does not
-# count, which is why this does not grep the whole file.
-ZSH_PLUGINS="$(sed -n 's/^plugins=(\([^)]*\)).*/\1/p' ~/.zshrc)"
-for plugin in fzf-tab zsh-autosuggestions zsh-syntax-highlighting; do
-    if [[ " $ZSH_PLUGINS " == *" $plugin "* ]]; then
-        log "$plugin is enabled in .zshrc."
-    else
-        log "Could not enable $plugin - add it to the plugins=(...) line in ~/.zshrc by hand."
+enable_zsh_plugins() {
+    need "$HOME/.zshrc"
+    log "Configuring Zsh plugins in .zshrc..."
+    if ! grep -q "zsh-autosuggestions" ~/.zshrc; then
+        sed -i --follow-symlinks 's/plugins=(git)/plugins=(git zsh-autosuggestions zsh-syntax-highlighting)/' ~/.zshrc
     fi
-done
+    sed -i --follow-symlinks '/^plugins=(/{/fzf-tab/!s/zsh-autosuggestions/fzf-tab zsh-autosuggestions/}' ~/.zshrc
+
+    # The sed only knows the stock template line, so verify the result instead
+    # of trusting it: read the entries between the parentheses of the active
+    # plugins= line and check each plugin is one of them. A mention in a
+    # comment does not count, which is why this does not grep the whole file.
+    ZSH_PLUGINS="$(sed -n 's/^plugins=(\([^)]*\)).*/\1/p' ~/.zshrc)"
+    for plugin in fzf-tab zsh-autosuggestions zsh-syntax-highlighting; do
+        if [[ " $ZSH_PLUGINS " == *" $plugin "* ]]; then
+            log "$plugin is enabled in .zshrc."
+        else
+            log "Could not enable $plugin."
+            failed "$plugin in .zshrc - add it to the plugins=(...) line by hand"
+        fi
+    done
+}
+attempt "the Zsh plugins in .zshrc" enable_zsh_plugins
 
 # -----------------------------------------------------------------------------
 # Configure fzf-tab
@@ -363,19 +401,23 @@ done
 # directory when completing cd or z. Oh My Zsh turns on zsh's own completion
 # menu, which would come up first, with a style of the same precision as the
 # one here; so these lines have to be below it. The [%d] names the groups.
-step "Configure fzf-tab"
-if grep -qF 'fzf-tab:complete' ~/.zshrc; then
-    log "fzf-tab is already configured in .zshrc."
-else
-    cat >> ~/.zshrc << 'EOF'
+configure_fzf_tab() {
+    step "Configure fzf-tab"
+    need "$HOME/.zshrc"
+    if grep -qF 'fzf-tab:complete' ~/.zshrc; then
+        log "fzf-tab is already configured in .zshrc."
+    else
+        cat >> ~/.zshrc << 'EOF'
 
 # fzf-tab: Tab completion in fzf
 zstyle ':completion:*:*:*:*:*' menu no
 zstyle ':completion:*:descriptions' format '[%d]'
 zstyle ':fzf-tab:complete:(cd|z):*' fzf-preview 'eza -1 --icons=always --color=always $realpath'
 EOF
-    log "Configured fzf-tab in .zshrc."
-fi
+        log "Configured fzf-tab in .zshrc."
+    fi
+}
+attempt "the fzf-tab settings in .zshrc" configure_fzf_tab
 
 # -----------------------------------------------------------------------------
 # Alias l, lf and ld to eza
@@ -385,35 +427,36 @@ fi
 # hyperlinks, and ISO timestamps. lf lists only files and ld only
 # directories. Appended after the Oh My Zsh block, so l overrides the alias
 # Oh My Zsh defines.
-step "Configure the shell aliases"
-log "Aliasing l, lf and ld to eza in .zshrc..."
-EZA_OPTS="--icons=always -la --color=always --hyperlink --time-style long-iso"
-EZA_ALIASES=(
-    "l=$EZA_OPTS"
-    "lf=$EZA_OPTS --only-files"
-    "ld=$EZA_OPTS --only-dirs"
-)
-for entry in "${EZA_ALIASES[@]}"; do
-    name="${entry%%=*}"
-    if ! grep -q "^alias $name=" ~/.zshrc; then
-        echo "alias $name='eza ${entry#*=}'" >> ~/.zshrc
-        log "Added $name alias to .zshrc."
-    else
-        log "$name alias already exists in .zshrc."
-    fi
-done
+add_shell_aliases() {
+    step "Configure the shell aliases"
+    need "$HOME/.zshrc"
+    log "Aliasing l, lf and ld to eza in .zshrc..."
+    EZA_OPTS="--icons=always -la --color=always --hyperlink --time-style long-iso"
+    EZA_ALIASES=(
+        "l=$EZA_OPTS"
+        "lf=$EZA_OPTS --only-files"
+        "ld=$EZA_OPTS --only-dirs"
+    )
+    for entry in "${EZA_ALIASES[@]}"; do
+        name="${entry%%=*}"
+        if ! grep -q "^alias $name=" ~/.zshrc; then
+            echo "alias $name='eza ${entry#*=}'" >> ~/.zshrc
+            log "Added $name alias to .zshrc."
+        else
+            log "$name alias already exists in .zshrc."
+        fi
+    done
 
-# -----------------------------------------------------------------------------
-# Alias cls to clear
-# -----------------------------------------------------------------------------
-# Muscle memory from the Windows command line.
-log "Aliasing cls to clear in .zshrc..."
-if ! grep -q "^alias cls=" ~/.zshrc; then
-    echo "alias cls='clear'" >> ~/.zshrc
-    log "Added cls alias to .zshrc."
-else
-    log "cls alias already exists in .zshrc."
-fi
+    # cls: muscle memory from the Windows command line.
+    log "Aliasing cls to clear in .zshrc..."
+    if ! grep -q "^alias cls=" ~/.zshrc; then
+        echo "alias cls='clear'" >> ~/.zshrc
+        log "Added cls alias to .zshrc."
+    else
+        log "cls alias already exists in .zshrc."
+    fi
+}
+attempt "the aliases in .zshrc" add_shell_aliases
 
 # -----------------------------------------------------------------------------
 # Configure the fzf key bindings
@@ -431,21 +474,24 @@ fi
 # means .gitignore is respected and .git is skipped, and the previews use bat
 # and eza. All three are installed above; fd and bat are reached through the
 # shims further down, which is why nothing here calls fdfind or batcat.
-step "Configure the fzf key bindings"
-log "Configuring the fzf key bindings..."
+bind_fzf_keys() {
+    step "Configure the fzf key bindings"
+    need "$HOME/.zshrc"
+    need fzf
+    log "Configuring the fzf key bindings..."
 
-# "fzf --zsh" prints the integration; it exists from fzf 0.48 on. Checked
-# rather than assumed, because a .zshrc line calling a flag the local fzf does
-# not know would print an error on every single shell start.
-if ! fzf --zsh > /dev/null 2>&1; then
-    log "  This fzf does not support 'fzf --zsh' - skipping the key bindings."
-elif grep -qxF 'source <(fzf --zsh)' ~/.zshrc; then
-    log "  The fzf key bindings are already in .zshrc."
-else
-    # A quoted heredoc, not the line-by-line loop used elsewhere in this
-    # script: these lines nest single inside double quotes, which survives
-    # verbatim here and would need escaping anywhere else.
-    cat >> ~/.zshrc << 'EOF'
+    # "fzf --zsh" prints the integration; it exists from fzf 0.48 on. Checked
+    # rather than assumed, because a .zshrc line calling a flag the local fzf
+    # does not know would print an error on every single shell start.
+    if ! fzf --zsh > /dev/null 2>&1; then
+        log "  This fzf does not support 'fzf --zsh' - skipping the key bindings."
+    elif grep -qxF 'source <(fzf --zsh)' ~/.zshrc; then
+        log "  The fzf key bindings are already in .zshrc."
+    else
+        # A quoted heredoc, not the line-by-line loop used elsewhere in this
+        # script: these lines nest single inside double quotes, which survives
+        # verbatim here and would need escaping anywhere else.
+        cat >> ~/.zshrc << 'EOF'
 
 # fzf: Ctrl-T inserts a file path, Alt-C changes directory. Ctrl-R belongs to
 # atuin, bound below this line.
@@ -456,8 +502,10 @@ export FZF_ALT_C_COMMAND='fd --type d --hidden --exclude .git'
 export FZF_ALT_C_OPTS="--preview 'eza --icons=always -la --color=always {}'"
 source <(fzf --zsh)
 EOF
-    log "  Added the fzf key bindings to .zshrc."
-fi
+        log "  Added the fzf key bindings to .zshrc."
+    fi
+}
+attempt "the fzf key bindings" bind_fzf_keys
 
 # -----------------------------------------------------------------------------
 # Configure atuin as the Ctrl-R shell history
@@ -470,20 +518,23 @@ fi
 #
 # Sync is opt-in and stays off unless "atuin register" is run - nothing here
 # contacts a server, and the database never leaves the machine.
-step "Configure atuin as the Ctrl-R shell history"
-log "Configuring atuin..."
+configure_atuin() {
+    step "Configure atuin as the Ctrl-R shell history"
+    need "$HOME/.zshrc"
+    need atuin
+    log "Configuring atuin..."
 
-# The config is only written when there is none, so later hand edits survive a
-# re-run. history_filter is the reason not to skip it: sooner or later there is
-# a credential on the command line, and a filtered command is never recorded in
-# the first place. The patterns cover the ways that is done with curl, gh,
-# claude and most others: in a header, in a variable set before the command or
-# exported, and as an option. atuin itself also knows the look of the tokens
-# of GitHub, AWS and some more.
-ATUIN_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/atuin"
-if [ ! -f "$ATUIN_CONFIG_DIR/config.toml" ]; then
-    mkdir -p "$ATUIN_CONFIG_DIR"
-    cat > "$ATUIN_CONFIG_DIR/config.toml" << 'EOF'
+    # The config is only written when there is none, so later hand edits
+    # survive a re-run. history_filter is the reason not to skip it: sooner or
+    # later there is a credential on the command line, and a filtered command
+    # is never recorded in the first place. The patterns cover the ways that is
+    # done with curl, gh, claude and most others: in a header, in a variable
+    # set before the command or exported, and as an option. atuin itself also
+    # knows the look of the tokens of GitHub, AWS and some more.
+    ATUIN_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/atuin"
+    if [ ! -f "$ATUIN_CONFIG_DIR/config.toml" ]; then
+        mkdir -p "$ATUIN_CONFIG_DIR"
+        cat > "$ATUIN_CONFIG_DIR/config.toml" << 'EOF'
 # Search below the prompt rather than taking over the screen.
 inline_height = 20
 style = "compact"
@@ -499,58 +550,62 @@ history_filter = [
   '(?i)\s--?(with-)?(token|password|secret|api-key)\b',
 ]
 EOF
-    log "  Wrote $ATUIN_CONFIG_DIR/config.toml."
-else
-    log "  $ATUIN_CONFIG_DIR/config.toml already exists. Keeping it."
-fi
+        log "  Wrote $ATUIN_CONFIG_DIR/config.toml."
+    else
+        log "  $ATUIN_CONFIG_DIR/config.toml already exists. Keeping it."
+    fi
 
-# Imported before the shell integration is in place, so the existing history is
-# already searchable the first time Ctrl-R is pressed. Only on the first run:
-# an import is not idempotent, so running it again would duplicate every entry.
-# "atuin import auto" is deliberately not used - it picks the importer from
-# $SHELL, which is whatever shell this script was started from, and the chsh
-# above has just made that stale.
-if [ ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/atuin/history.db" ]; then
-    for shell_name in zsh bash; do
-        if [ -s "$HOME/.${shell_name}_history" ]; then
-            log "  Importing the $shell_name history..."
-            atuin import "$shell_name" || log "  Could not import it - run 'atuin import $shell_name' by hand."
-        fi
-    done
-else
-    log "  The atuin database already exists - not importing again."
-fi
+    # Imported before the shell integration is in place, so the existing
+    # history is already searchable the first time Ctrl-R is pressed. Only on
+    # the first run: an import is not idempotent, so running it again would
+    # duplicate every entry. "atuin import auto" is deliberately not used - it
+    # picks the importer from $SHELL, which is whatever shell this script was
+    # started from, and the chsh above has just made that stale.
+    if [ ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/atuin/history.db" ]; then
+        for shell_name in zsh bash; do
+            if [ -s "$HOME/.${shell_name}_history" ]; then
+                log "  Importing the $shell_name history..."
+                atuin import "$shell_name" || log "  Could not import it - run 'atuin import $shell_name' by hand."
+            fi
+        done
+    else
+        log "  The atuin database already exists - not importing again."
+    fi
 
-# Appended after the Oh My Zsh block for the same reason the eza aliases are:
-# the init binds Ctrl-R, and anything Oh My Zsh binds has to be in place first.
-#
-# --disable-up-arrow keeps the arrow key on plain "previous command" and leaves
-# atuin on Ctrl-R alone. Drop the flag to have the arrow open atuin too,
-# filtered to the current directory.
-#
-# The line has to come AFTER the fzf block, whose "fzf --zsh" also binds
-# Ctrl-R - see the fzf section. On a .zshrc from before that block existed
-# the atuin line is already there and the block has just been appended below
-# it, so the line is moved: deleted where it is and appended again at the end.
-# shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
-ATUIN_INIT='eval "$(atuin init zsh --disable-up-arrow)"'
-# The line numbers are empty when a line is absent; the || true keeps the
-# grep's exit status 1 from stopping the script.
-ATUIN_LINE="$(grep -nxF "$ATUIN_INIT" ~/.zshrc | cut -d: -f1 | tail -1 || true)"
-FZF_LINE="$(grep -nxF 'source <(fzf --zsh)' ~/.zshrc | cut -d: -f1 | tail -1 || true)"
-if [ -z "$ATUIN_LINE" ]; then
-    echo "$ATUIN_INIT" >> ~/.zshrc
-    log "  Added the atuin init to .zshrc."
-elif [ -n "$FZF_LINE" ] && [ "$ATUIN_LINE" -lt "$FZF_LINE" ]; then
-    grep -vxF "$ATUIN_INIT" ~/.zshrc > ~/.zshrc.setup-00
-    echo "$ATUIN_INIT" >> ~/.zshrc.setup-00
-    mv ~/.zshrc.setup-00 ~/.zshrc
-    log "  Moved the atuin init below the fzf key bindings in .zshrc."
-else
-    log "  The atuin init is already in .zshrc."
-fi
+    # Appended after the Oh My Zsh block for the same reason the eza aliases
+    # are: the init binds Ctrl-R, and anything Oh My Zsh binds has to be in
+    # place first.
+    #
+    # --disable-up-arrow keeps the arrow key on plain "previous command" and
+    # leaves atuin on Ctrl-R alone. Drop the flag to have the arrow open atuin
+    # too, filtered to the current directory.
+    #
+    # The line has to come AFTER the fzf block, whose "fzf --zsh" also binds
+    # Ctrl-R - see the fzf section. On a .zshrc from before that block existed
+    # the atuin line is already there and the block has just been appended
+    # below it, so the line is moved: deleted where it is and appended again at
+    # the end.
+    # shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
+    ATUIN_INIT='eval "$(atuin init zsh --disable-up-arrow)"'
+    # The line numbers are empty when a line is absent; the || true keeps the
+    # grep's exit status 1 from stopping the script.
+    ATUIN_LINE="$(grep -nxF "$ATUIN_INIT" ~/.zshrc | cut -d: -f1 | tail -1 || true)"
+    FZF_LINE="$(grep -nxF 'source <(fzf --zsh)' ~/.zshrc | cut -d: -f1 | tail -1 || true)"
+    if [ -z "$ATUIN_LINE" ]; then
+        echo "$ATUIN_INIT" >> ~/.zshrc
+        log "  Added the atuin init to .zshrc."
+    elif [ -n "$FZF_LINE" ] && [ "$ATUIN_LINE" -lt "$FZF_LINE" ]; then
+        grep -vxF "$ATUIN_INIT" ~/.zshrc > ~/.zshrc.setup-00
+        echo "$ATUIN_INIT" >> ~/.zshrc.setup-00
+        mv ~/.zshrc.setup-00 ~/.zshrc
+        log "  Moved the atuin init below the fzf key bindings in .zshrc."
+    else
+        log "  The atuin init is already in .zshrc."
+    fi
 
-atuin --version
+    atuin --version
+}
+attempt "atuin" configure_atuin
 
 # -----------------------------------------------------------------------------
 # Configure zoxide as the z directory jumper
@@ -564,19 +619,24 @@ atuin --version
 # Appended after the Oh My Zsh block like the entries above, and for one extra
 # reason: the init defines completions, and compinit - which oh-my-zsh.sh runs
 # - has to have gone first for them to register.
-step "Configure zoxide as the z directory jumper"
-log "Configuring zoxide..."
+configure_zoxide() {
+    step "Configure zoxide as the z directory jumper"
+    need "$HOME/.zshrc"
+    need zoxide
+    log "Configuring zoxide..."
 
-# shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
-ZOXIDE_INIT='eval "$(zoxide init zsh)"'
-if ! grep -qxF "$ZOXIDE_INIT" ~/.zshrc; then
-    echo "$ZOXIDE_INIT" >> ~/.zshrc
-    log "  Added the zoxide init to .zshrc."
-else
-    log "  The zoxide init is already in .zshrc."
-fi
+    # shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
+    ZOXIDE_INIT='eval "$(zoxide init zsh)"'
+    if ! grep -qxF "$ZOXIDE_INIT" ~/.zshrc; then
+        echo "$ZOXIDE_INIT" >> ~/.zshrc
+        log "  Added the zoxide init to .zshrc."
+    else
+        log "  The zoxide init is already in .zshrc."
+    fi
 
-zoxide --version
+    zoxide --version
+}
+attempt "zoxide" configure_zoxide
 
 # -----------------------------------------------------------------------------
 # Hook direnv into the shell
@@ -595,19 +655,24 @@ zoxide --version
 #
 # direnv announces every load and unload on stderr, which gets noisy when z is
 # how one moves around. Add DIRENV_LOG_FORMAT="" to .zshrc to silence it.
-step "Hook direnv into the shell"
-log "Hooking direnv into the shell..."
+hook_direnv() {
+    step "Hook direnv into the shell"
+    need "$HOME/.zshrc"
+    need direnv
+    log "Hooking direnv into the shell..."
 
-# shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
-DIRENV_HOOK='eval "$(direnv hook zsh)"'
-if ! grep -qxF "$DIRENV_HOOK" ~/.zshrc; then
-    echo "$DIRENV_HOOK" >> ~/.zshrc
-    log "  Added the direnv hook to .zshrc."
-else
-    log "  The direnv hook is already in .zshrc."
-fi
+    # shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
+    DIRENV_HOOK='eval "$(direnv hook zsh)"'
+    if ! grep -qxF "$DIRENV_HOOK" ~/.zshrc; then
+        echo "$DIRENV_HOOK" >> ~/.zshrc
+        log "  Added the direnv hook to .zshrc."
+    else
+        log "  The direnv hook is already in .zshrc."
+    fi
 
-direnv --version
+    direnv --version
+}
+attempt "direnv" hook_direnv
 
 # -----------------------------------------------------------------------------
 # Install Nerd Fonts
@@ -624,28 +689,24 @@ direnv --version
 #   (installed above) in the editors, for one.
 step "Install Nerd Fonts"
 NERD_FONTS_RELEASE="https://github.com/ryanoasis/nerd-fonts/releases/latest/download"
-tmp_dir
 
 # Each archive is removed as soon as it is unpacked rather than left to the
 # exit cleanup: this script ends in a reboot, which never runs that, and the
 # Meslo one alone is over 100 MB.
-log "Installing MesloLGM Nerd Font Mono..."
-FONT_DIR="$HOME/.local/share/fonts/MesloLGMNerdFontMono"
-mkdir -p "$FONT_DIR"
-curl -fsSL -o "$TMP_DIR/Meslo.zip" "$NERD_FONTS_RELEASE/Meslo.zip"
-unzip -oq "$TMP_DIR/Meslo.zip" 'MesloLGMNerdFontMono-*.ttf' -d "$FONT_DIR"
-rm -f "$TMP_DIR/Meslo.zip"
-
-log "Installing Nerd Font symbols..."
-FONT_DIR="$HOME/.local/share/fonts/SymbolsNerdFont"
-mkdir -p "$FONT_DIR"
-curl -fsSL -o "$TMP_DIR/NerdFontsSymbolsOnly.zip" "$NERD_FONTS_RELEASE/NerdFontsSymbolsOnly.zip"
-unzip -oq "$TMP_DIR/NerdFontsSymbolsOnly.zip" -d "$FONT_DIR"
-rm -f "$TMP_DIR/NerdFontsSymbolsOnly.zip"
-
-fc-cache -f "$HOME/.local/share/fonts" > /dev/null
-
-log "Nerd Fonts installed."
+# Called with the archive, the directory for the fonts and which files to take.
+install_nerd_font() {
+    local archive="$1" dir="$HOME/.local/share/fonts/$2"
+    shift 2
+    need unzip
+    log "Installing $archive..."
+    mkdir -p "$dir"
+    curl -fsSL -o "$TMP_DIR/$archive" "$NERD_FONTS_RELEASE/$archive"
+    unzip -oq "$TMP_DIR/$archive" "$@" -d "$dir"
+    rm -f "$TMP_DIR/$archive"
+    fc-cache -f "$HOME/.local/share/fonts" > /dev/null
+}
+attempt "MesloLGM Nerd Font Mono" install_nerd_font Meslo.zip MesloLGMNerdFontMono 'MesloLGMNerdFontMono-*.ttf'
+attempt "the Nerd Font symbols" install_nerd_font NerdFontsSymbolsOnly.zip SymbolsNerdFont
 
 # -----------------------------------------------------------------------------
 # Install the fd and bat shims
@@ -662,50 +723,58 @@ log "Nerd Fonts installed."
 # alias, so a script piping cat and a prompt running it would behave
 # differently, and that is a poor trade for six saved keystrokes.
 step "Install the fd and bat shims"
-mkdir -p "$HOME/.local/bin"
-for shim_entry in fd:fdfind bat:batcat; do
-    shim_name="${shim_entry%%:*}"
-    shim_target="${shim_entry#*:}"
-    if [ -e "$HOME/.local/bin/$shim_name" ]; then
-        log "$shim_name shim already present. Skipping."
-        continue
+link_shim() {
+    local name="$1" target="$2"
+    if [ -e "$HOME/.local/bin/$name" ]; then
+        log "$name shim already present. Skipping."
+        return
     fi
-    log "Linking $shim_target as $shim_name in ~/.local/bin..."
-    ln -s "$(command -v "$shim_target")" "$HOME/.local/bin/$shim_name"
-done
+    need "$target"
+    log "Linking $target as $name in ~/.local/bin..."
+    mkdir -p "$HOME/.local/bin"
+    ln -s "$(command -v "$target")" "$HOME/.local/bin/$name"
+}
+attempt "the fd command" link_shim fd fdfind
+attempt "the bat command" link_shim bat batcat
 
 # Matched as the exact line: the Oh My Zsh template already mentions
 # $HOME/.local/bin in a commented-out example, which a looser grep would take
 # for the real thing. setup-01-devtools.sh relies on this entry for everything
 # it puts in ~/.local/bin (nvim, orca-ide, uv, ruff, claude, herdr), and
 # setup-06-configs.sh for the file-picker.
-# shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
-if ! grep -qxF 'export PATH="$HOME/.local/bin:$PATH"' ~/.zshrc; then
-    echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
-fi
-export PATH="$HOME/.local/bin:$PATH"
+add_local_bin_to_path() {
+    need "$HOME/.zshrc"
+    # shellcheck disable=SC2016 # written to .zshrc verbatim, expands there
+    if ! grep -qxF 'export PATH="$HOME/.local/bin:$PATH"' ~/.zshrc; then
+        echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+    fi
+}
+attempt "the PATH entry for .local/bin in .zshrc" add_local_bin_to_path
 
 # -----------------------------------------------------------------------------
 # Show man pages with bat
 # -----------------------------------------------------------------------------
 # man hands its output to the program in MANPAGER. bat colours the headings and
 # options; it understands the bold and underline that man itself puts in.
-step "Show man pages with bat"
-if ! grep -qxF "export MANPAGER='bat -plman'" ~/.zshrc; then
-    echo "export MANPAGER='bat -plman'" >> ~/.zshrc
-    log "Set bat as the viewer for man pages in .zshrc."
-else
-    log "bat is already the viewer for man pages in .zshrc."
-fi
+show_man_with_bat() {
+    step "Show man pages with bat"
+    need "$HOME/.zshrc"
+    if ! grep -qxF "export MANPAGER='bat -plman'" ~/.zshrc; then
+        echo "export MANPAGER='bat -plman'" >> ~/.zshrc
+        log "Set bat as the viewer for man pages in .zshrc."
+    else
+        log "bat is already the viewer for man pages in .zshrc."
+    fi
+}
+attempt "man pages in bat" show_man_with_bat
 
 # -----------------------------------------------------------------------------
 # Download the tldr pages
 # -----------------------------------------------------------------------------
 # tldr (tealdeer, from the package list above) comes without its pages and only
-# prints an error until they are there. update-all.sh keeps them current. Not
-# worth stopping the setup for: without them only tldr does not work.
+# prints an error until they are there. update-all.sh keeps them current.
 step "Download the tldr pages"
-tldr --update || log "Could not download them. To do it later: tldr --update"
+attempt "the tldr pages - tldr --update" tldr --update
 
 # -----------------------------------------------------------------------------
 # Install the VMware guest tools or the hardware drivers
@@ -715,25 +784,28 @@ tldr --update || log "Could not download them. To do it later: tldr --update"
 # window and shares the clipboard with the host. ubuntu-drivers (an Ubuntu-only
 # tool) only makes sense on bare metal. systemd-detect-virt exits non-zero on
 # bare metal, hence the || true.
-step "Install the VMware guest tools or the hardware drivers"
-VIRT="$(systemd-detect-virt || true)"
-case "$VIRT" in
-    vmware)
-        log "VMware virtual machine detected - installing open-vm-tools-desktop..."
-        sudo apt install -y open-vm-tools-desktop
-        ;;
-    none)
-        log "Bare metal detected - installing recommended proprietary drivers..."
-        sudo ubuntu-drivers install || log "No additional drivers were installed."
-        # btop for the graphics card - per-process GPU and VRAM use. Here
-        # rather than in the package list above because it needs a real GPU to
-        # report on: in a VM it opens on an empty screen.
-        sudo apt install -y nvtop
-        ;;
-    *)
-        log "Virtual machine detected ($VIRT). Nothing hardware-specific to install."
-        ;;
-esac
+install_drivers() {
+    step "Install the VMware guest tools or the hardware drivers"
+    VIRT="$(systemd-detect-virt || true)"
+    case "$VIRT" in
+        vmware)
+            log "VMware virtual machine detected - installing open-vm-tools-desktop..."
+            sudo apt install -y open-vm-tools-desktop
+            ;;
+        none)
+            log "Bare metal detected - installing recommended proprietary drivers..."
+            sudo ubuntu-drivers install || log "No additional drivers were installed."
+            # btop for the graphics card - per-process GPU and VRAM use. Here
+            # rather than in the package list above because it needs a real GPU
+            # to report on: in a VM it opens on an empty screen.
+            sudo apt install -y nvtop
+            ;;
+        *)
+            log "Virtual machine detected ($VIRT). Nothing hardware-specific to install."
+            ;;
+    esac
+}
+attempt "the VMware guest tools or hardware drivers" install_drivers
 
 # -----------------------------------------------------------------------------
 # Remove the Firefox snap (opt-in only)
@@ -742,24 +814,15 @@ esac
 # setup-01-devtools.sh, so the snap is redundant - but removing it deletes the
 # profile, so it only happens when explicitly requested:
 #   REMOVE_FIREFOX_SNAP=1 ./setup-00-packages.sh
-step "Remove the Firefox snap (opt-in only)"
-if [ "${REMOVE_FIREFOX_SNAP:-0}" = "1" ] && snap list firefox > /dev/null 2>&1; then
-    log "Removing the Firefox snap..."
-    sudo snap remove --purge firefox
-else
-    log "Keeping the Firefox snap (set REMOVE_FIREFOX_SNAP=1 to remove it)."
-fi
+remove_firefox() {
+    step "Remove the Firefox snap (opt-in only)"
+    if [ "${REMOVE_FIREFOX_SNAP:-0}" = "1" ] && snap list firefox > /dev/null 2>&1; then
+        log "Removing the Firefox snap..."
+        sudo snap remove --purge firefox
+    else
+        log "Keeping the Firefox snap (set REMOVE_FIREFOX_SNAP=1 to remove it)."
+    fi
+}
+attempt "removing the Firefox snap" remove_firefox
 
-setup_end
-
-# -----------------------------------------------------------------------------
-# Reboot after installation
-# -----------------------------------------------------------------------------
-# Not a question: the changes above only take effect at the next login, and
-# the next script depends on them. Enter reboots; Ctrl-C is the way out for
-# whoever wants to reboot later - the completion marker is written already.
-step "Reboot after installation"
-log "The machine has to reboot for the changes to take effect."
-read -r -p "Press Enter to reboot..."
-echo "Rebooting..."
-exec sudo /sbin/reboot
+offer_reboot
