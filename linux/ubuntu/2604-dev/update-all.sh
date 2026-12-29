@@ -513,160 +513,20 @@ update_lazyvim() {
 run_step "the LazyVim plugins" "" update_lazyvim
 
 # -----------------------------------------------------------------------------
-# Update lazygit
+# Update the tools from GitHub releases
 # -----------------------------------------------------------------------------
-# setup-01-devtools.sh installs it from its GitHub releases: it has no
-# self-update and apt knows nothing about it.
-#
-# The installed version is compared first, so a run with nothing to do costs
-# one API call instead of a 10 MB download. The match is anchored to the
-# ", version=" field because "lazygit --version" also prints "git version=".
-update_lazygit() {
-    LAZYGIT_LATEST="$(github_latest jesseduffield/lazygit)"
-    LAZYGIT_INSTALLED="$(lazygit --version | grep -Po ', version=\K[^,]*')"
+# The ones setup-01-devtools.sh installs with the same function of common.sh,
+# which leaves a current one alone. A machine set up before that script
+# installed one of them gets it here.
+for tool in lazygit lazydocker dive tree-sitter hadolint sqlcmd; do
+    run_step "$tool" "" install_github_tool "$tool"
+done
 
-    if [ "$LAZYGIT_INSTALLED" = "$LAZYGIT_LATEST" ]; then
-        log "lazygit $LAZYGIT_INSTALLED is up to date."
-    else
-        log "Updating lazygit $LAZYGIT_INSTALLED -> $LAZYGIT_LATEST..."
-        curl -fsSL -o "$TMP_DIR/lazygit.tar.gz" "https://github.com/jesseduffield/lazygit/releases/download/v${LAZYGIT_LATEST}/lazygit_${LAZYGIT_LATEST}_Linux_x86_64.tar.gz"
-        tar -C "$TMP_DIR" -xzf "$TMP_DIR/lazygit.tar.gz" lazygit
-        sudo install -m 0755 "$TMP_DIR/lazygit" /usr/local/bin/lazygit
-        lazygit --version
-    fi
-}
-run_step "lazygit" "" update_lazygit
-
-# -----------------------------------------------------------------------------
-# Update lazydocker
-# -----------------------------------------------------------------------------
-# Installed by setup-01-devtools.sh from its GitHub releases, and updated the
-# same way as lazygit above. "lazydocker --version" prints "Version: x.y.z"
-# on its first line.
-update_lazydocker() {
-    LAZYDOCKER_LATEST="$(github_latest jesseduffield/lazydocker)"
-    LAZYDOCKER_INSTALLED="$(lazydocker --version | grep -Po '^Version: \K.*')"
-
-    if [ "$LAZYDOCKER_INSTALLED" = "$LAZYDOCKER_LATEST" ]; then
-        log "lazydocker $LAZYDOCKER_INSTALLED is up to date."
-    else
-        log "Updating lazydocker $LAZYDOCKER_INSTALLED -> $LAZYDOCKER_LATEST..."
-        curl -fsSL -o "$TMP_DIR/lazydocker.tar.gz" "https://github.com/jesseduffield/lazydocker/releases/download/v${LAZYDOCKER_LATEST}/lazydocker_${LAZYDOCKER_LATEST}_Linux_x86_64.tar.gz"
-        tar -C "$TMP_DIR" -xzf "$TMP_DIR/lazydocker.tar.gz" lazydocker
-        sudo install -m 0755 "$TMP_DIR/lazydocker" /usr/local/bin/lazydocker
-        lazydocker --version | head -1
-    fi
-}
-run_step "lazydocker" "" update_lazydocker
-
-# -----------------------------------------------------------------------------
-# Update dive
-# -----------------------------------------------------------------------------
-# Installed by setup-01-devtools.sh from its GitHub releases, and updated the
-# same way as the two above. "dive --version" prints "dive 0.13.1".
-update_dive() {
-    DIVE_LATEST="$(github_latest wagoodman/dive)"
-    DIVE_INSTALLED="$(dive --version | grep -Po '^dive \K.*')"
-
-    if [ "$DIVE_INSTALLED" = "$DIVE_LATEST" ]; then
-        log "dive $DIVE_INSTALLED is up to date."
-    else
-        log "Updating dive $DIVE_INSTALLED -> $DIVE_LATEST..."
-        curl -fsSL -o "$TMP_DIR/dive.tar.gz" "https://github.com/wagoodman/dive/releases/download/v${DIVE_LATEST}/dive_${DIVE_LATEST}_linux_amd64.tar.gz"
-        tar -C "$TMP_DIR" -xzf "$TMP_DIR/dive.tar.gz" dive
-        sudo install -m 0755 "$TMP_DIR/dive" /usr/local/bin/dive
-        dive --version
-    fi
-}
-run_step "dive" "" update_dive
-
-# -----------------------------------------------------------------------------
-# Update yq
-# -----------------------------------------------------------------------------
-# Installed by setup-01-devtools.sh from its GitHub releases, and updated the
-# same way as the three above. "yq --version" prints the project URL before
-# the version, hence the anchored match rather than a bare field.
 update_yq() {
-    YQ_LATEST="$(github_latest mikefarah/yq)"
-    YQ_INSTALLED="$(yq --version | grep -Po 'version v\K.*')"
-
-    if [ "$YQ_INSTALLED" = "$YQ_LATEST" ]; then
-        log "yq $YQ_INSTALLED is up to date."
-    else
-        log "Updating yq $YQ_INSTALLED -> $YQ_LATEST..."
-        curl -fsSL -o "$TMP_DIR/yq" "https://github.com/mikefarah/yq/releases/download/v${YQ_LATEST}/yq_linux_amd64"
-        sudo install -m 0755 "$TMP_DIR/yq" /usr/local/bin/yq
-        yq --version
-    fi
+    install_github_tool yq
     write_completion yq yq shell-completion zsh
 }
 run_step "yq" "" update_yq
-
-# -----------------------------------------------------------------------------
-# Update the tree-sitter CLI
-# -----------------------------------------------------------------------------
-# Installed by setup-01-devtools.sh from its GitHub releases, and updated the
-# same way as the four above. "tree-sitter --version" prints the commit after
-# the version. Asked by its full path: a machine set up before that script
-# installed it has the older one from the archive, or none, and gets this one.
-update_tree_sitter() {
-    TREE_SITTER_LATEST="$(github_latest tree-sitter/tree-sitter)"
-    TREE_SITTER_INSTALLED="$(/usr/local/bin/tree-sitter --version 2> /dev/null | awk '{ print $2 }' || true)"
-
-    if [ "$TREE_SITTER_INSTALLED" = "$TREE_SITTER_LATEST" ]; then
-        log "tree-sitter $TREE_SITTER_INSTALLED is up to date."
-    else
-        log "Updating tree-sitter ${TREE_SITTER_INSTALLED:-(not installed)} -> $TREE_SITTER_LATEST..."
-        curl -fsSL -o "$TMP_DIR/tree-sitter.gz" "https://github.com/tree-sitter/tree-sitter/releases/download/v${TREE_SITTER_LATEST}/tree-sitter-linux-x64.gz"
-        gunzip -f "$TMP_DIR/tree-sitter.gz"
-        sudo install -m 0755 "$TMP_DIR/tree-sitter" /usr/local/bin/tree-sitter
-        /usr/local/bin/tree-sitter --version
-    fi
-}
-run_step "the tree-sitter CLI" "" update_tree_sitter
-
-# -----------------------------------------------------------------------------
-# Update hadolint
-# -----------------------------------------------------------------------------
-# Installed by setup-01-devtools.sh from its GitHub releases, and updated the
-# same way as the five above. "hadolint --version" ends in the version. A
-# machine set up before that script installed it gets it here.
-update_hadolint() {
-    HADOLINT_LATEST="$(github_latest hadolint/hadolint)"
-    HADOLINT_INSTALLED="$(hadolint --version 2> /dev/null | awk '{ print $NF }' || true)"
-
-    if [ "$HADOLINT_INSTALLED" = "$HADOLINT_LATEST" ]; then
-        log "hadolint $HADOLINT_INSTALLED is up to date."
-    else
-        log "Updating hadolint ${HADOLINT_INSTALLED:-(not installed)} -> $HADOLINT_LATEST..."
-        curl -fsSL -o "$TMP_DIR/hadolint" "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_LATEST}/hadolint-linux-x86_64"
-        sudo install -m 0755 "$TMP_DIR/hadolint" /usr/local/bin/hadolint
-        hadolint --version
-    fi
-}
-run_step "hadolint" "" update_hadolint
-
-# -----------------------------------------------------------------------------
-# Update sqlcmd
-# -----------------------------------------------------------------------------
-# Installed by setup-01-devtools.sh from its GitHub releases, and updated the
-# same way as the six above. "sqlcmd --version" prints "Version: x.y.z" among
-# other lines. A machine set up before that script installed it gets it here.
-update_sqlcmd() {
-    SQLCMD_LATEST="$(github_latest microsoft/go-sqlcmd)"
-    SQLCMD_INSTALLED="$(sqlcmd --version 2> /dev/null | grep -Po '[Vv]ersion:? v?\K[0-9][0-9.]*' | head -1 || true)"
-
-    if [ "$SQLCMD_INSTALLED" = "$SQLCMD_LATEST" ]; then
-        log "sqlcmd $SQLCMD_INSTALLED is up to date."
-    else
-        log "Updating sqlcmd ${SQLCMD_INSTALLED:-(not installed)} -> $SQLCMD_LATEST..."
-        curl -fsSL -o "$TMP_DIR/sqlcmd.tar.bz2" "https://github.com/microsoft/go-sqlcmd/releases/download/v${SQLCMD_LATEST}/sqlcmd-linux-amd64.tar.bz2"
-        tar -C "$TMP_DIR" -xjf "$TMP_DIR/sqlcmd.tar.bz2" sqlcmd
-        sudo install -m 0755 "$TMP_DIR/sqlcmd" /usr/local/bin/sqlcmd
-        sqlcmd --version
-    fi
-}
-run_step "sqlcmd" "" update_sqlcmd
 
 # -----------------------------------------------------------------------------
 # Update the Docker images

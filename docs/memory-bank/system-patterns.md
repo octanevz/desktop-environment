@@ -25,7 +25,7 @@ linux/debian/        the Debian scripts
 - **Setup and update share code.** What both `setup-01-devtools.sh` and `update-all.sh` do is a function in `common.sh`.
 - **Header and comments:** each script starts with a list of its tasks; each section has a comment that explains why, then `step "…"`.
 - **`.zshrc` lines** are added only if the exact line is missing.
-- **Tools from GitHub releases** go to `/usr/local/bin`, always in their latest version.
+- **Tools from GitHub releases** go to `/usr/local/bin`, always in their latest version, through `install_github_tool` in `common.sh`.
 - **Commands run from `/`** where a tool would otherwise read the settings of the current project.
 - **Failed updates are never swallowed:** `update-all.sh` runs each step with `run_step`, in a subshell with `set -e` on, never under `if` or `||`. What fails is listed at the end; a step reports a part that failed without ending it with `failed`. `apt update` always runs with `--error-on=any`.
 - **Optional parts** ask first; a no completes the script as well. Without a terminal, the answer is no.

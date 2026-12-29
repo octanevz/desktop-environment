@@ -16,6 +16,8 @@
 #   builds and clean-tmp.sh cleans up
 # - ask_yes_no and ask_docker_images: ask a yes/no question
 # - github_latest: prints the version of a repository's latest release
+# - install_github_tool: installs or updates one of the command line tools that
+#   come as a single binary from GitHub
 # - repair_aliases: corrects the aliases after the clone was moved
 # - install_nvm, allow_npm_scripts, install_node, install_dotnet and
 #   install_orca: the steps those same two scripts share
@@ -262,6 +264,54 @@ github_latest() {
     fi
     url="${url##*/}"
     printf '%s\n' "${url#v}"
+}
+
+# Installs the latest release of one of the tools below into /usr/local/bin, or
+# moves the one there to it. Called with the tool's name. Every one of them is
+# a single binary, on its own or in an archive, that neither apt nor the tool
+# itself keeps current. %s in the file name stands for the version.
+#
+# A tool that is current is left alone, so a run with nothing to do downloads
+# nothing. The installed version is the first number with a dot in what
+# --version prints, which holds for all of them: lazygit names Git's version
+# too, but after its own. One that is missing or does not start has none and is
+# installed again. Asked by the full path, because another copy, such as an
+# older one from the archive, may come first on PATH or be the only one.
+install_github_tool() {
+    local name="$1" target="/usr/local/bin/$1" repo asset latest installed
+    case "$name" in
+        lazygit) repo=jesseduffield/lazygit asset=lazygit_%s_Linux_x86_64.tar.gz ;;
+        lazydocker) repo=jesseduffield/lazydocker asset=lazydocker_%s_Linux_x86_64.tar.gz ;;
+        dive) repo=wagoodman/dive asset=dive_%s_linux_amd64.tar.gz ;;
+        yq) repo=mikefarah/yq asset=yq_linux_amd64 ;;
+        tree-sitter) repo=tree-sitter/tree-sitter asset=tree-sitter-linux-x64.gz ;;
+        hadolint) repo=hadolint/hadolint asset=hadolint-linux-x86_64 ;;
+        sqlcmd) repo=microsoft/go-sqlcmd asset=sqlcmd-linux-amd64.tar.bz2 ;;
+        *)
+            echo "install_github_tool does not know $name." >&2
+            return 1
+            ;;
+    esac
+    latest="$(github_latest "$repo")"
+    installed="$("$target" --version 2> /dev/null | grep -Eo '[0-9]+(\.[0-9]+)+' | sed -n 1p || true)"
+    if [ "$installed" = "$latest" ]; then
+        log "$name $installed is up to date."
+        return
+    fi
+
+    log "Installing $name $latest (installed: ${installed:-none})..."
+    asset="${asset//%s/$latest}"
+    curl -fsSL -o "$TMP_DIR/$asset" "https://github.com/$repo/releases/download/v$latest/$asset"
+    mkdir -p "$TMP_DIR/github-tool"
+    case "$asset" in
+        *.tar.*) tar -C "$TMP_DIR/github-tool" -xf "$TMP_DIR/$asset" "$name" ;;
+        *.gz) gunzip -c "$TMP_DIR/$asset" > "$TMP_DIR/github-tool/$name" ;;
+        *) cp "$TMP_DIR/$asset" "$TMP_DIR/github-tool/$name" ;;
+    esac
+    sudo install -m 0755 "$TMP_DIR/github-tool/$name" "$target"
+    rm -rf "$TMP_DIR/github-tool" "${TMP_DIR:?}/$asset"
+    # Ends the caller when the new one does not start.
+    "$target" --version > /dev/null
 }
 
 # Installs the latest nvm release into NVM_DIR, or moves the one there to it;
