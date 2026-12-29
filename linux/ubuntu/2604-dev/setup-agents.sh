@@ -7,6 +7,8 @@ set -euo pipefail
 # - Installs the Claude Code plugins from the official marketplace
 # - Adds the octanevz marketplace and installs codex-debate from it
 # - Installs agent skills for Claude Code, Codex and OpenCode at once
+# - Installs the herdr integrations of the three, so that herdr reopens their
+#   conversations after a restart
 #
 # Not part of the numbered sequence: it can be run at any time after
 # setup-01-devtools.sh (Claude Code, the Codex CLI and the language servers
@@ -162,4 +164,21 @@ for source in "${SKILL_SOURCES[@]}"; do
     npx -y skills add "$repo" -g -y "${AGENT_ARGS[@]}" "${SKILL_ARGS[@]}"
 done
 
-log "Claude Code plugins and agent skills installed successfully!"
+# -----------------------------------------------------------------------------
+# Install the herdr integrations
+# -----------------------------------------------------------------------------
+# After a restart herdr brings its panes back, and with these also the agents
+# in them, each with the conversation it had. An integration is a small hook
+# the agent runs to tell herdr which conversation is open; it is added to the
+# agent's settings, next to what is there. Installing one again replaces it,
+# and update-all.sh renews them together with herdr.
+#
+# herdr wants the settings directory of the agent to exist. Claude Code and
+# Codex create theirs at the login checked above, OpenCode at its first start.
+step "Install the herdr integrations"
+mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+for agent in claude codex opencode; do
+    herdr integration install "$agent"
+done
+
+log "Claude Code plugins, agent skills and herdr integrations installed successfully!"

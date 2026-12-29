@@ -8,6 +8,7 @@ Branch `octanevz/ubuntu`. Fitting the Ubuntu setup to development in containers,
 
 ## Recent Changes
 
+- **herdr instead of tmux** (2026-12-29): tmux and its plugins are gone; `setup-agents.sh` installs the herdr integrations, which reopen agent conversations after a restart.
 - **`clean-tmp`** (2026-12-28): new script and alias that frees disk space; asks about the Docker build cache.
 - **VM without heavy toolchains** (2026-12-27): only the latest .NET SDK, no Rust or blockchain tools. Neovim keeps highlighting and crate versions for Rust, and turns the rest on where `rust-analyzer` exists.
 - **Cheatsheet** (2026-12-27): Blockchain tab (key `0`) and two Rust groups, for use in containers.

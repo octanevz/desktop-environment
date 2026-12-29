@@ -254,7 +254,7 @@ set_config diff.renames copies
 # leaves in; it is what makes a conflict readable without opening a merge tool.
 set_config merge.conflictstyle zdiff3
 
-# Dates in the ISO form the eza aliases and the tmux status line already use.
+# Dates in the ISO form the eza aliases already use.
 set_config log.date iso
 set_config column.ui auto
 

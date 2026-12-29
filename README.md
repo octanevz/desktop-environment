@@ -25,7 +25,7 @@ Different folks, different needs. These scripts install the tools one developer 
 | | Ubuntu 26.04 LTS | Debian 13 (Trixie) |
 |---|---|---|
 | **Shell** | Zsh with Oh My Zsh, `atuin`, `fzf`, `zoxide`, `direnv` and many terminal tools | Zsh with Oh My Zsh |
-| **Terminal** | Alacritty, tmux, herdr | The one Debian ships |
+| **Terminal** | Alacritty, herdr | The one Debian ships |
 | **Editors** | Neovim with LazyVim, Visual Studio Code, JetBrains Toolbox | Visual Studio Code, JetBrains Toolbox (optional) |
 | **Containers** | Docker with Compose, `lazydocker`, `dive`, `hadolint` | Docker with Compose |
 | **Docker images** (optional) | Jupyter, PyTorch, PostgreSQL | Jupyter, PyTorch, PostgreSQL |

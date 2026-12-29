@@ -134,8 +134,8 @@ The comments at the top of each script describe in detail what it does and why.
 | `setup-03-alacritty.sh` | Builds Alacritty in a container and installs it |
 | `setup-04-lazyvim.sh` | LazyVim with its plugins, language servers, linters, formatters and debuggers |
 | `setup-05-gnome-extensions.sh` | The Caffeine and Tiling Shell extensions with their settings |
-| `setup-06-configs.sh` | Deploys `config/`: tmux, Alacritty, herdr, GNOME settings and the dock |
+| `setup-06-configs.sh` | Deploys `config/`: Alacritty, herdr, GNOME settings and the dock |
 | `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS; asks whether to log in to GitHub |
 | `setup-08-azure.sh` | Asks whether to log in to Azure |
-| `setup-agents.sh` | Plugins and skills for Claude Code, Codex and OpenCode; can be repeated at any time |
+| `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode; can be repeated at any time |
 | `update-sys.sh`, `update-all.sh`, `clean-tmp.sh` | See [Updating](updating.md) |

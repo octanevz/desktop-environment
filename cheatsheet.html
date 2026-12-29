@@ -32,7 +32,7 @@
     --c-shell:  #16a34a;
     --c-docker: #0284c7;
     --c-git:    #dc2626;
-    --c-tmux:   #0d9488;
+    --c-herdr:  #0d9488;
     --c-nvim:   #7c3aed;
     --c-gnome:  #ea580c;
     --c-agents: #db2777;
@@ -65,7 +65,7 @@
     --c-shell:  #4d7c0f;
     --c-docker: #0369a1;
     --c-git:    #b91c1c;
-    --c-tmux:   #047857;
+    --c-herdr:  #047857;
     --c-nvim:   #6d28d9;
     --c-gnome:  #c2410c;
     --c-agents: #be185d;
@@ -98,7 +98,7 @@
     --c-shell:  #0f766e;
     --c-docker: #1d4ed8;
     --c-git:    #be123c;
-    --c-tmux:   #0e7490;
+    --c-herdr:  #0e7490;
     --c-nvim:   #6d28d9;
     --c-gnome:  #c2410c;
     --c-agents: #a21caf;
@@ -131,7 +131,7 @@
     --c-shell:  #4ade80;
     --c-docker: #38bdf8;
     --c-git:    #f87171;
-    --c-tmux:   #2dd4bf;
+    --c-herdr:  #2dd4bf;
     --c-nvim:   #a78bfa;
     --c-gnome:  #fb923c;
     --c-agents: #f472b6;
@@ -164,7 +164,7 @@
     --c-shell:  #859900;
     --c-docker: #268bd2;
     --c-git:    #dc322f;
-    --c-tmux:   #2aa198;
+    --c-herdr:  #2aa198;
     --c-nvim:   #6c71c4;
     --c-gnome:  #cb4b16;
     --c-agents: #d33682;
@@ -197,7 +197,7 @@
     --c-shell:  #3fb950;
     --c-docker: #58a6ff;
     --c-git:    #f85149;
-    --c-tmux:   #2ea7e0;
+    --c-herdr:  #2ea7e0;
     --c-nvim:   #bc8cff;
     --c-gnome:  #db6d28;
     --c-agents: #db61a2;
@@ -230,7 +230,7 @@
     --c-shell:  #9ece6a;
     --c-docker: #7aa2f7;
     --c-git:    #f7768e;
-    --c-tmux:   #73daca;
+    --c-herdr:  #73daca;
     --c-nvim:   #bb9af7;
     --c-gnome:  #ff9e64;
     --c-agents: #c574dd;
@@ -263,7 +263,7 @@
     --c-shell:  #006400;
     --c-docker: #00008b;
     --c-git:    #b20000;
-    --c-tmux:   #006666;
+    --c-herdr:  #006666;
     --c-nvim:   #5c00a3;
     --c-gnome:  #b35200;
     --c-agents: #a3005c;
@@ -296,7 +296,7 @@
     --c-shell:  #6b8e23;
     --c-docker: #2c5777;
     --c-git:    #a0431f;
-    --c-tmux:   #4a7c5a;
+    --c-herdr:  #4a7c5a;
     --c-nvim:   #6e3a8a;
     --c-gnome:  #b8651b;
     --c-agents: #9e3870;
@@ -330,7 +330,7 @@
     --c-shell:  #1f2937;
     --c-docker: #1f2937;
     --c-git:    #1f2937;
-    --c-tmux:   #1f2937;
+    --c-herdr:  #1f2937;
     --c-nvim:   #1f2937;
     --c-gnome:  #1f2937;
     --c-agents: #1f2937;
@@ -639,7 +639,7 @@
    sample: lines starting with "$ " get a prompt, "#" starts a comment;
            nothing but "# " lines is shown as plain text
 
-   The tmux, herdr, Neovim and GNOME keys are those of the configuration in
+   The herdr, Neovim and GNOME keys are those of the configuration in
    linux/ubuntu/2604-dev - change them here when they change there.
    ===================================================================== */
 
@@ -666,7 +666,7 @@ const data = [
         ['Test the SSH key for GitHub', '`ssh -T git@github.com`'],
         ['Claude Code / Codex', '`claude auth login` · `codex login`'],
         ['Copilot, inside Neovim', '`:Copilot auth`'],
-        ['Agent plugins and skills, after the logins', '`./setup-agents.sh`'],
+        ['Agent plugins, skills and herdr integrations, after the logins', '`./setup-agents.sh`'],
       ]},
       { title: 'Rerunning a script', label: 'setup-NN', rows: [
         ['Run a completed script again', '`--force`', '$ ./setup-06-configs.sh --force\n# deploys config/ again and backs up what it replaces'],
@@ -676,7 +676,6 @@ const data = [
       { title: 'Where the settings are', label: 'files', rows: [
         ['Shell', '`~/.zshrc`'],
         ['Alacritty', '`~/.config/alacritty/alacritty.toml`'],
-        ['tmux', '`~/.tmux.conf`'],
         ['herdr', '`~/.config/herdr/config.toml`'],
         ['Neovim', '`~/.config/nvim/lua/`'],
         ['atuin (shell history)', '`~/.config/atuin/config.toml`'],
@@ -814,61 +813,12 @@ const data = [
     ],
   },
 
-  /* ===================== TMUX & HERDR ===================== */
+  /* ===================== HERDR ===================== */
   {
-    id: 'tmux', label: 'tmux · herdr',
-    note: '<strong>Prefix</strong><kbd>Ctrl</kbd>+<kbd>Space</kbd> in both. Press it, let go, then press the next key. Press it twice to send it to the program inside, such as Neovim.',
+    id: 'herdr', label: 'herdr',
+    note: '<strong>Prefix</strong><kbd>Ctrl</kbd>+<kbd>Space</kbd>. Press it, let go, then press the next key. Press it twice to send it to the program inside, such as Neovim.',
     groups: [
-      { title: 'tmux: Sessions', label: 'saved automatically', rows: [
-        ['New named session', '`tmux new -s work`'],
-        ['Attach: last / by name', '`tmux a` · `tmux a -t work`'],
-        ['List sessions', '`tmux ls`'],
-        ['Detach', 'prefix d'],
-        ['Choose a session', 'prefix s'],
-        ['Rename the session', 'prefix $'],
-        ['Save / restore by hand', 'prefix Ctrl+S · Ctrl+R', '# continuum saves every 15 minutes and restores on start'],
-        ['End one session', '`tmux kill-session -t work`'],
-      ]},
-      { title: 'tmux: Windows', label: 'tabs', rows: [
-        ['New (same directory)', 'prefix c'],
-        ['Next / previous', 'prefix n · p'],
-        ['Go to number', 'prefix 0 … 9'],
-        ['Choose from a list / find by text', 'prefix w · f'],
-        ['Rename / close', 'prefix , · &'],
-        ['Move left / right', 'prefix < · >'],
-      ]},
-      { title: 'tmux: Panes', label: 'splits', rows: [
-        ['Split: side by side / stacked', 'prefix | · -'],
-        ['… over the full height / width', 'prefix \\ · _'],
-        ['Move between panes', 'prefix h · j · k · l'],
-        ['Next pane / last pane', 'prefix Tab · ;'],
-        ['Resize (repeatable)', 'prefix H · J · K · L'],
-        ['Zoom on and off', 'prefix z'],
-        ['Close', 'prefix x'],
-        ['Pane into its own window', 'prefix !'],
-        ['Swap with previous / next', 'prefix { · }'],
-        ['Cycle the layouts', 'prefix Space'],
-        ['Type into all panes, on and off', '`:setw synchronize-panes`', '# prefix : opens the prompt for it'],
-      ]},
-      { title: 'tmux: Copy and scroll', label: 'vi keys', rows: [
-        ['Copy with the mouse', '(drag)'],
-        ['Scroll / enter copy mode', 'PageUp · prefix ['],
-        ['Search back / forward', '? · /'],
-        ['Select, then copy to the clipboard', 'Space · y'],
-        ['Select a block', 'v'],
-        ['Copy and paste at the prompt', 'Y'],
-        ['Leave copy mode', 'q'],
-        ['Paste', 'prefix ]'],
-        ['Copy the command line / directory', 'prefix y · Y'],
-      ]},
-      { title: 'tmux: Extras', label: 'this setup', rows: [
-        ['Pick a file, insert its path', 'prefix Ctrl+F'],
-        ['Reload the configuration', 'prefix r'],
-        ['Install / update plugins', 'prefix I · U'],
-        ['All key bindings', 'prefix ?'],
-        ['Command prompt', 'prefix :'],
-      ]},
-      { title: 'herdr: Workspaces', label: 'for coding agents', rows: [
+      { title: 'Workspaces', label: 'for coding agents', rows: [
         ['Start or attach', '`herdr`'],
         ['Named session', '`herdr --session work`'],
         ['Detach', 'prefix q'],
@@ -878,7 +828,7 @@ const data = [
         ['Show or hide the sidebar', 'prefix b'],
         ['Open what a notification is about', 'prefix o'],
       ]},
-      { title: 'herdr: Tabs and panes', label: 'mostly as in tmux', rows: [
+      { title: 'Tabs and panes', label: 'splits', rows: [
         ['New tab / close tab', 'prefix c · X'],
         ['Next / previous / by number', 'prefix n · p · 1 … 9'],
         ['Split: side by side / stacked', 'prefix | · -'],
@@ -1301,7 +1251,7 @@ const data = [
         ['Paste an image', 'Ctrl+V'],
         ['Write the prompt in Neovim', 'Ctrl+G'],
         ['Show all details', 'Ctrl+O'],
-        ['Send a command to the background', 'Ctrl+B', '# inside tmux: press it twice'],
+        ['Send a command to the background', 'Ctrl+B'],
         ['Task list', 'Ctrl+T'],
         ['Put a draft aside and get it back', 'Ctrl+S'],
         ['Search earlier prompts', 'Ctrl+R'],

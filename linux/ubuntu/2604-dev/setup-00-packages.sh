@@ -17,7 +17,6 @@ set -euo pipefail
 #   symbols and friends)
 # - Installs MesloLGM Nerd Font Mono, the terminal font
 # - Shims fdfind as fd and batcat as bat in ~/.local/bin
-# - Installs Tmux Plugin Manager
 # - Installs the VMware guest tools for the desktop (open-vm-tools-desktop)
 #   in a VMware virtual machine, or the proprietary drivers on bare metal
 # - Removes the Firefox snap, only when asked to with REMOVE_FIREFOX_SNAP=1
@@ -147,7 +146,6 @@ sudo apt install -y \
     shfmt \
     sqlite3 \
     tealdeer \
-    tmux \
     tree \
     ubuntu-drivers-common \
     unzip \
@@ -424,9 +422,8 @@ fi
 # atuin (installed above) replaces the Ctrl-R history search with a search over
 # a SQLite database that also records the working directory, the exit code and
 # the duration of every command. The database matters beyond the extra columns:
-# ~/.zsh_history is one file that every shell appends to, so parallel tmux
-# panes overwrite each other's history, and a pane brought back by
-# tmux-resurrect starts out with none of it. atuin has neither problem.
+# ~/.zsh_history is one file that every shell appends to, so parallel herdr
+# panes overwrite each other's history. atuin does not have that problem.
 #
 # Sync is opt-in and stays off unless "atuin register" is run - nothing here
 # contacts a server, and the database never leaves the machine.
@@ -640,17 +637,6 @@ if ! grep -qxF 'export PATH="$HOME/.local/bin:$PATH"' ~/.zshrc; then
     echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 fi
 export PATH="$HOME/.local/bin:$PATH"
-
-# -----------------------------------------------------------------------------
-# Install Tmux Plugin Manager
-# -----------------------------------------------------------------------------
-step "Install Tmux Plugin Manager"
-if [ ! -d "$HOME/.tmux/plugins/tpm" ]; then
-    log "Installing Tmux Plugin Manager..."
-    git clone https://github.com/tmux-plugins/tpm "$HOME/.tmux/plugins/tpm"
-else
-    log "Tmux Plugin Manager already installed. Skipping."
-fi
 
 # -----------------------------------------------------------------------------
 # Install the VMware guest tools or the hardware drivers

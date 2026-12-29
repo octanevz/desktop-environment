@@ -24,7 +24,7 @@ split_horizontal = "prefix+minus"
 copy_mode        = "prefix+["
 zoom             = "prefix+z"
 
-# Fuzzy file picker, the same binding tmux uses (prefix+C-f).
+# Fuzzy file picker.
 [[keys.command]]
 key = "prefix+ctrl+f"
 type = "popup"

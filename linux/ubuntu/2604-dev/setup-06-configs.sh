@@ -3,20 +3,19 @@ set -euo pipefail
 
 # =============================================================================
 # This script performs the following tasks:
-# - Installs the tmux configuration and its plugins
 # - Installs the Alacritty configuration and the theme it imports
 # - Installs the herdr configuration
-# - Installs the file-picker helper both multiplexers bind
+# - Installs the file-picker helper herdr binds
 # - Makes Alacritty the default terminal (Ctrl+Alt+T, "Open in Terminal")
 # - Applies the GNOME desktop settings from config/dconf/gnome-settings.ini
 # - Pins the installed applications to the GNOME dock
 # - Logs out, on Enter, so the shell loads the extensions of setup-05
 #
-# Run this AFTER setup-00-packages.sh (tmux, Tmux Plugin Manager, fzf, fd,
-# git), setup-01-devtools.sh (herdr) and setup-03-alacritty.sh (Alacritty,
-# whose configuration and default-terminal entry are deployed here) - an
-# order the completion markers enforce anyway. The Alacritty checks below
-# are for a binary or desktop entry removed since, not for a script skipped.
+# Run this AFTER setup-00-packages.sh (fzf, fd, git), setup-01-devtools.sh
+# (herdr) and setup-03-alacritty.sh (Alacritty, whose configuration and
+# default-terminal entry are deployed here) - an order the completion markers
+# enforce anyway. The Alacritty checks below are for a binary or desktop entry
+# removed since, not for a script skipped.
 #
 # Nothing is ever overwritten in place: every file that already exists is
 # copied to <name>.bak-<timestamp> before the new one is written, and the
@@ -25,9 +24,9 @@ set -euo pipefail
 # "dconf load /" can put back.
 #
 # The script records itself as complete only when nothing was left undone:
-# a step that could not reach dconf - over SSH, say - or a plugin fetch that
-# failed prints what to do by hand and leaves the marker unwritten, so the
-# next plain run retries it without --force. This is the same rule
+# a step that could not reach dconf - over SSH, say - or a herdr configuration
+# that herdr rejects prints what to do by hand and leaves the marker unwritten,
+# so the next plain run retries it without --force. This is the same rule
 # setup-07-git.sh applies to a login that did not go through.
 #
 # To capture your own desktop settings, change them in Settings or Tweaks
@@ -105,37 +104,12 @@ setup_invalidate
 # -----------------------------------------------------------------------------
 # Install the file picker
 # -----------------------------------------------------------------------------
-# Both tmux and herdr bind this, so it goes in first. It needs fzf and fd,
-# which setup-00-packages.sh installs.
+# herdr binds this, so it goes in first. It needs fzf and fd, which
+# setup-00-packages.sh installs.
 step "Install the file picker"
 log "Installing the file picker..."
 install_config "$CONFIG_DIR/bin/file-picker" "$HOME/.local/bin/file-picker"
 chmod +x "$HOME/.local/bin/file-picker"
-
-# -----------------------------------------------------------------------------
-# Install the tmux configuration
-# -----------------------------------------------------------------------------
-step "Install the tmux configuration"
-log "Installing the tmux configuration..."
-install_config "$CONFIG_DIR/tmux.conf" "$HOME/.tmux.conf"
-
-# TPM is cloned by setup-00-packages.sh, but it only fetches the plugins the
-# configuration declares. install_plugins is TPM's own non-interactive entry
-# point and is safe to re-run - it skips what is already cloned.
-TPM_INSTALL="$HOME/.tmux/plugins/tpm/bin/install_plugins"
-if [ -x "$TPM_INSTALL" ]; then
-    log "Installing the tmux plugins..."
-    if "$TPM_INSTALL" > /dev/null 2>&1; then
-        log "  tmux plugins installed."
-    else
-        log "  TPM reported a problem - press prefix + I inside tmux to retry."
-        INCOMPLETE+=("the tmux plugins - press prefix + I inside tmux, or re-run this script")
-    fi
-else
-    log "  Tmux Plugin Manager is not installed - run setup-00-packages.sh,"
-    log "  then press prefix + I inside tmux."
-    INCOMPLETE+=("the tmux plugins - Tmux Plugin Manager is missing; re-run setup-00-packages.sh --force")
-fi
 
 # -----------------------------------------------------------------------------
 # Install the Alacritty configuration
@@ -205,13 +179,11 @@ fi
 # Install the herdr configuration
 # -----------------------------------------------------------------------------
 # This is a complete config.toml rather than a merge: it carries the settings
-# herdr writes itself (onboarding, theme, ui) plus a [keys] section that maps
-# herdr onto the same keys as tmux.conf. An existing file is backed up, so
-# anything changed on this machine is recoverable from the backup.
+# herdr writes itself (onboarding, theme, ui) plus a [keys] section. An
+# existing file is backed up, so anything changed on this machine is
+# recoverable from the backup.
 #
-# Two of the bindings deliberately differ from tmux, because herdr rejects the
-# tokens tmux uses: | is written shift+backslash, and copy mode is prefix+[
-# rather than PageUp, which herdr has no key name for.
+# | is written shift+backslash in it, because herdr rejects the character.
 step "Install the herdr configuration"
 log "Installing the herdr configuration..."
 install_config "$CONFIG_DIR/herdr/config.toml" "$CONFIG_HOME/herdr/config.toml"
@@ -419,7 +391,6 @@ fi
 # Verify the installation
 # -----------------------------------------------------------------------------
 log "Configuration files installed successfully!"
-log "Reload tmux with: tmux source-file ~/.tmux.conf"
 log "Alacritty and herdr pick their configuration up on the next start."
 log "The GNOME settings are applied at once; the running desktop picks them up."
 

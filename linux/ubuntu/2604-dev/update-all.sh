@@ -14,9 +14,9 @@ set -euo pipefail
 # - Updates csharp-ls
 # - Updates Claude Code and its plugins
 # - Updates the agent skills
-# - Updates herdr and Orca ADE
-# - Updates the Oh My Zsh custom plugins, Tmux Plugin Manager and the tmux
-#   plugins, and the Alacritty themes - the git clones the setup scripts make
+# - Updates herdr with its agent integrations, and Orca ADE
+# - Updates the Oh My Zsh custom plugins and the Alacritty themes - the git
+#   clones the setup scripts make
 # - Updates the LazyVim plugins, and the language servers, linters, formatters
 #   and debuggers Neovim uses
 # - Updates lazygit, lazydocker, dive, yq, the tree-sitter CLI, hadolint and
@@ -121,14 +121,14 @@ write_completion() {
 # Pull one git clone
 # -----------------------------------------------------------------------------
 # The setup scripts clone a few things straight from GitHub - the Oh My Zsh
-# custom plugins, Tmux Plugin Manager, the Alacritty themes - which nothing
-# else updates. Each is fast-forwarded here and reported as unchanged or as
-# the commit range it moved by. Called with a name for the log and the clone's
-# directory; a directory that is not a clone is reported, not an error, since
-# it means the setup script that makes it has not run. Always called as a
-# plain statement, never under if or ||: that would switch set -e off inside
-# the function, and a failed pull would then read as "up to date". A failed
-# pull stops the script, as the git commands elsewhere here do.
+# custom plugins, the Alacritty themes - which nothing else updates. Each is
+# fast-forwarded here and reported as unchanged or as the commit range it moved
+# by. Called with a name for the log and the clone's directory; a directory
+# that is not a clone is reported, not an error, since it means the setup
+# script that makes it has not run. Always called as a plain statement, never
+# under if or ||: that would switch set -e off inside the function, and a
+# failed pull would then read as "up to date". A failed pull stops the script,
+# as the git commands elsewhere here do.
 pull_clone() {
     local name=$1 dir=$2 before after
     if [ ! -d "$dir/.git" ]; then
@@ -393,11 +393,22 @@ npx -y skills update -g -y
 # -----------------------------------------------------------------------------
 # Update herdr
 # -----------------------------------------------------------------------------
-# A fast static-binary swap through its own updater.
+# A fast static-binary swap through its own updater. The integrations
+# setup-agents.sh installs are files the binary carries, so a new version can
+# bring new ones; installing one again replaces it. Only those already there
+# are renewed, and one that fails is reported rather than ending the script.
 step "Update herdr"
 log "Updating herdr..."
 herdr update
 write_completion herdr herdr completion zsh
+
+log "Updating the herdr agent integrations..."
+HERDR_INTEGRATIONS="$(herdr integration status | awk -F: '!/: not installed/ { print $1 }')"
+while IFS= read -r agent; do
+    [ -n "$agent" ] || continue
+    herdr integration install "$agent" < /dev/null ||
+        log "  Could not update the integration for $agent."
+done <<< "$HERDR_INTEGRATIONS"
 
 # -----------------------------------------------------------------------------
 # Update Orca ADE
@@ -423,22 +434,6 @@ step "Update the Oh My Zsh custom plugins"
 for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
     pull_clone "$plugin" "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/$plugin"
 done
-
-# -----------------------------------------------------------------------------
-# Update Tmux Plugin Manager and the tmux plugins
-# -----------------------------------------------------------------------------
-# setup-00-packages.sh clones TPM and setup-06-configs.sh has it fetch the
-# plugins tmux.conf declares; apt knows neither. TPM itself is a plain clone
-# and is pulled like the Zsh plugins above; update_plugins is TPM's own
-# non-interactive updater for the plugins - what prefix + U does inside tmux
-# - and the counterpart of the install_plugins setup-06-configs.sh runs.
-step "Update Tmux Plugin Manager and the tmux plugins"
-TPM_DIR="$HOME/.tmux/plugins/tpm"
-pull_clone "Tmux Plugin Manager" "$TPM_DIR"
-if [ -x "$TPM_DIR/bin/update_plugins" ]; then
-    log "Updating the tmux plugins..."
-    "$TPM_DIR/bin/update_plugins" all
-fi
 
 # -----------------------------------------------------------------------------
 # Update the Alacritty themes

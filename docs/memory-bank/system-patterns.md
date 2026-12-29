@@ -36,6 +36,7 @@ linux/debian/        the Debian scripts
 - **Neovim adapts to what is there:** `config/nvim/languages.lua` turns the Rust language server, debugger and tests on only where `rust-analyzer` is installed. The same configuration can therefore be used in a container.
 - **Mason tools are installed headlessly** by `config/nvim/mason-sync.lua`, because LazyVim does so only in an interactive session.
 - **`csharp-ls` instead of OmniSharp**, the same server Claude Code uses.
+- **herdr is the only terminal multiplexer** (2026-12-29): it does what tmux did here and knows the agents. Two tools for one job were not worth it.
 - **Docker images are asked for once** in `setup-02-docker-images.sh` and once in `update-all.sh`.
 - **Docker logs** are limited in size.
 - **`clean-tmp` removes only what can be downloaded or built again**, through each tool's own command, and skips what is in use. `systemd-tmpfiles` cleans `/tmp` by age, because running programs keep files there. Images and volumes are never cleaned, except the volume Alacritty is built with.

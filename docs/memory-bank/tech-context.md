@@ -8,7 +8,7 @@ Technology, checks, testing and constraints. Builds on [project-brief.md](projec
 |---|---|
 | Scripts | Bash with `set -euo pipefail` |
 | Desktop | GNOME, English interface, German formats and keyboard |
-| Terminal and shell | Alacritty, tmux, herdr, Zsh with Oh My Zsh |
+| Terminal and shell | Alacritty, herdr, Zsh with Oh My Zsh |
 | Editors | Neovim with LazyVim (default editor), VS Code, JetBrains Toolbox |
 | Agents | Claude Code, Codex, OpenCode, Orca ADE |
 | Containers | Docker Engine with Compose, `lazydocker`, `dive`, `hadolint` |

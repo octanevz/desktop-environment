@@ -7,7 +7,7 @@ The setup scripts register commands that keep the system up to date. Open a new 
 | Command | What it updates |
 |---------|-----------------|
 | `update-sys` | Ubuntu packages and snaps, which includes Chrome, Visual Studio Code, Docker and the GitHub and Azure CLI |
-| `update-all` | The same, plus the dev tools, languages and agents, the shell, tmux and Neovim plugins and the tools Neovim uses. Asks at the start whether to update the Docker images too |
+| `update-all` | The same, plus the dev tools, languages and agents, the shell and Neovim plugins and the tools Neovim uses. Asks at the start whether to update the Docker images too |
 
 Three things are left out on purpose:
 

@@ -8,14 +8,12 @@ set -euo pipefail
 #   popup's working directory and absolute otherwise
 #
 # Deployed to ~/.local/bin by setup-06-configs.sh and bound to prefix+C-f by
-# both tmux.conf and the herdr config.toml. It needs fd (fdfind on Ubuntu) and
-# fzf, which setup-00-packages.sh installs.
+# the herdr config.toml. It needs fd (fdfind on Ubuntu) and fzf, which
+# setup-00-packages.sh installs.
 #
-# It works under both multiplexers because only the final send differs:
-# - tmux passes the pane id in TMUX_FILE_PICKER_TARGET (see tmux.conf)
-# - herdr passes it in HERDR_ACTIVE_PANE_ID for custom commands
-# With neither set the path is printed on stdout, so it stays usable on its
-# own and in a pipeline.
+# herdr passes the pane id in HERDR_ACTIVE_PANE_ID for custom commands. Without
+# it the path is printed on stdout, so the script stays usable on its own and
+# in a pipeline.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -94,16 +92,12 @@ esac
 # -----------------------------------------------------------------------------
 # Send the path into the calling pane
 # -----------------------------------------------------------------------------
-# tmux types it literally (-l) into the pane the binding recorded; herdr does
-# the same through its pane API. What is typed lands on a shell prompt, so
-# the path is shell-quoted first (printf %q): a space, an apostrophe or a
-# newline in the name would otherwise split the word, open a quote or submit
-# the line. A plain path is unchanged by %q, so the usual case reads as
-# before. Without a pane the raw path goes to stdout, where a pipeline wants
-# it unquoted.
-if [ -n "${TMUX_FILE_PICKER_TARGET:-}" ]; then
-    tmux send-keys -l -t "$TMUX_FILE_PICKER_TARGET" -- "$(printf '%q' "$out")"
-elif [ -n "${HERDR_ACTIVE_PANE_ID:-}" ]; then
+# herdr types it into the pane through its pane API. What is typed lands on a
+# shell prompt, so the path is shell-quoted first (printf %q): a space, an
+# apostrophe or a newline in the name would otherwise split the word, open a
+# quote or submit the line. A plain path is unchanged by %q. Without a pane the
+# raw path goes to stdout, where a pipeline wants it unquoted.
+if [ -n "${HERDR_ACTIVE_PANE_ID:-}" ]; then
     "${HERDR_BIN_PATH:-herdr}" pane send-text "$HERDR_ACTIVE_PANE_ID" "$(printf '%q' "$out")"
 else
     printf '%s\n' "$out"
