@@ -454,7 +454,7 @@ run_step "Orca ADE" "" update_orca
 # -----------------------------------------------------------------------------
 # setup-00-packages.sh clones them from GitHub. Oh My Zsh's own updater pulls
 # the framework only and leaves custom/plugins alone, so they are pulled here.
-for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+for plugin in fzf-tab zsh-autosuggestions zsh-syntax-highlighting; do
     run_step "$plugin" "" pull_clone "$plugin" "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/$plugin"
 done
 

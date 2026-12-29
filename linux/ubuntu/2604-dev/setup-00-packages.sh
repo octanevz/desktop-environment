@@ -5,7 +5,8 @@ set -euo pipefail
 # This script performs the following tasks:
 # - Updates the OS and installs required packages
 # - Sets an English UI with German date, number and paper formats
-# - Installs Oh My Zsh with autosuggestions and syntax highlighting plugins
+# - Installs Oh My Zsh with the autosuggestions, syntax highlighting and
+#   fzf-tab plugins
 # - Sets Zsh as the default shell
 # - Aliases l, lf and ld to eza
 # - Aliases cls to clear
@@ -323,24 +324,55 @@ else
     log "Zsh syntax highlighting already installed. Skipping."
 fi
 
-# Update .zshrc to enable plugins
+# Install fzf-tab
+if [ ! -d "$ZSH_CUSTOM_PLUGINS/fzf-tab" ]; then
+    log "Installing fzf-tab..."
+    git clone https://github.com/Aloxaf/fzf-tab "$ZSH_CUSTOM_PLUGINS/fzf-tab"
+else
+    log "fzf-tab already installed. Skipping."
+fi
+
+# Update .zshrc to enable plugins. fzf-tab has to come before the two others,
+# which wrap the keys it binds.
 log "Configuring Zsh plugins in .zshrc..."
 if ! grep -q "zsh-autosuggestions" ~/.zshrc; then
-    sed -i 's/plugins=(git)/plugins=(git zsh-autosuggestions zsh-syntax-highlighting)/' ~/.zshrc
+    sed -i --follow-symlinks 's/plugins=(git)/plugins=(git zsh-autosuggestions zsh-syntax-highlighting)/' ~/.zshrc
 fi
+sed -i --follow-symlinks '/^plugins=(/{/fzf-tab/!s/zsh-autosuggestions/fzf-tab zsh-autosuggestions/}' ~/.zshrc
 
 # The sed only knows the stock template line, so verify the result instead of
 # trusting it: read the entries between the parentheses of the active plugins=
 # line and check each plugin is one of them. A mention in a comment does not
 # count, which is why this does not grep the whole file.
 ZSH_PLUGINS="$(sed -n 's/^plugins=(\([^)]*\)).*/\1/p' ~/.zshrc)"
-for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+for plugin in fzf-tab zsh-autosuggestions zsh-syntax-highlighting; do
     if [[ " $ZSH_PLUGINS " == *" $plugin "* ]]; then
         log "$plugin is enabled in .zshrc."
     else
         log "Could not enable $plugin - add it to the plugins=(...) line in ~/.zshrc by hand."
     fi
 done
+
+# -----------------------------------------------------------------------------
+# Configure fzf-tab
+# -----------------------------------------------------------------------------
+# Tab completion in fzf: type to filter the suggestions, with a preview of the
+# directory when completing cd or z. Oh My Zsh turns on zsh's own completion
+# menu, which would come up first, with a style of the same precision as the
+# one here; so these lines have to be below it. The [%d] names the groups.
+step "Configure fzf-tab"
+if grep -qF 'fzf-tab:complete' ~/.zshrc; then
+    log "fzf-tab is already configured in .zshrc."
+else
+    cat >> ~/.zshrc << 'EOF'
+
+# fzf-tab: Tab completion in fzf
+zstyle ':completion:*:*:*:*:*' menu no
+zstyle ':completion:*:descriptions' format '[%d]'
+zstyle ':fzf-tab:complete:(cd|z):*' fzf-preview 'eza -1 --icons=always --color=always $realpath'
+EOF
+    log "Configured fzf-tab in .zshrc."
+fi
 
 # -----------------------------------------------------------------------------
 # Alias l, lf and ld to eza
