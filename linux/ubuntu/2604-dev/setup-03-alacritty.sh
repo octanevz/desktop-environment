@@ -193,9 +193,9 @@ log "Source tree is at $ALACRITTY_VERSION ($(git -C "$ALACRITTY_SRC" rev-parse -
 # That exit records completion. Without the marker a run that finds Alacritty
 # already at the wanted version - the state directory lost, or the binary put
 # there by hand - would leave setup-04-lazyvim.sh refusing to run. And it is
-# every installed file that is checked, not the binary alone: a run that died
-# between installing the binary and the rest would otherwise pass the version
-# check on the next run and be taken for complete.
+# every installed file that is checked, not the binary alone: one that was
+# deleted since is put back. An update that died halfway is not taken for
+# complete either, because the binary is installed last.
 #
 # "alacritty --version" prints "alacritty 0.17.0", while ALACRITTY_VERSION is
 # a tag like "v0.17.0", so the leading "v" is stripped before comparing.
@@ -206,8 +206,8 @@ if [ -x /usr/local/bin/alacritty ]; then
     INSTALLED_VERSION="$(/usr/local/bin/alacritty --version | awk '{ print $2 }')"
 fi
 
-# Everything the install steps below write, in the order they write it. The
-# terminfo is checked through infocmp, which finds it wherever tic put it.
+# Everything the install steps below write. The terminfo is checked through
+# infocmp, which finds it wherever tic put it.
 INSTALLED_FILES=(
     /usr/local/bin/alacritty
     /usr/share/pixmaps/Alacritty.svg
@@ -322,12 +322,6 @@ CONTAINER_SCRIPT
 log "Build completed successfully!"
 
 # -----------------------------------------------------------------------------
-# Install the binary
-# -----------------------------------------------------------------------------
-log "Installing Alacritty into /usr/local..."
-sudo install -m 755 "$ALACRITTY_SRC/target/release/alacritty" /usr/local/bin/alacritty
-
-# -----------------------------------------------------------------------------
 # Install the terminfo
 # -----------------------------------------------------------------------------
 log "Installing the terminfo..."
@@ -362,6 +356,15 @@ sudo install -D -m 644 "$ALACRITTY_SRC/target/man/alacritty-escapes.7.gz" /usr/l
 log "Installing the Zsh completion..."
 mkdir -p "$ZSH_COMPLETIONS"
 install -m 644 "$ALACRITTY_SRC/extra/completions/_alacritty" "$ZSH_COMPLETIONS/_alacritty"
+
+# -----------------------------------------------------------------------------
+# Install the binary
+# -----------------------------------------------------------------------------
+# Last, because the check further up goes by its version: a run that is
+# interrupted before this leaves the old one in place, and the next run does
+# the whole installation again.
+log "Installing Alacritty into /usr/local..."
+sudo install -m 755 "$ALACRITTY_SRC/target/release/alacritty" /usr/local/bin/alacritty
 
 # -----------------------------------------------------------------------------
 # Verify the installation
