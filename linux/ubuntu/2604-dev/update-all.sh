@@ -547,7 +547,11 @@ run_step "the Alacritty themes" "" pull_clone "The Alacritty themes" "$HOME/.con
 # configuration is touched, and Neovim itself is not.
 update_lazyvim() {
     NVIM_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
-    if [ -f "$NVIM_CONFIG/lazyvim.json" ]; then
+    # The file setup-04-lazyvim.sh leaves there until all plugins are in.
+    if [ -e "$NVIM_CONFIG/.setup-04-unfinished" ]; then
+        log "The LazyVim installation is unfinished - run setup-04-lazyvim.sh again."
+        failed "LazyVim, which is not completely installed - setup-04-lazyvim.sh"
+    elif [ -f "$NVIM_CONFIG/lazyvim.json" ]; then
         if [ -f "$NVIM_CONFIG/lazy-lock.json" ]; then
             mkdir -p "$STATE_DIR/lazyvim"
             cp "$NVIM_CONFIG/lazy-lock.json" "$STATE_DIR/lazyvim/lazy-lock.json.previous"

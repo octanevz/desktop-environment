@@ -39,6 +39,8 @@ set -euo pipefail
 #
 # The plugins are installed at the end by running Neovim headlessly, so the
 # first interactive start does not drop you into a cloning progress screen.
+# When one is missing afterwards, the script is not recorded as complete, and
+# the next plain run picks up there.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -136,11 +138,23 @@ nvim --version | head -1
 # that has one, so that outcome is recorded as complete. Without the marker
 # setup-05-gnome-extensions.sh would refuse to run, and the only way on would
 # be --force - which replaces the very configuration this branch preserves.
+#
+# The exception is a configuration this script put there without getting to its
+# end, which the file UNFINISHED in it tells. That one is kept as it is, with
+# whatever has been changed in it since, and only the plugins and tools are
+# installed.
+UNFINISHED=".setup-04-unfinished"
+RESUME=0
 if [ -e "$NVIM_CONFIG" ] && [ "$FORCE" != "1" ]; then
-    log "$NVIM_CONFIG already exists - leaving it untouched."
-    log "Re-run with --force to back it up and install LazyVim fresh."
-    setup_end
-    exit 0
+    if [ -e "$NVIM_CONFIG/$UNFINISHED" ]; then
+        log "Continuing the unfinished installation in $NVIM_CONFIG."
+        RESUME=1
+    else
+        log "$NVIM_CONFIG already exists - leaving it untouched."
+        log "Re-run with --force to back it up and install LazyVim fresh."
+        setup_end
+        exit 0
+    fi
 fi
 
 # Below the exit 0 for an existing configuration; the backup move just
@@ -166,21 +180,24 @@ fi
 # $NVIM_CONFIG once every edit below has gone through. Cloning straight into
 # place would leave a half-done configuration behind when a later step fails,
 # and the next plain run would take that for a configuration of yours - the
-# exit 0 above - and record the script as complete. The staging directory is
-# created next to the destination, so the rename is a rename on one
-# filesystem and cannot itself be interrupted halfway. A stage left by a run
-# that died is removed first; a run never leaves one behind on purpose.
+# exit 0 above - and record the script as complete. This and the edits are
+# functions, called further down unless a run is continued. The staging
+# directory is created next to the destination, so the rename is a rename on
+# one filesystem and cannot itself be interrupted halfway. A stage left by a
+# run that died is removed first; a run never leaves one behind on purpose.
 #
 # The .git directory is removed so the configuration becomes yours to commit
 # elsewhere, which is what the LazyVim installation instructions do.
-NVIM_CONFIG_PARENT="$(dirname "$NVIM_CONFIG")"
-mkdir -p "$NVIM_CONFIG_PARENT"
-rm -rf "$NVIM_CONFIG_PARENT"/nvim.setup-04.*
-NVIM_STAGE="$(mktemp -d "$NVIM_CONFIG_PARENT/nvim.setup-04.XXXXXX")"
+clone_starter() {
+    NVIM_CONFIG_PARENT="$(dirname "$NVIM_CONFIG")"
+    mkdir -p "$NVIM_CONFIG_PARENT"
+    rm -rf "$NVIM_CONFIG_PARENT"/nvim.setup-04.*
+    NVIM_STAGE="$(mktemp -d "$NVIM_CONFIG_PARENT/nvim.setup-04.XXXXXX")"
 
-log "Cloning the LazyVim starter into $NVIM_CONFIG..."
-git clone "$LAZYVIM_STARTER" "$NVIM_STAGE"
-rm -rf "$NVIM_STAGE/.git"
+    log "Cloning the LazyVim starter into $NVIM_CONFIG..."
+    git clone "$LAZYVIM_STARTER" "$NVIM_STAGE"
+    rm -rf "$NVIM_STAGE/.git"
+}
 
 # -----------------------------------------------------------------------------
 # Enable the LazyVim extras
@@ -226,8 +243,9 @@ rm -rf "$NVIM_STAGE/.git"
 # "lazyvim.plugins.extras.lazyvim.plugins.extras.lang.json" and the extras
 # would silently not load. 8 is the current schema version; a later LazyVim
 # simply migrates it forward.
-log "Enabling the LazyVim extras..."
-cat > "$NVIM_STAGE/lazyvim.json" << 'EOF'
+enable_extras() {
+    log "Enabling the LazyVim extras..."
+    cat > "$NVIM_STAGE/lazyvim.json" << 'EOF'
 {
   "extras": [
     "lazyvim.plugins.extras.ai.copilot",
@@ -260,8 +278,9 @@ cat > "$NVIM_STAGE/lazyvim.json" << 'EOF'
 }
 EOF
 
-log "Installing languages.lua..."
-cp "$SETUP_DIR/config/nvim/languages.lua" "$NVIM_STAGE/lua/plugins/languages.lua"
+    log "Installing languages.lua..."
+    cp "$SETUP_DIR/config/nvim/languages.lua" "$NVIM_STAGE/lua/plugins/languages.lua"
+}
 
 # -----------------------------------------------------------------------------
 # Set the default SQL dialect
@@ -283,12 +302,14 @@ fi
 # -----------------------------------------------------------------------------
 # The only option overridden here. LazyVim defaults to { "en" }, which accepts
 # both US and British spellings; this narrows it to US English.
-log "Setting spelllang to en_us..."
-cat >> "$NVIM_STAGE/lua/config/options.lua" << 'EOF'
+set_spelllang() {
+    log "Setting spelllang to en_us..."
+    cat >> "$NVIM_STAGE/lua/config/options.lua" << 'EOF'
 
 -- US English only (LazyVim defaults to { "en" }, which also accepts en_gb)
 vim.opt.spelllang = { "en_us" }
 EOF
+}
 
 # -----------------------------------------------------------------------------
 # Make lazy.nvim tolerate a slow link
@@ -306,25 +327,38 @@ EOF
 # The lines go in after the "install = { colorscheme ..." option, which is
 # checked for first so a changed starter fails loudly rather than silently
 # skipping this.
-LAZY_LUA="$NVIM_STAGE/lua/config/lazy.lua"
-if ! grep -q '^  install = { colorscheme = ' "$LAZY_LUA"; then
-    echo "The starter's lua/config/lazy.lua has changed shape - the" >&2
-    echo "install = { colorscheme line is missing, so the slow-link settings" >&2
-    echo "cannot be inserted. The staged clone is left in $NVIM_STAGE." >&2
-    exit 1
-fi
-log "Setting the git timeout and the headless concurrency in lazy.lua..."
-sed -i '/^  install = { colorscheme = /a\
+allow_slow_link() {
+    LAZY_LUA="$NVIM_STAGE/lua/config/lazy.lua"
+    if ! grep -q '^  install = { colorscheme = ' "$LAZY_LUA"; then
+        echo "The starter's lua/config/lazy.lua has changed shape - the" >&2
+        echo "install = { colorscheme line is missing, so the slow-link settings" >&2
+        echo "cannot be inserted. The staged clone is left in $NVIM_STAGE." >&2
+        exit 1
+    fi
+    log "Setting the git timeout and the headless concurrency in lazy.lua..."
+    sed -i '/^  install = { colorscheme = /a\
   -- A slow link: give each git process fifteen minutes rather than the\
   -- default two, and when headless (the sync in setup-04-lazyvim.sh) run at\
   -- most four clones at once, so each gets enough of the link to finish.\
   git = { timeout = 900 },\
   concurrency = #vim.api.nvim_list_uis() == 0 and 4 or nil,' "$LAZY_LUA"
-log "  Done."
+    log "  Done."
+}
 
-# Every edit went through: the configuration takes its place in one rename.
-mv "$NVIM_STAGE" "$NVIM_CONFIG"
-log "Installed the configuration in $NVIM_CONFIG."
+# -----------------------------------------------------------------------------
+# Put the configuration in place
+# -----------------------------------------------------------------------------
+# Once every edit went through, it takes its place in one rename - marked as
+# unfinished, because the plugins are still to come.
+if [ "$RESUME" != "1" ]; then
+    clone_starter
+    enable_extras
+    set_spelllang
+    allow_slow_link
+    echo "Removed by setup-04-lazyvim.sh once all plugins are installed." > "$NVIM_STAGE/$UNFINISHED"
+    mv "$NVIM_STAGE" "$NVIM_CONFIG"
+    log "Installed the configuration in $NVIM_CONFIG."
+fi
 
 # -----------------------------------------------------------------------------
 # Install the plugins
@@ -335,43 +369,39 @@ log "Installed the configuration in $NVIM_CONFIG."
 #
 # A clone that still hits the timeout above is retried once with
 # "Lazy! install", which only touches plugins that are not installed - on a
-# good link that pass returns at once. What is still missing after that is
-# listed by name, from lazy.nvim's own plugin state.
+# good link that pass returns at once. Neither says through its exit status
+# that a plugin failed, so config/nvim/lazy-missing.lua looks for them.
 #
 # mason logging that it aborted an installation during this sync is expected
 # and leaves nothing behind: its tools are installed in the next step. The same
 # goes for copilot.lua's build step (:Copilot auth): it cannot complete without
 # you, so it is repeated by hand on the first start.
 #
-# The output is verbose and mixes in those abort notices, so it goes to a log
-# and is only shown if the sync actually fails. A failure is not fatal: the
-# configuration is in place and ":Lazy sync" inside Neovim does the same job.
+# The output is verbose and mixes in those abort notices, so it goes to a log.
+# When a plugin is missing, the output of the retry is shown, which is only
+# about those. The script then goes on, but does not count as complete.
+#
+# When lazy.nvim itself cannot be cloned, the starter waits for a key before it
+# ends Neovim, which without a window never comes. getchar is what it waits
+# with, so that returns at once here.
+INCOMPLETE=()
+NVIM_HEADLESS=(nvim --headless --cmd "lua vim.fn.getchar = function() return 0 end")
+
 log "Installing the plugins (this takes a minute on a good link)..."
-SYNC_LOG="$(mktemp)"
-if nvim --headless "+Lazy! sync" +qa > "$SYNC_LOG" 2>&1; then
-    log "Plugin sync finished."
-    rm -f "$SYNC_LOG"
-else
-    log "The plugin sync failed - start nvim and run :Lazy sync by hand."
-    log "Output follows:"
-    cat "$SYNC_LOG"
-    rm -f "$SYNC_LOG"
-fi
+tmp_dir
+"${NVIM_HEADLESS[@]}" "+Lazy! sync" +qa > "$TMP_DIR/sync.log" 2>&1 || true
 
 log "Retrying any plugin the sync left uninstalled..."
-nvim --headless "+Lazy! install" +qa > /dev/null 2>&1 || true
+"${NVIM_HEADLESS[@]}" "+Lazy! install" +qa > "$TMP_DIR/install.log" 2>&1 || true
 
-# lazy.nvim's own view of each plugin: _.installed is what :Lazy shows as
-# installed. Printed to stderr so that Neovim's own messages, which go to
-# stdout when headless, stay out of the list.
-MISSING_PLUGINS="$(nvim --headless -c 'lua for _, p in pairs(require("lazy.core.config").plugins) do if not p._.installed then io.stderr:write(p.name .. "\n") end end' +qa 2>&1 > /dev/null || true)"
-if [ -z "$MISSING_PLUGINS" ]; then
+if MISSING_PLUGINS="$("${NVIM_HEADLESS[@]}" "+luafile $SETUP_DIR/config/nvim/lazy-missing.lua" 2>&1 > /dev/null |
+    sed -n 's/^missing: //p')"; then
     log "Plugins installed."
 else
-    log "Still not installed - start nvim and run :Lazy sync to finish:"
-    while IFS= read -r name; do
-        log "  $name"
-    done <<< "$MISSING_PLUGINS"
+    cat "$TMP_DIR/install.log"
+    echo
+    MISSING_PLUGINS="${MISSING_PLUGINS:-all, because Neovim did not start properly - see above}"
+    INCOMPLETE+=("the Neovim plugins: ${MISSING_PLUGINS//$'\n'/, }")
 fi
 
 # -----------------------------------------------------------------------------
@@ -379,16 +409,34 @@ fi
 # -----------------------------------------------------------------------------
 # Language servers, linters, formatters and debuggers, more than 25, which
 # Neovim keeps to itself through mason.nvim. Left out, they would be downloaded
-# at the first start instead, so a failure here is not fatal either. The
-# treesitter parsers do come at the first start; they take a few seconds.
+# at the first start instead, and update-all.sh installs missing ones too. So
+# one that fails does not keep this script from completing, which would hold up
+# the scripts after it. The treesitter parsers do come at the first start; they
+# take a few seconds.
 log "Installing the language servers and other tools (a few minutes)..."
-if ! nvim --headless "+luafile $SETUP_DIR/config/nvim/mason-sync.lua"; then
-    log "Not all of them could be installed - :Mason inside Neovim shows which."
+if ! "${NVIM_HEADLESS[@]}" "+luafile $SETUP_DIR/config/nvim/mason-sync.lua"; then
+    log "Not all of them could be installed - update-all tries again later, and"
+    log ":Mason inside Neovim shows which are missing."
 fi
 
 # -----------------------------------------------------------------------------
-# Verify the installation
+# Finish
 # -----------------------------------------------------------------------------
+# As in setup-05-gnome-extensions.sh: left unrecorded, the script runs again on
+# the next plain invocation and installs what is missing.
+if [ "${#INCOMPLETE[@]}" -gt 0 ]; then
+    echo >&2
+    echo "Not everything could be set up:" >&2
+    for item in "${INCOMPLETE[@]}"; do
+        echo "  - $item" >&2
+    done
+    echo >&2
+    echo "Run $0 again to retry - it is NOT recorded as complete," >&2
+    echo "so no --force is needed." >&2
+    exit 0
+fi
+
+rm -f "$NVIM_CONFIG/$UNFINISHED"
 log "LazyVim installation completed successfully!"
 log "Start nvim and run :checkhealth to confirm everything is in order,"
 log "then :Copilot auth to sign in to GitHub Copilot."
