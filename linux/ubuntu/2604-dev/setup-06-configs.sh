@@ -20,7 +20,7 @@ set -euo pipefail
 # binary or desktop entry removed since, not for a script skipped.
 #
 # Nothing is ever overwritten in place: every file that already exists is
-# copied to <name>.bak-<timestamp> before the new one is written, and the
+# kept as <name>.bak-<timestamp> before the new one is written, and the
 # script reports exactly what it backed up. The same goes for the desktop
 # settings: the previous value of every key that changes is saved to a file
 # "dconf load /" can put back.
@@ -76,6 +76,10 @@ CONFIG_DIR="$SETUP_DIR/config"
 # Backs up whatever is already there, then copies the repo's version in. An
 # identical file is left alone so that re-running does not produce a pile of
 # backups that are all the same.
+#
+# A symbolic link, to a dotfiles repository for example, is moved aside as it
+# is and replaced with a file. Copying onto it would change the file it leads
+# to.
 install_config() {
     local source=$1 target=$2
 
@@ -86,12 +90,12 @@ install_config() {
 
     mkdir -p "$(dirname "$target")"
 
-    if [ -f "$target" ]; then
+    if [ -e "$target" ] || [ -L "$target" ]; then
         if cmp -s "$source" "$target"; then
             log "  $target is already up to date."
             return
         fi
-        cp -p "$target" "$target.bak-$TIMESTAMP"
+        mv "$target" "$target.bak-$TIMESTAMP"
         log "  Backed up $target -> $target.bak-$TIMESTAMP"
     fi
 
@@ -257,7 +261,7 @@ install_config "$CONFIG_DIR/lazygit/config.yml" "$CONFIG_HOME/lazygit/config.yml
 #
 # dconf read works from the database file alone, but writing needs the dconf
 # service on the session bus, which is not there over SSH. The first failed
-# write ends the loop with the command to run inside the desktop instead.
+# write ends the loop, and the script asks to be run again on the desktop.
 step "Configure GNOME"
 GNOME_SETTINGS="$CONFIG_DIR/dconf/gnome-settings.ini"
 # Under the state directory common.sh keeps the completion markers in, like
@@ -330,12 +334,9 @@ while IFS= read -r line || [ -n "$line" ]; do
 done < "$GNOME_SETTINGS"
 
 if [ "$UNREACHABLE" = "1" ]; then
-    # The path is shell-quoted for the printed command, as the alias in
-    # setup-01-devtools.sh is: a checkout under a directory with a space
-    # would otherwise split when the line is pasted.
-    log "  Could not reach dconf. Inside a desktop session, run:"
-    log "    grep -v '^#' $(printf '%q' "$GNOME_SETTINGS") | dconf load /"
-    INCOMPLETE+=("the GNOME settings - inside a desktop session, run: grep -v '^#' $(printf '%q' "$GNOME_SETTINGS") | dconf load /")
+    # Not a "dconf load" to paste: only this script backs up the old values.
+    log "  Could not reach dconf - run this script again in a terminal on the desktop."
+    INCOMPLETE+=("the GNOME settings - run this script again in a terminal on the desktop")
 elif [ "$CHANGED" = "0" ]; then
     log "  GNOME settings are already up to date."
 else
