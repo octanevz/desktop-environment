@@ -511,8 +511,10 @@ log "Installing Node.js..."
 export NVM_DIR="$HOME/.nvm"
 mkdir -p "$NVM_DIR"
 
-# Download and install nvm
-install_nvm
+# Download and install nvm. PROFILE names the file that gets the lines loading
+# it. Left to itself, the installer goes by the login shell, which is still
+# Bash until the reboot after setup-00-packages.sh, and picks .bashrc.
+PROFILE="$HOME/.zshrc" install_nvm
 
 # in lieu of restarting the shell
 # shellcheck disable=SC1091 # created by the nvm installer just above
