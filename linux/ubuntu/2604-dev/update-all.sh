@@ -213,7 +213,8 @@ run_step "the system packages" "update-sys" "$SETUP_DIR/update-sys.sh"
 # setup-01-devtools.sh installs the SDK with dotnet-install.sh into ~/.dotnet,
 # outside apt, so the same call - common.sh's install_dotnet - is repeated
 # here. It resolves the latest .NET, so a new release is installed as soon as
-# it is out, and is a no-op for an SDK that is already there.
+# it is out, and is a no-op for an SDK that is already there. It fails unless
+# that SDK starts, and nothing is pruned then.
 #
 # The installer adds the new version next to the old ones and never removes
 # anything, so every versioned directory under ~/.dotnet is pruned: the SDKs,

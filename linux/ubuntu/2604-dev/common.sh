@@ -263,9 +263,17 @@ allow_npm_scripts() {
     npm config set allow-scripts=opencode-ai --location=user
 }
 
+# Succeeds when the SDK version $2 under the directory $1 is there and starts.
+# Its dotnet.dll is run directly, because a plain "dotnet --version" would
+# answer for whichever version is the newest.
+dotnet_works() {
+    local dll="$1/sdk/$2/dotnet.dll"
+    [ -f "$dll" ] && [ "$(DOTNET_ROOT="$1" "$1/dotnet" "$dll" --version 2> /dev/null)" = "$2" ]
+}
+
 # Installs the newest SDK of the latest .NET release into ~/.dotnet with
-# Microsoft's dotnet-install.sh; a version already there is a no-op. Which
-# release is the latest is read from Microsoft's index, so a new .NET is
+# Microsoft's dotnet-install.sh; a version already there and working is a
+# no-op. Which one that is, is read from Microsoft's index, so a new .NET is
 # picked up without an edit here. Previews do not count.
 #
 # One version is enough: projects are built in containers with the SDK they
@@ -273,23 +281,47 @@ allow_npm_scripts() {
 # new .NET early (it needs the 11 SDK from 0.29 on) and also loads projects
 # for older ones.
 #
-# --install-dir names ~/.dotnet outright, although it is the installer's
-# default: the installer takes an inherited DOTNET_INSTALL_DIR over that
-# default, and one exported for some project would send the SDK there while
-# DOTNET_ROOT and the PATH entries name ~/.dotnet.
+# The installer copies straight into its target and later takes any version
+# directory it finds for a complete one. Interrupted, it would leave a broken
+# SDK that nothing repairs, and update-all.sh would remove the working one
+# before it. So it installs into a directory of its own, and what it put there
+# is moved in only after a check, the SDK itself last: once that is there,
+# everything it needs is too. ~/.dotnet is named outright, whatever an
+# inherited DOTNET_INSTALL_DIR says, because DOTNET_ROOT and the PATH entries
+# name it.
 install_dotnet() {
-    local channel index installer
+    local root="$HOME/.dotnet" stage="$HOME/.dotnet/.new-sdk" index version installer
     index="$(curl -fsSL https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)"
-    channel="$(jq -r '
-        [."releases-index"[] | select(."support-phase" == "active" or ."support-phase" == "maintenance")
-            | ."channel-version"] | max_by(tonumber) // empty' <<< "$index")"
-    if [ -z "$channel" ]; then
+    version="$(jq -r '
+        [."releases-index"[] | select(."support-phase" == "active" or ."support-phase" == "maintenance")]
+            | max_by(."channel-version" | tonumber) | ."latest-sdk" // empty' <<< "$index")"
+    if [ -z "$version" ]; then
         echo "Could not read the current .NET version from Microsoft's release index." >&2
         return 1
     fi
+    rm -rf "$stage"
+    if dotnet_works "$root" "$version"; then
+        log "The .NET SDK $version is up to date."
+        return
+    fi
+
+    log "Installing the .NET SDK $version..."
     installer="$(curl -fsSL https://dot.net/v1/dotnet-install.sh)"
-    log "Installing the newest .NET $channel SDK..."
-    bash -s -- --channel "$channel" --install-dir "$HOME/.dotnet" <<< "$installer"
+    bash -s -- --version "$version" --install-dir "$stage" <<< "$installer"
+    if ! dotnet_works "$stage" "$version"; then
+        rm -rf "$stage"
+        echo "The .NET SDK $version does not start after its installation. What was" >&2
+        echo "installed before is unchanged." >&2
+        return 1
+    fi
+    mv "$stage/sdk/$version" "$stage/complete-sdk"
+    rm -rf "${root:?}/sdk/$version"
+    mkdir -p "$root/sdk"
+    # Not over the files in place: a running dotnet could not be written to.
+    find "$stage" -mindepth 1 -maxdepth 1 ! -name complete-sdk \
+        -exec cp -a --remove-destination -t "$root" {} +
+    mv "$stage/complete-sdk" "$root/sdk/$version"
+    rm -rf "$stage"
 }
 
 # Installs the latest Orca ADE release, or upgrades to it. Orca ships as a
