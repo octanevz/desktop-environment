@@ -10,10 +10,10 @@ Technology, checks, testing and constraints. Builds on [project-brief.md](projec
 | Desktop | GNOME, English interface, German formats and keyboard |
 | Terminal and shell | Alacritty, herdr, Zsh with Oh My Zsh |
 | Editors | Neovim with LazyVim (default editor), VS Code, JetBrains Toolbox |
-| Agents | Claude Code, Codex, OpenCode, Orca ADE |
+| Agents | Claude Code, Codex, OpenCode, Orca ADE; `bubblewrap` for the sandboxes |
 | Containers | Docker Engine with Compose, `lazydocker`, `dive`, `hadolint` |
-| On the VM for editors and agents | Node.js 26 (nvm), `uv`, latest .NET SDK |
-| Cloud and databases | GitHub CLI, Azure CLI, `sqlcmd`, `psql` |
+| On the VM for editors and agents | Node.js 26 (nvm), `uv`, latest .NET SDK, Dev Containers CLI |
+| Cloud and databases | GitHub CLI, Azure CLI, `sqlcmd`, `psql`, `pgcli` |
 
 ## Checks
 

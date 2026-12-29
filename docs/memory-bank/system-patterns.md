@@ -36,7 +36,7 @@ linux/debian/        the Debian scripts
 
 ## Key Decisions
 
-- **Development in containers** (2026-12-27): no language toolchain on the VM unless an editor or agent needs it. Node.js stays (Codex, OpenCode, language servers), `uv` stays (Ruff, nbdime), and one .NET SDK, the latest, stays for `csharp-ls`. No Rust, Solana or Ethereum tools.
+- **Development in containers** (2026-12-27): no language toolchain on the VM unless an editor or agent needs it. Node.js stays (Codex, OpenCode, language servers), `uv` stays (Ruff, nbdime, nbstripout), and one .NET SDK, the latest, stays for `csharp-ls`. No Rust, Solana or Ethereum tools.
 - **Neovim adapts to what is there:** `config/nvim/languages.lua` turns the Rust language server, debugger and tests on only where `rust-analyzer` is installed. The same configuration can therefore be used in a container.
 - **Mason tools are installed headlessly** by `config/nvim/mason-sync.lua`, because LazyVim does so only in an interactive session.
 - **`csharp-ls` instead of OmniSharp**, the same server Claude Code uses.
