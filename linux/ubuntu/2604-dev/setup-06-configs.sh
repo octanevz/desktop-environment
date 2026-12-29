@@ -121,11 +121,11 @@ log "Installing the Alacritty configuration..."
 install_config "$CONFIG_DIR/alacritty/alacritty.toml" \
     "$CONFIG_HOME/alacritty/alacritty.toml"
 
-# The configuration imports a theme from this repository, so Alacritty fails to
-# start without it. Cloned rather than vendored so themes can be switched by
-# editing the import path alone, and left tracking master rather than pinned to
-# a commit, so a --force re-run - and update-all.sh, which pulls it too -
-# picks up themes added upstream.
+# The configuration imports a theme from this repository; without it, Alacritty
+# starts in its default colours. Cloned rather than vendored so themes can be
+# switched by editing the import path alone, and left tracking master rather
+# than pinned to a commit, so a --force re-run - and update-all.sh, which pulls
+# it too - picks up themes added upstream.
 if [ -d "$ALACRITTY_THEME_DIR/.git" ]; then
     THEME_BEFORE="$(git -C "$ALACRITTY_THEME_DIR" rev-parse --short HEAD)"
     git -C "$ALACRITTY_THEME_DIR" pull --ff-only --quiet
@@ -142,11 +142,11 @@ else
     log "  Cloned at $(git -C "$ALACRITTY_THEME_DIR" rev-parse --short HEAD)."
 fi
 
-# Fail loudly rather than leaving a configuration that cannot start.
+# Alacritty skips an import it cannot find without a word on the screen, so a
+# theme that was renamed upstream is pointed out here.
 if [ ! -f "$ALACRITTY_THEME_DIR/themes/horizon_dark.toml" ]; then
-    echo "The horizon_dark theme is missing from $ALACRITTY_THEME_DIR." >&2
-    echo "alacritty.toml imports it and Alacritty will not start without it." >&2
-    exit 1
+    log "  The horizon_dark theme is missing - Alacritty uses its default colours."
+    INCOMPLETE+=("the Alacritty theme - horizon_dark is not in $ALACRITTY_THEME_DIR; name another one in config/alacritty/alacritty.toml, then re-run this script")
 fi
 
 # -----------------------------------------------------------------------------
