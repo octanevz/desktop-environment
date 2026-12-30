@@ -20,6 +20,8 @@ Run these after changing the files they cover:
 - Commit and push only when asked.
 - The repository is public: no secrets, no email addresses, no names or
   details of private projects.
+- When a change alters what a script does, update the guides, `README.md` and
+  `cheatsheet.html` that describe it in the same change.
 - When a decision, convention or open point changes, update
   `docs/project-context.md`. Keep it short: no history, no repetition of the
   guides or comments.

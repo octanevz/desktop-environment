@@ -44,7 +44,7 @@ A gap in this list is a finding.
 
 **C12, `update-sys.sh` and `update-all.sh`:** Are they fully consistent with the setup scripts? Look for tools that are missing, tools that are no longer installed, and versions, paths or options that differ between setup and update.
 
-**C13, errors and inconsistencies:** Everything the other checks do not cover: bugs, wrong assumptions about Ubuntu 26.04, steps that cannot safely be repeated, security, and comments, guides or `cheatsheet.html` that say something else than the scripts do. Run all checks from `CLAUDE.md`, also over the scripts in `config/` that do not end in `.sh`, as far as the tools know their shell. Do `test-lists.sh`, `.editorconfig` and the commit hooks cover what they should? Does Neovim support the languages named in `docs/project-context.md`, as far as it says?
+**C13, errors and inconsistencies:** Everything the other checks do not cover: bugs, wrong assumptions about Ubuntu 26.04, steps that cannot safely be repeated, security, and comments that say something else than the scripts do. Check every statement in `README.md`, `docs/` and `cheatsheet.html` against the scripts. Run all checks from `CLAUDE.md`, also over the scripts in `config/` that do not end in `.sh`, as far as the tools know their shell. Do `test-lists.sh`, `.editorconfig` and the commit hooks cover what they should? Does Neovim support the languages named in `docs/project-context.md`, as far as it says?
 
 ## Documentation
 
