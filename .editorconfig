@@ -29,9 +29,14 @@ indent_size = 4
 switch_case_indent = true
 space_redirects = true
 
-# The one shell script with no .sh extension; same style as the rest.
-[**/bin/file-picker]
+# The shell scripts with no .sh extension; same style as the rest. By folder,
+# so that a new one is covered too.
+[**/config/{bin,docker}/*]
 indent_style = space
 indent_size = 4
 switch_case_indent = true
 space_redirects = true
+
+# shfmt does not know Zsh. This makes "shfmt -d ." pass over it.
+[*.zsh]
+ignore = true
