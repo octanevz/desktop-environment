@@ -80,10 +80,7 @@ fi
 # likely - is reported with the fix, rather than as the raw error of the
 # first pull. Above setup_invalidate, since it leaves the machine untouched.
 log "Checking the prerequisites..."
-if ! command -v docker > /dev/null 2>&1; then
-    echo "Docker is not installed. Run setup-01-devtools.sh first." >&2
-    exit 1
-fi
+need_from setup-01-devtools docker
 
 if ! docker info > /dev/null 2>&1; then
     echo "Cannot talk to the Docker daemon. Make sure it is running and that" >&2

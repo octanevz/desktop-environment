@@ -42,16 +42,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
 log_run "$@"
 stop_at_failure
-sudo_keepalive
 
-# What nearly every part below needs. Everything else is tested where it is
-# used.
-for name in curl gpg jq; do
-    if ! command -v "$name" > /dev/null 2>&1; then
-        echo "$name is missing. Run setup-00-packages.sh first." >&2
-        exit 1
-    fi
-done
+# What the parts below need of the packages. What this script installs itself
+# is tested where it is used.
+need_from setup-00-packages curl docker-credential-secretservice git gpg jq
+
+# For JetBrains Toolbox, which has to be started once.
+need_desktop
+sudo_keepalive
 
 # Nothing between here and the end leaves the machine untouched - it writes an
 # apt source straight away - so the completion marker goes now.
@@ -99,8 +97,9 @@ renew_apt_keys
 
 install_docker() {
     step "Install Docker Engine and Containerd"
-    # uninstall all conflicting packages
-    for pkg in docker.io docker-doc docker-compose docker-compose-v2 podman-docker containerd runc; do sudo apt remove -y $pkg || true; done
+    # Uninstall all conflicting packages. One that is not installed is no
+    # failure for apt.
+    sudo apt remove -y docker.io docker-doc docker-compose docker-compose-v2 podman-docker containerd runc
 
     # Add Docker's official GPG key:
     install_apt_key docker.asc
@@ -159,11 +158,9 @@ limit_container_logs() {
             DAEMON_BACKUP="$DAEMON_JSON.bak-$(date +%Y%m%d%H%M%S)"
             sudo cp -p "$DAEMON_JSON" "$DAEMON_BACKUP"
             log "  Backed up $DAEMON_JSON -> $DAEMON_BACKUP"
-            # Copied over a file that exists, only the content changes.
-            sudo cp "$TMP_DIR/daemon.json" "$DAEMON_JSON"
-        else
-            sudo install -D -o root -g root -m 644 "$TMP_DIR/daemon.json" "$DAEMON_JSON"
         fi
+        sudo mkdir -p "${DAEMON_JSON%/*}"
+        replace_file --root "$DAEMON_JSON" < "$TMP_DIR/daemon.json"
         rm -f "$TMP_DIR/daemon.json"
     fi
 }
@@ -200,11 +197,9 @@ store_docker_logins() {
         log "  Backed up $config -> $backup"
     else
         install -d -m 700 "${config%/*}"
-        install -m 600 /dev/null "$config"
     fi
     jq '. + {"credsStore": "keyring"}' <<< "$content" > "$TMP_DIR/docker-config.json"
-    # Only the content changes: the file may be a link.
-    cat "$TMP_DIR/docker-config.json" > "$config"
+    replace_file "$config" 600 < "$TMP_DIR/docker-config.json"
 }
 attempt "the logins of Docker in the keyring" store_docker_logins
 
@@ -225,11 +220,12 @@ attempt "the logins of Docker in the keyring" store_docker_logins
 # A limit that is higher already is left alone. One this script has raised
 # before stays in the file, which is written as a whole.
 raise_watcher_limits() {
-    local file=/etc/sysctl.d/60-dev-workstation.conf entry key value lines=() raise=()
+    local file=/etc/sysctl.d/60-dev-workstation.conf entry key value current lines=() raise=()
     step "Raise the limits for file watchers"
     for entry in "${INOTIFY_LIMITS[@]}"; do
         IFS='|' read -r key value <<< "$entry"
-        if [ "$(sysctl -n "$key")" -lt "$value" ]; then
+        current="$(sysctl -n "$key")"
+        if [ "$current" -lt "$value" ]; then
             raise+=("$key=$value")
             lines+=("$key = $value")
         elif grep -qs "^$key = " "$file"; then
@@ -447,32 +443,48 @@ attempt "Orca ADE" install_orca_ade
 # Install JetBrains Toolbox
 # -----------------------------------------------------------------------------
 # Downloaded directly, because JetBrains has no installer of its own. An
-# installation that is there is left alone: Toolbox updates itself.
+# installation that is there is left alone: Toolbox updates itself. It is
+# complete once the link is there, which is made last. The archive only has
+# bin/ in it, so unpacking it again leaves the data of Toolbox alone.
 install_toolbox() {
-    local dir="$HOME/.local/share/JetBrains/Toolbox" release url checksum
+    local dir="$HOME/.local/share/JetBrains/Toolbox" link="$HOME/.local/bin/jetbrains-toolbox"
+    local entry="${XDG_DATA_HOME:-$HOME/.local/share}/applications/jetbrains-toolbox.desktop"
+    local release url checksum i
     step "Install JetBrains Toolbox"
-    if [ -x "$dir/bin/jetbrains-toolbox" ]; then
+    if [ -x "$dir/bin/jetbrains-toolbox" ] && [ -L "$link" ]; then
         log "JetBrains Toolbox is already installed."
     else
-        release="$(fetch 'https://data.services.jetbrains.com/products/releases?code=TBA&latest=true&type=release')"
+        release="$(fetch_text 'https://data.services.jetbrains.com/products/releases?code=TBA&latest=true&type=release')"
         read -r url checksum <<< "$(jq -r '.TBA[0].downloads.linux | "\(.link) \(.checksumLink)"' <<< "$release")"
-        checksum="$(fetch "$checksum" | cut -d' ' -f1)"
+        checksum="$(fetch_text "$checksum" | cut -d' ' -f1)"
         download "$url" "$TMP_DIR/jetbrains-toolbox.tar.gz"
         verify_checksum "$TMP_DIR/jetbrains-toolbox.tar.gz" "$checksum"
         mkdir -p "$dir" "$HOME/.local/bin"
+        rm -f "$link"
         tar -C "$dir" --strip-components=1 -xzf "$TMP_DIR/jetbrains-toolbox.tar.gz"
         rm -f "$TMP_DIR/jetbrains-toolbox.tar.gz"
-        ln -sfn "$dir/bin/jetbrains-toolbox" "$HOME/.local/bin/jetbrains-toolbox"
+        ln -sfn "$dir/bin/jetbrains-toolbox" "$link"
     fi
 
     # The first launch is what writes the .desktop file (setup-06-configs.sh
     # pins it to the dock) and the autostart entry, so it has to happen. setsid
     # puts Toolbox in its own session, -f forks so this script does not wait,
     # and the redirections cut it off the terminal - nothing is left to press
-    # Enter for.
+    # Enter for. That it started only shows in the file.
+    if [ -e "$entry" ]; then
+        return
+    fi
     log "Launching JetBrains Toolbox for its first-time setup..."
     setsid -f "$dir/bin/jetbrains-toolbox" \
-        < /dev/null > /dev/null 2>&1
+        < /dev/null > "$TMP_DIR/toolbox.log" 2>&1
+    for ((i = 0; i < 30; i++)); do
+        if [ -e "$entry" ]; then
+            return
+        fi
+        sleep 1
+    done
+    cat "$TMP_DIR/toolbox.log"
+    failed "JetBrains Toolbox, which has not written $entry after its start - $link"
 }
 attempt "JetBrains Toolbox" install_toolbox
 
@@ -581,21 +593,14 @@ set_user_path
 # devcontainer.json and runs commands in it, from a terminal or an agent; VS
 # Code uses the same file.
 #
-# As with the packages of apt, one that fails keeps npm from installing any, so
-# they are then installed one by one, to find out which. The list is in
-# lists.sh.
+# As with the packages of apt, one that fails keeps npm from installing any,
+# and npm names it. The list is in lists.sh.
 install_npm_packages() {
-    local package
     step "Install npm packages"
     need npm
     log "Installing the npm packages..."
     allow_npm_scripts
-    if npm install -g "${NPM_PACKAGES[@]}"; then
-        return
-    fi
-    for package in "${NPM_PACKAGES[@]}"; do
-        npm install -g "$package" || failed "the npm package $package"
-    done
+    npm install -g "${NPM_PACKAGES[@]}"
 }
 attempt "the npm packages" install_npm_packages
 
@@ -621,7 +626,9 @@ attempt "the npm packages" install_npm_packages
 install_uv() {
     local version
     step "Install uv"
-    if command -v uv > /dev/null 2>&1; then
+    # Started rather than looked for: one that is broken, or without its uvx,
+    # is installed again.
+    if uv --version > /dev/null 2>&1 && uvx --version > /dev/null 2>&1; then
         log "uv is already installed ($(uv --version)). Skipping the installer."
         log "Update it with: uv self update"
     else
@@ -751,7 +758,7 @@ attempt "Claude Code" install_claude_code
 # Its config lives at ~/.config/herdr/config.toml.
 install_herdr() {
     step "Install herdr"
-    if command -v herdr > /dev/null 2>&1; then
+    if herdr --version > /dev/null 2>&1; then
         log "herdr is already installed ($(herdr --version)). Skipping the installer."
         log "Update it with: herdr update"
     else

@@ -143,4 +143,4 @@ Packages from apt are signed. The scripts compare the keys of the additional pac
 | `nvm`, Alacritty | Signature of the maintainers |
 | Claude Code, herdr, `uv`, Node.js | Their installers do it |
 
-For the installer scripts of Oh My Zsh, Claude Code and herdr, the GNOME extensions, and what is cloned with Git without a signature (Zsh plugins, themes, the LazyVim starter), nothing is published to compare. They come over an encrypted connection from their publisher.
+For the installer scripts of Oh My Zsh, Claude Code and herdr, the GNOME extensions, and what is cloned with Git without a signature (Zsh plugins, themes, the LazyVim starter and the Neovim plugins), nothing is published to compare. They come over an encrypted connection from their publisher.

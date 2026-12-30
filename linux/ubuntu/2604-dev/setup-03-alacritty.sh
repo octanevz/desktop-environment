@@ -55,17 +55,14 @@ setup_begin "$@"
 log_run "$@"
 stop_at_failure
 use_local_docker
-sudo_keepalive
 
 # -----------------------------------------------------------------------------
 # Check the prerequisites
 # -----------------------------------------------------------------------------
 step "Check what Alacritty needs"
 log "Checking the prerequisites..."
-if ! command -v docker > /dev/null 2>&1; then
-    echo "Docker is not installed. Run setup-01-devtools.sh first." >&2
-    exit 1
-fi
+need_from setup-00-packages curl git gpg
+need_from setup-01-devtools docker
 
 if ! docker info > /dev/null 2>&1; then
     echo "Cannot talk to the Docker daemon. Make sure it is running and that" >&2
@@ -110,8 +107,8 @@ done
 
 if [ "${#MISSING_LIBS[@]}" -gt 0 ]; then
     echo "Missing Alacritty runtime libraries: ${MISSING_LIBS[*]}" >&2
-    echo "They are installed by setup-00-packages.sh - run that first, then" >&2
-    echo "re-run this script." >&2
+    echo "Run this first, it installs them:" >&2
+    echo "  $SETUP_DIR/setup-00-packages.sh --force" >&2
     exit 1
 fi
 
@@ -120,12 +117,9 @@ fi
 # setup-00-packages.sh all the same, because this script performs no apt
 # installs on the host at all. tic, the other helper, is in ncurses-bin, which
 # is Essential and cannot be missing.
-if ! command -v desktop-file-install > /dev/null 2>&1; then
-    echo "desktop-file-install is missing. It comes from desktop-file-utils," >&2
-    echo "installed by setup-00-packages.sh - run that first, then re-run this" >&2
-    echo "script." >&2
-    exit 1
-fi
+need_from setup-00-packages desktop-file-install
+
+sudo_keepalive
 
 # -----------------------------------------------------------------------------
 # Check out the requested revision
@@ -155,30 +149,34 @@ fi
 step "Check out Alacritty"
 ALACRITTY_REPO="https://github.com/alacritty/alacritty.git"
 
+# On its own, because a git status that fails has no output either.
+CHANGES=""
+if [ -d "$ALACRITTY_SRC/.git" ]; then
+    CHANGES="$(git -C "$ALACRITTY_SRC" status --porcelain --untracked-files=no)"
+fi
 if [ ! -d "$ALACRITTY_SRC/.git" ]; then
     log "Cloning Alacritty $ALACRITTY_VERSION into $ALACRITTY_SRC..."
-    git clone --depth 1 --branch "$ALACRITTY_VERSION" "$ALACRITTY_REPO" "$ALACRITTY_SRC"
+    clone_into "$ALACRITTY_SRC" "$ALACRITTY_REPO" --depth 1 --branch "$ALACRITTY_VERSION"
     if [ "$ALACRITTY_VERSION" != "master" ]; then
         verify_tag "$ALACRITTY_SRC" "$ALACRITTY_VERSION" chrisduerr kchibisov
     fi
-elif [ -n "$(git -C "$ALACRITTY_SRC" status --porcelain --untracked-files=no)" ]; then
+elif [ -n "$CHANGES" ]; then
     # Above setup_invalidate: nothing has been touched, so the marker of an
     # earlier run stays true. Untracked files are not counted here: the
     # checkout below is not forced, so git itself refuses to overwrite one.
     echo "$ALACRITTY_SRC has uncommitted changes, which the checkout would discard." >&2
-    echo "Commit or stash them, or set ALACRITTY_SRC to another directory." >&2
+    echo "Commit or stash them, or set ALACRITTY_SRC to another directory. If they" >&2
+    echo "are not yours, an earlier run was cut off: delete the directory then." >&2
     exit 1
 elif [ "$ALACRITTY_VERSION" = "master" ]; then
     log "Fetching master into the existing checkout at $ALACRITTY_SRC..."
     git -C "$ALACRITTY_SRC" fetch --depth 1 origin master
     git -C "$ALACRITTY_SRC" checkout --no-overwrite-ignore FETCH_HEAD
 else
-    # git fetch exits non-zero when the tag does not exist upstream, and
-    # set -e turns that into a loud failure rather than a stale rebuild.
     log "Fetching tag $ALACRITTY_VERSION into the existing checkout at $ALACRITTY_SRC..."
     if ! git -C "$ALACRITTY_SRC" fetch --depth 1 origin tag "$ALACRITTY_VERSION"; then
-        echo "Tag $ALACRITTY_VERSION does not exist in $ALACRITTY_REPO." >&2
-        echo "Check ALACRITTY_VERSION against the upstream releases." >&2
+        echo "Could not fetch the tag $ALACRITTY_VERSION from $ALACRITTY_REPO." >&2
+        echo "Either the network failed, or there is no such tag." >&2
         exit 1
     fi
     # The two maintainers who publish the releases.
@@ -208,11 +206,12 @@ log "Source tree is at $ALACRITTY_VERSION ($(git -C "$ALACRITTY_SRC" rev-parse -
 #
 # "alacritty --version" prints "alacritty 0.17.0", while ALACRITTY_VERSION is
 # a tag like "v0.17.0", so the leading "v" is stripped before comparing.
-# master has no version to compare against and is always rebuilt.
+# master has no version to compare against and is always rebuilt. One that does
+# not start, because a library is gone for example, counts as not installed.
 WANTED_VERSION="${ALACRITTY_VERSION#v}"
 INSTALLED_VERSION=""
 if [ -x /usr/local/bin/alacritty ]; then
-    INSTALLED_VERSION="$(/usr/local/bin/alacritty --version | awk '{ print $2 }')"
+    INSTALLED_VERSION="$(/usr/local/bin/alacritty --version 2> /dev/null | awk '{ print $2 }' || true)"
 fi
 
 # Everything the install steps below write. The terminfo is checked through
@@ -244,7 +243,7 @@ if [ "$FORCE" = "1" ]; then
 elif [ "$ALACRITTY_VERSION" = "master" ]; then
     log "Building master - it is unversioned, so it is always rebuilt."
 elif [ -z "$INSTALLED_VERSION" ]; then
-    log "Alacritty is not installed in /usr/local/bin yet."
+    log "There is no working Alacritty in /usr/local/bin yet."
 elif [ "$INSTALLED_VERSION" != "$WANTED_VERSION" ]; then
     log "Installed Alacritty is $INSTALLED_VERSION, want $WANTED_VERSION - rebuilding."
 elif [ "${#MISSING_FILES[@]}" -gt 0 ]; then
@@ -292,8 +291,17 @@ docker run --rm -i \
     "$BUILD_IMAGE" bash -euo pipefail -s << 'CONTAINER_SCRIPT'
 
 # Hand the build output back to the invoking user, also when the build fails:
-# it is written as root, and clean-tmp.sh could not remove it otherwise.
-trap 'chown -R "$HOST_UID:$HOST_GID" target 2> /dev/null || true' EXIT
+# it is written as root, and clean-tmp.sh could not remove it otherwise. A
+# failure of the build keeps its exit code.
+hand_back() {
+    local status=$?
+    if [ -e target ] && ! chown -R "$HOST_UID:$HOST_GID" target; then
+        echo "The build output still belongs to root." >&2
+        [ "$status" -ne 0 ] || status=1
+    fi
+    exit "$status"
+}
+trap hand_back EXIT
 
 # Build dependencies. scdoc is included because the man pages are generated
 # from extra/man/*.scd, which keeps scdoc off the host as well.
@@ -317,10 +325,12 @@ apt install -y \
 # once and reused by later runs.
 if [ ! -x /opt/rust/cargo/bin/cargo ]; then
     # What the installer at sh.rustup.rs does, but it does not compare the
-    # checksum.
+    # checksum. The options of curl are those of fetch in common.sh; without
+    # --fail-early, only the last of the two files would count.
     rustup=https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init
     mkdir /tmp/rustup
-    curl -fsSL --retry 3 --connect-timeout 20 --speed-limit 1000 --speed-time 60 \
+    curl -fsSL --fail-early --retry 3 --retry-all-errors --connect-timeout 20 \
+        --speed-limit 1000 --speed-time 60 \
         -o /tmp/rustup/rustup-init "$rustup" -o /tmp/rustup/checksum "$rustup.sha256"
     echo "$(cut -d' ' -f1 /tmp/rustup/checksum)  /tmp/rustup/rustup-init" | sha256sum -c -
     chmod +x /tmp/rustup/rustup-init

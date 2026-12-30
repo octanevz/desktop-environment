@@ -72,6 +72,8 @@ fi
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
 stop_at_failure
+need_from setup-00-packages delta git git-lfs
+need_from setup-01-devtools gh nbshow
 
 # -----------------------------------------------------------------------------
 # Set one global configuration key
@@ -257,7 +259,9 @@ show_notebook_diffs() {
     set_config diff.jupyternotebook.textconv \
         'f() { nbshow --sources --outputs "$1" 2> /dev/null || cat "$1"; }; f'
 
-    ATTRIBUTES="$(git config --global --type=path --get core.attributesFile || true)"
+    # 1 means that the key is not set. With anything else, Git may use another
+    # file than the default.
+    ATTRIBUTES="$(git config --global --type=path --get core.attributesFile)" || [ $? -eq 1 ]
     ATTRIBUTES="${ATTRIBUTES:-${XDG_CONFIG_HOME:-$HOME/.config}/git/attributes}"
     if ! grep -qsE '^[[:space:]]*\*\.ipynb[[:space:]](.*[[:space:]])?[-!]?diff(=|[[:space:]]|$)' "$ATTRIBUTES"; then
         mkdir -p "$(dirname "$ATTRIBUTES")"
@@ -338,13 +342,12 @@ log_in_to_github() {
         fi
     else
         log "Not logging in. To do it later: $0 --force"
+        return
     fi
 
-    if github_logged_in; then
-        log "Registering the GitHub CLI as the credential helper..."
-        gh auth setup-git --hostname github.com
-        log "  HTTPS remotes on github.com authenticate through gh."
-    fi
+    log "Registering the GitHub CLI as the credential helper..."
+    gh auth setup-git --hostname github.com
+    log "  HTTPS remotes on github.com authenticate through gh."
 }
 attempt "the GitHub login" log_in_to_github
 

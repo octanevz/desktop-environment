@@ -19,18 +19,25 @@ The scripts are in [`linux/ubuntu/2604-dev/`](../linux/ubuntu/2604-dev/). Back t
 
 ## Installation
 
-Run everything from a terminal on the desktop, not over SSH, because the GNOME settings need a running session.
+Run everything from a terminal on the desktop, not over SSH, because the GNOME settings need a running session. The scripts that need it check this at the start.
 
 When a step fails, the script stops there and says which one it was, because the next steps may need it. Solve the cause and run the same block again; it is safe to repeat and passes quickly over what is already done. Go on to the next block only when a script has completed.
 
 ### 1. Clone the repository
 
-This installs Git first and puts a link to the cheatsheet on the desktop. HTTPS works without an SSH key. `--branch` is needed until the Ubuntu scripts are on `main`.
+This installs Git first. HTTPS works without an SSH key. `--branch` is needed until the Ubuntu scripts are on `main`.
 
 ```bash
-sudo apt update && sudo apt install -y git &&
-  git clone --branch octanevz/ubuntu https://github.com/octanevz/dev-workstation.git ~/github/octanevz/dev-workstation &&
-  ln -sf ~/github/octanevz/dev-workstation/cheatsheet.html "$(xdg-user-dir DESKTOP)/"
+sudo apt update --error-on=any && sudo apt install -y git &&
+  git clone --branch octanevz/ubuntu https://github.com/octanevz/dev-workstation.git ~/github/octanevz/dev-workstation
+```
+
+If Git says that the folder already exists, an earlier attempt got that far. If its clone had succeeded, just go on. If it had failed or was interrupted, delete `~/github/octanevz/dev-workstation` and run the block again.
+
+Then put a link to the cheatsheet on the desktop:
+
+```bash
+ln -sf ~/github/octanevz/dev-workstation/cheatsheet.html "$(xdg-user-dir DESKTOP)/"
 ```
 
 ### 2. Install the packages and the VMware guest tools
@@ -53,7 +60,7 @@ cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
 
 ### 4. Set up the terminal, the editor and the desktop
 
-`run-setup.sh` runs the scripts 02 to 06. The first one asks whether to pull the Docker images. At the end it **logs you out** when you confirm it.
+`run-setup.sh` runs the scripts 02 to 06. It asks for your password at the start, then whether to pull the Docker images. At the end it **logs you out** when you confirm it.
 
 ```bash
 cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
@@ -186,10 +193,10 @@ Docker does not work in the sandbox of Claude Code, so it asks each time. That i
 Run `check-setup`. It starts every tool, compares the settings and lists the problems, each with the script that solves it. It changes nothing.
 
 - **"This failed: …":** a setup script has stopped at this step; the error is further up. Fix what it says, or just try again if it was the network, with the command it names. Until everything is there, the script does not count as completed.
-- **"(… is missing)":** a program from an earlier script is not there. Run that script again first.
+- **"(… is missing)":** a program from an earlier script is not there. Run that script again first, with `--force`, because it does nothing otherwise once it has completed.
 - **"There is no usable checksum" or "does not match its checksum":** the file was not installed. Usually the network or GitHub had a problem; try again later.
 - **"has a key that is not known here":** a vendor signs its packages with a new key. Check on its website that the key is real, then add its fingerprint to `APT_KEYS` in `lists.sh`.
-- **What happened?** The scripts 00 to 04, `update-sys` and `update-all` record each run in `~/.local/state/dev-workstation/logs/`; show one with `less -R`. The last ten of each are kept.
+- **What happened?** The scripts 00 to 04, `run-setup.sh`, `update-sys` and `update-all` record each run in `~/.local/state/dev-workstation/logs/`; show one with `less -R`. What `run-setup.sh` starts is in its own log. The last ten of each are kept.
 - **"already completed":** a finished script does nothing when run again. Use `--force` to repeat it.
 - **A setting was replaced:** the old file is next to the new one as `<name>.bak-<timestamp>`. Backups of GNOME settings are in `~/.local/state/dev-workstation/`, where completed scripts are recorded as well.
 - **Nothing helps:** go back to the [backup of the fresh installation](virtual-machine.md#4-back-up-the-fresh-installation).

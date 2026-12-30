@@ -28,6 +28,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
 log_run "$@"
 stop_at_failure
+need_desktop
 sudo_keepalive
 
 # Nothing between here and the end leaves the machine untouched - it installs
@@ -63,20 +64,9 @@ renew_apt_keys
 attempt "the package lists - sudo apt update" sudo apt update -y --error-on=any
 attempt "the system update - sudo apt upgrade" sudo apt upgrade -y
 
-# apt installs all of them or none: a single name it does not know, after a
-# package was renamed for example, would leave the machine without any. Then
-# they are installed one by one, to find out which one it is.
-install_packages() {
-    local package
-    if sudo apt install -y "${APT_PACKAGES[@]}"; then
-        return
-    fi
-    log "Not all packages could be installed together - trying them one by one..."
-    for package in "${APT_PACKAGES[@]}"; do
-        sudo apt install -y "$package" || failed "the package $package"
-    done
-}
-attempt "the packages" install_packages
+# apt installs all of them or none, and names the one it does not know, after a
+# package was renamed for example.
+attempt "the packages" sudo apt install -y "${APT_PACKAGES[@]}"
 
 remove_unused_packages() {
     sudo apt autoremove -y
@@ -183,14 +173,18 @@ configure_locale() {
     # the write below names that path. It is written with dconf rather than
     # gsettings set: gsettings exits 0 even when it could not reach dconf (it
     # only prints a warning), so its status says nothing, whereas dconf write
-    # fails properly and the fallback below can trigger. Both tools need the
-    # session bus to write.
-    if gsettings list-schemas 2> /dev/null | grep -x "org.gnome.system.locale" > /dev/null; then
-        if dconf write /system/locale/region "'$FORMATS_LOCALE'" 2> /dev/null; then
-            log "  Set the GNOME Formats region to $FORMATS_LOCALE."
-        else
-            failed "the GNOME formats - inside a desktop session, run: gsettings set org.gnome.system.locale region $FORMATS_LOCALE"
-        fi
+    # fails properly and says why. Both tools need the session bus to write.
+    #
+    # Without GNOME, in a container for tests, there is nothing to set. The
+    # list is read on its own, so that a gsettings that fails is noticed.
+    local schemas=""
+    if command -v gsettings > /dev/null 2>&1; then
+        schemas="$(gsettings list-schemas)"
+    fi
+    if grep -qx "org.gnome.system.locale" <<< "$schemas"; then
+        dconf write /system/locale/region "'$FORMATS_LOCALE'" ||
+            failed "the GNOME formats, the key /system/locale/region"
+        log "  Set the GNOME Formats region to $FORMATS_LOCALE."
     else
         log "  No GNOME schemas found - skipping the desktop Formats setting."
     fi
@@ -206,11 +200,23 @@ step "Install Oh My Zsh and plugins"
 
 # The lines for .zshrc that follow need the file its installer creates. It
 # would also move an existing one aside, so nothing is written to it before.
+#
+# Its installer can break off at two points. Without a complete directory, it
+# would refuse to go on, so what is there is moved aside. With one but without
+# .zshrc, only its last step is missing: .zshrc is a copy of the template.
 install_oh_my_zsh() {
-    # The file, not the directory: without it, the installer reports what is
-    # wrong with the directory.
-    if [ -f "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]; then
-        log "Oh My Zsh is already installed at $HOME/.oh-my-zsh. Skipping installation."
+    local dir="$HOME/.oh-my-zsh" template
+    template="$dir/templates/zshrc.zsh-template"
+    if [ -e "$dir" ] && { [ ! -f "$dir/oh-my-zsh.sh" ] || [ ! -f "$template" ]; }; then
+        log "Oh My Zsh is not complete in $dir."
+        move_aside "$dir"
+    fi
+    if [ -e "$dir" ]; then
+        log "Oh My Zsh is already installed at $dir. Skipping installation."
+        if [ ! -e "$HOME/.zshrc" ]; then
+            replace_file "$HOME/.zshrc" < "$template"
+            log "Created $HOME/.zshrc from its template."
+        fi
     else
         log "Installing Oh My Zsh..."
         run_installer sh https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh --unattended
@@ -240,13 +246,18 @@ attempt "Zsh as the default shell" set_login_shell
 ZSH_CUSTOM_PLUGINS="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins"
 
 clone_zsh_plugin() {
-    local name="$1" url="$2"
-    if [ -d "$ZSH_CUSTOM_PLUGINS/$name" ]; then
+    local name="$1" url="$2" dir="$ZSH_CUSTOM_PLUGINS/$1"
+    # One of the two files Oh My Zsh knows a plugin by.
+    if [ -e "$dir/$name.plugin.zsh" ] || [ -e "$dir/_$name" ]; then
         log "$name is already installed. Skipping."
         return
     fi
+    if [ -e "$dir" ]; then
+        log "$name is not complete."
+        move_aside "$dir"
+    fi
     log "Installing $name..."
-    git clone "$url" "$ZSH_CUSTOM_PLUGINS/$name"
+    clone_into "$dir" "$url"
 }
 for entry in "${ZSH_PLUGINS[@]}"; do
     attempt "${entry%%|*}" clone_zsh_plugin "${entry%%|*}" "${entry#*|}"
@@ -313,9 +324,9 @@ configure_atuin() {
     # set before the command or exported, and as an option. atuin itself also
     # knows the look of the tokens of GitHub, AWS and some more.
     ATUIN_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/atuin"
-    if [ ! -f "$ATUIN_CONFIG_DIR/config.toml" ]; then
+    if [ ! -s "$ATUIN_CONFIG_DIR/config.toml" ]; then
         mkdir -p "$ATUIN_CONFIG_DIR"
-        cat > "$ATUIN_CONFIG_DIR/config.toml" << 'EOF'
+        replace_file "$ATUIN_CONFIG_DIR/config.toml" << 'EOF'
 # Search below the prompt rather than taking over the screen.
 inline_height = 20
 style = "compact"
@@ -338,23 +349,42 @@ EOF
 
     # Imported before the shells load atuin, so the existing
     # history is already searchable the first time Ctrl-R is pressed. Only on
-    # the first run: an import is not idempotent, so running it again would
-    # duplicate every entry. "atuin import auto" is deliberately not used - it
-    # picks the importer from $SHELL, which is whatever shell this script was
-    # started from, and the chsh above has just made that stale.
-    if [ ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/atuin/history.db" ]; then
-        for shell_name in zsh bash; do
-            if [ -s "$HOME/.${shell_name}_history" ]; then
-                log "  Importing the $shell_name history..."
-                atuin import "$shell_name" ||
-                    failed "the $shell_name history in atuin, which is not imported again - atuin import $shell_name"
-            fi
-        done
-    else
+    # the first run: a history without timestamps would be added a second time.
+    if [ -n "${ATUIN_DB_PATH:-}" ] || grep -qs '^[[:space:]]*db_path' "$ATUIN_CONFIG_DIR/config.toml"; then
+        log "  atuin has a database of your own - not importing into it."
+    elif [ -e "${XDG_DATA_HOME:-$HOME/.local/share}/atuin/history.db" ]; then
         log "  The atuin database already exists - not importing again."
+    else
+        import_history "${XDG_DATA_HOME:-$HOME/.local/share}/atuin"
     fi
 
     atuin --version
+}
+
+# Imports the histories of Zsh and Bash into a new database for atuin, next to
+# its DIRECTORY, and moves that in when both are in it. So one that broke off
+# leaves nothing that the next run would take for complete.
+#
+# "atuin import auto" is deliberately not used - it picks the importer from
+# $SHELL, which is whatever shell this script was started from, and the chsh
+# above has just made that stale.
+import_history() {
+    local dir="$1" stage="$1.import" shell_name file
+    rm -rf "$stage"
+    mkdir -p "$dir" "$stage"
+    for shell_name in zsh bash; do
+        if [ -s "$HOME/.${shell_name}_history" ]; then
+            log "  Importing the $shell_name history..."
+            XDG_DATA_HOME="$stage" atuin import "$shell_name"
+        fi
+    done
+    # The database last: it is what the next run looks for.
+    for file in history.db-wal history.db-shm history.db; do
+        if [ -e "$stage/atuin/$file" ]; then
+            mv "$stage/atuin/$file" "$dir/$file"
+        fi
+    done
+    rm -rf "$stage"
 }
 attempt "atuin" configure_atuin
 
@@ -425,9 +455,11 @@ attempt "the tldr pages - tldr --update" tldr --update
 # machine it is open-vm-tools-desktop, which adapts the resolution to the
 # window and shares the clipboard with the host. ubuntu-drivers (an Ubuntu-only
 # tool) only makes sense on bare metal. systemd-detect-virt exits non-zero on
-# bare metal, hence the || true.
+# bare metal, hence the || true; it prints "none" then, and nothing only when
+# it failed.
 install_drivers() {
     step "Install the VMware guest tools or the hardware drivers"
+    local VIRT
     VIRT="$(systemd-detect-virt || true)"
     case "$VIRT" in
         vmware)
@@ -436,16 +468,36 @@ install_drivers() {
             ;;
         none)
             log "Bare metal detected - installing recommended proprietary drivers..."
-            sudo ubuntu-drivers install || log "No additional drivers were installed."
+            install_recommended_drivers
             # btop for the graphics card - per-process GPU and VRAM use. Here
             # rather than in the package list above because it needs a real GPU
             # to report on: in a VM it opens on an empty screen.
             sudo apt install -y nvtop
             ;;
+        "")
+            echo "systemd-detect-virt does not say what this machine is." >&2
+            return 1
+            ;;
         *)
             log "Virtual machine detected ($VIRT). Nothing hardware-specific to install."
             ;;
     esac
+}
+
+# ubuntu-drivers ends with 0 whatever happened, so what it did has to be read
+# from what it leaves: the list of the packages it installed, or a sentence
+# when there was nothing to do. An "E:" of apt counts as well, because it goes
+# on installing for some computers after it has written the list.
+install_recommended_drivers() {
+    local list="$TMP_DIR/drivers" output="$TMP_DIR/drivers.log"
+    rm -f "$list"
+    sudo ubuntu-drivers install --package-list "$list" 2>&1 | tee "$output"
+    if grep -q '^E:' "$output" || {
+        ! grep -q '[^[:space:]]' "$list" 2> /dev/null &&
+            ! grep -q 'All the available drivers are already installed' "$output"
+    }; then
+        failed "the hardware drivers - sudo ubuntu-drivers install"
+    fi
 }
 attempt "the VMware guest tools or hardware drivers" install_drivers
 
@@ -457,12 +509,19 @@ attempt "the VMware guest tools or hardware drivers" install_drivers
 # profile, so it only happens when explicitly requested:
 #   REMOVE_FIREFOX_SNAP=1 ./setup-00-packages.sh
 remove_firefox() {
+    local snaps
     step "Remove the Firefox snap (opt-in only)"
-    if [ "${REMOVE_FIREFOX_SNAP:-0}" = "1" ] && snap list firefox > /dev/null 2>&1; then
+    if [ "${REMOVE_FIREFOX_SNAP:-0}" != "1" ]; then
+        log "Keeping the Firefox snap (set REMOVE_FIREFOX_SNAP=1 to remove it)."
+        return
+    fi
+    # All of them: "snap list firefox" fails without it as with a broken snapd.
+    snaps="$(snap list)"
+    if grep -q '^firefox ' <<< "$snaps"; then
         log "Removing the Firefox snap..."
         sudo snap remove --purge firefox
     else
-        log "Keeping the Firefox snap (set REMOVE_FIREFOX_SNAP=1 to remove it)."
+        log "The Firefox snap is not installed."
     fi
 }
 attempt "removing the Firefox snap" remove_firefox

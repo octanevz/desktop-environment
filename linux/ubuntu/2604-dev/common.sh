@@ -19,11 +19,15 @@
 # - attempt, need, failed, left_out and show_results: run the parts of a script
 #   and say what became of them
 # - need_root: the same for the password of sudo
+# - need_from and need_desktop: check at the start of a script what it needs
+#   from an earlier script, and that there is a desktop session
 # - ask_yes_no and ask_once: ask a yes/no question
 # - log_run: records a long run in a log file
 # - use_local_docker: keeps docker commands off a remote machine
 # - share_lock and take_lock: keep clean-tmp.sh and the other scripts apart
-# - fetch, download, verify_checksum and run_installer: downloads
+# - fetch, fetch_text, download, verify_checksum and run_installer: downloads
+# - clone_into: clones a repository, all of it or nothing
+# - replace_file: writes a configuration file in one step
 # - github_latest: prints the version of a repository's latest release
 # - github_download: downloads a file of a release and checks it
 # - verify_tag: checks the signature of a Git tag
@@ -36,10 +40,11 @@
 #   install_node, install_dotnet and install_orca: the steps the setup scripts
 #   share with update-all.sh
 # - setup_begin: parses the arguments, then stops the script when it has
-#   already completed
+#   already completed, which setup_pending tells
 # - setup_invalidate: drops the script's completion marker at the point it
 #   starts changing the machine, so an interrupted run is not taken for the
 #   completed one it replaced
+# - setup_continues: says that a plain run continues one with --force
 # - setup_end: records the script's completion
 # - offer_reboot and offer_logout: end a script with a reboot or log-out
 #
@@ -47,7 +52,8 @@
 # the script and holding the completion time. A script whose file exists exits
 # at once; pass --force (or FORCE=1) to run it again, or delete the file. The
 # numbers are the order to run the scripts in, but no script asks for the file
-# of another one: it tests for the programs it uses. The backups of desktop
+# of another one: it tests for the programs it uses. Only run-setup.sh does, to
+# know which of its scripts are still to run. The backups of desktop
 # settings - the dconf keys and the dock - live under STATE_DIR too, each kind
 # in its own subdirectory; a file or directory that is replaced is backed up
 # next to itself as <name>.bak-<timestamp>.
@@ -61,6 +67,16 @@
 # Sourcing this file sets the EXIT trap that ends the sudo loop and removes
 # TMP_DIR; no script sets an EXIT trap of its own, which would replace it.
 # =============================================================================
+
+# The choices this script was started with, for the command that say_stopped
+# prints. Read before anything below sets one of them.
+CHOICES=""
+for choice in PULL_DOCKER_IMAGES REMOVE_FIREFOX_SNAP ALACRITTY_VERSION ALACRITTY_SRC; do
+    if [ -n "${!choice:-}" ]; then
+        printf -v CHOICES '%s%s=%q ' "$CHOICES" "$choice" "${!choice}"
+    fi
+done
+unset choice
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dev-workstation"
 SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -102,8 +118,8 @@ LOCK_FD=""
 ON_FAILURE=""
 RESULTS=""
 CURRENT_STEP=""
-# Set by setup_invalidate.
-INVALIDATED=0
+# Set by setup_begin and setup_continues.
+RETRY_FORCED=0
 
 # mktemp puts TMP_DIR under TMPDIR when that is set. A relative TMPDIR is
 # made absolute here, against the directory the script was started in:
@@ -381,15 +397,48 @@ attempt() {
 need() {
     local name
     for name in "$@"; do
-        if [[ "$name" == */* ]]; then
-            [ ! -e "$name" ] || continue
-        elif command -v "$name" > /dev/null 2>&1; then
-            continue
+        if ! is_there "$name"; then
+            echo "$name is missing." >&2
+            printf '%s' "$name" > "$TMP_DIR/missing"
+            return 1
         fi
-        echo "$name is missing." >&2
-        printf '%s' "$name" > "$TMP_DIR/missing"
-        return 1
     done
+}
+is_there() {
+    if [[ "$1" == */* ]]; then
+        [ -e "$1" ]
+    else
+        command -v "$1" > /dev/null 2>&1
+    fi
+}
+
+# need_from SCRIPT NAME... - the same at the start of a script, before it
+# changes anything: ends it when something is missing that the earlier SCRIPT
+# installs. That one is named with --force, because it does nothing otherwise
+# when it has completed before.
+need_from() {
+    local script="$1" name missing=()
+    shift
+    for name in "$@"; do
+        is_there "$name" || missing+=("$name")
+    done
+    if [ ${#missing[@]} -gt 0 ]; then
+        echo "Missing: ${missing[*]}" >&2
+        echo "Run this first, it installs what is missing:" >&2
+        echo "  $SETUP_DIR/$script.sh --force" >&2
+        exit 1
+    fi
+}
+
+# need_desktop - ends the script unless it runs in a desktop session. GNOME
+# only takes settings over the session bus, and an application needs a display.
+# Called at the start, so that this does not come out after an hour.
+need_desktop() {
+    if [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || ! busctl --user status > /dev/null 2>&1; then
+        echo "This needs the running desktop. Start it in a terminal on the desktop," >&2
+        echo "not over SSH and not on a text console." >&2
+        exit 1
+    fi
 }
 
 # need_root - the same for a part that uses sudo, for the case that the
@@ -422,22 +471,29 @@ show_results() {
     [ "$failures" -eq 0 ]
 }
 
+# Prints the command that runs a script again, with the choices this one was
+# started with: its name, and --force where that is needed.
+run_again() {
+    printf '%s%q%s\n' "$CHOICES" "$SETUP_DIR/$1.sh" "${2:+ $2}"
+}
+
 # What a setup script says when it stops. One started with --force needs that
-# again only when it had not changed anything yet, see setup_invalidate.
+# again, or it would find the old installation and be content with it, see
+# setup_continues for the exception.
 say_stopped() {
-    local what again="$SETUP_DIR/$SETUP_NAME.sh"
+    local what force=""
     what="$(results failed)"
     if [ -z "$what" ]; then
         what="$SETUP_NAME.sh${CURRENT_STEP:+, in the step \"$CURRENT_STEP\"}"
     fi
-    if [ "${FORCE:-0}" = "1" ] && [ "$INVALIDATED" = "0" ]; then
-        again+=" --force"
+    if [ "$RETRY_FORCED" = "1" ]; then
+        force="--force"
     fi
     echo >&2
     error "This failed: $what"
     echo "The error is further up. The script has stopped, because what comes next may" >&2
     echo "need this. Run it again once the cause is gone:" >&2
-    echo "  $again" >&2
+    echo "  $(run_again "$SETUP_NAME" "$force")" >&2
 }
 
 # Records the run in a log file under STATE_DIR/logs, which is named at the
@@ -510,16 +566,36 @@ DOCKER_FILE_LOGINS='[(.auths // {}) | to_entries[] | select((.value.auth // .val
 # -----------------------------------------------------------------------------
 # Downloads
 # -----------------------------------------------------------------------------
-# fetch URL [OPTION...] prints what it downloads, download URL FILE saves it.
-# Both try again after a server error or a timeout, and give up on a connection
-# that has stopped to deliver; a limit for the whole time would hit a slow
-# line.
+# download URL FILE saves what it downloads, fetch_text URL prints it, and
+# fetch is curl with the options for both. Each tries three more times after
+# any failure, and gives up on a connection that has stopped to deliver; a
+# limit for the whole time would hit a slow line, and keep a large file from
+# being tried again.
+#
+# fetch_text saves the text first: what curl has printed of an answer that
+# breaks off stays there, and the next attempt would be added to it.
+#
+# fetch_optional is for a file that may not exist. It takes "not found" for an
+# answer and tries again only after a timeout or a server error.
 fetch() {
-    curl -fsSL --retry 3 --retry-max-time 120 --connect-timeout 20 \
+    fetch_optional --retry-all-errors "$@"
+}
+fetch_optional() {
+    curl -fsSL --retry 3 --connect-timeout 20 \
         --speed-limit 1000 --speed-time 60 "$@"
 }
 download() {
     fetch -o "$2" "$1"
+}
+fetch_text() {
+    local file status=0
+    file="$(mktemp -p "$TMP_DIR" text.XXXXXX)" || return 1
+    "${2:-fetch}" -o "$file" "$1" || status=$?
+    if [ "$status" -eq 0 ]; then
+        cat "$file"
+    fi
+    rm -f "$file"
+    return "$status"
 }
 
 # verify_checksum FILE CHECKSUM - for SHA-256 or SHA-512, told apart by their
@@ -560,6 +636,48 @@ run_installer() {
     rm -f "$file"
 }
 
+# clone_into DIRECTORY URL [OPTION...] - clones next to the directory and
+# renames the clone once it is complete. Git cleans up after itself on Ctrl+C,
+# but after a power cut half a clone would be taken for a whole one.
+clone_into() {
+    local dir="$1" url="$2"
+    shift 2
+    mkdir -p "$(dirname "$dir")"
+    rm -rf "$dir.new"
+    git clone "$@" "$url" "$dir.new"
+    mv -T "$dir.new" "$dir"
+}
+
+# move_aside PATH - keeps something that is replaced, under a new name.
+move_aside() {
+    local backup
+    backup="$1.bak-$(date +%Y%m%d%H%M%S)"
+    mv -T "$1" "$backup"
+    log "  Moved $1 -> $backup"
+}
+
+# replace_file [--root] FILE [MODE] - gives a file the content from standard
+# input, in one step: written in place, a power cut would leave half a file,
+# which the next run takes for the user's own settings. A link stays a link,
+# and a file that is there keeps its owner and its permissions. A new one gets
+# MODE, or what is usual.
+replace_file() {
+    local as=() target
+    if [ "$1" = "--root" ]; then
+        as=(sudo)
+        shift
+    fi
+    target="$("${as[@]}" readlink -f -- "$1")"
+    "${as[@]}" rm -f "$target.new"
+    if "${as[@]}" test -e "$target"; then
+        "${as[@]}" cp -p "$target" "$target.new"
+    else
+        "${as[@]}" install -m "${2:-644}" /dev/null "$target.new"
+    fi
+    "${as[@]}" tee "$target.new" > /dev/null
+    "${as[@]}" mv -fT "$target.new" "$target"
+}
+
 # Prints the version of a GitHub repository's latest release, without the
 # leading "v" of its tag. Called with owner/name. Read from where the
 # releases/latest page redirects to rather than from the GitHub API, which
@@ -584,16 +702,16 @@ github_latest() {
 # without regard to case, as GitHub does for downloads.
 github_checksum() {
     local repo="$1" tag="$2" asset="$3" sum
-    sum="$(fetch "https://api.github.com/repos/$repo/releases/tags/$tag" 2> /dev/null |
+    sum="$(fetch_text "https://api.github.com/repos/$repo/releases/tags/$tag" fetch_optional 2> /dev/null |
         jq -r --arg asset "$asset" '.assets[] | select((.name | ascii_downcase) == ($asset | ascii_downcase)) | .digest // empty' || true)"
     if [ -z "$sum" ]; then
-        sum="$(fetch "https://github.com/$repo/releases/expanded_assets/$tag" 2> /dev/null |
+        sum="$(fetch_text "https://github.com/$repo/releases/expanded_assets/$tag" fetch_optional 2> /dev/null |
             awk -v name="/$asset\"" '
                 /href="[^"]*\/releases\/download\// { found = index(tolower($0), tolower(name)) }
                 found && match($0, /sha256:[0-9a-f]+/) { print substr($0, RSTART, RLENGTH); exit }' || true)"
     fi
     if [ -z "$sum" ]; then
-        sum="$(fetch "https://github.com/$repo/releases/download/$tag/${asset%%_linux_*}_checksums.txt" 2> /dev/null |
+        sum="$(fetch_text "https://github.com/$repo/releases/download/$tag/${asset%%_linux_*}_checksums.txt" fetch_optional 2> /dev/null |
             awk -v asset="$asset" '$2 == asset { print $1 }' || true)"
     fi
     printf '%s\n' "${sum#sha256:}"
@@ -718,7 +836,7 @@ write_completion() {
 # the scripts are gone from the old one, so that a second clone or a worktree
 # does not take over the aliases.
 #
-# The files themselves are only written to, never replaced: they may be links.
+# The files may be links, which stay links.
 install_shell_config() {
     local file dir name old
     # ble.sh, for Bash, does not start without a directory for its cache.
@@ -754,14 +872,16 @@ install_shell_config() {
     if sed -n '/^# nvm, loaded when it is first used$/,$p' <<< "$old" | grep -x 'fi' > /dev/null; then
         old="$(sed '/^# nvm, loaded when it is first used$/,/^fi$/d' <<< "$old")"
     fi
-    old="$(grep -vxF -f "$SETUP_DIR/config/shell/old-zshrc-lines" <<< "$old" || true)"
+    # grep ends with 1 when no line is left, and with 2 when it failed. Then
+    # nothing may be written: the result is empty as well.
+    old="$(grep -vxF -f "$SETUP_DIR/config/shell/old-zshrc-lines" <<< "$old")" || [ $? -eq 1 ]
     for name in "${ALIAS_SCRIPTS[@]}"; do
-        old="$(grep -v "^alias $name=.*/$name\.sh$" <<< "$old" || true)"
+        old="$(grep -v "^alias $name=.*/$name\.sh$" <<< "$old")" || [ $? -eq 1 ]
     done
     if [ "$old" != "$(cat "$HOME/.zshrc")" ]; then
         file="$HOME/.zshrc.bak-$(date +%Y%m%d%H%M%S)"
         cp -L "$HOME/.zshrc" "$file"
-        printf '%s\n' "$old" > "$HOME/.zshrc"
+        replace_file "$HOME/.zshrc" <<< "$old"
         log "Moved the settings in .zshrc to $SHELL_CONFIG (backup: $file)."
     fi
 
@@ -1076,7 +1196,7 @@ dotnet_works() {
 # check, the SDK itself last: once that is there, everything it needs is too.
 install_dotnet() {
     local root="$HOME/.dotnet" stage="$HOME/.dotnet/.new-sdk" index version url checksum
-    index="$(fetch https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)"
+    index="$(fetch_text https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)"
     read -r version url <<< "$(jq -r '
         [."releases-index"[] | select(."support-phase" == "active" or ."support-phase" == "maintenance")]
             | max_by(."channel-version" | tonumber) | "\(."latest-sdk" // "") \(."releases.json" // "")"' <<< "$index")"
@@ -1091,9 +1211,10 @@ install_dotnet() {
     fi
 
     log "Installing the .NET SDK $version..."
-    read -r url checksum <<< "$(fetch "$url" | jq -r --arg version "$version" '
+    download "$url" "$TMP_DIR/dotnet-releases.json"
+    read -r url checksum <<< "$(jq -r --arg version "$version" '
         first(.releases[].sdks[] | select(.version == $version) | .files[]
-            | select(.rid == "linux-x64" and (.name | endswith(".tar.gz")))) | "\(.url) \(.hash)"')"
+            | select(.rid == "linux-x64" and (.name | endswith(".tar.gz")))) | "\(.url) \(.hash)"' "$TMP_DIR/dotnet-releases.json")"
     download "$url" "$TMP_DIR/dotnet-sdk.tar.gz"
     verify_checksum "$TMP_DIR/dotnet-sdk.tar.gz" "$checksum"
     mkdir -p "$stage"
@@ -1146,7 +1267,7 @@ install_orca() {
 # so a typo cannot be taken for a plain run. A script's own FORCE=1 counts
 # the same as the flag.
 setup_begin() {
-    local arg marker
+    local arg
     for arg in "$@"; do
         case "$arg" in
             -f | --force)
@@ -1160,13 +1281,18 @@ setup_begin() {
         esac
     done
     FORCE="${FORCE:-0}"
+    RETRY_FORCED="$FORCE"
 
-    marker="$STATE_DIR/$SETUP_NAME.done"
-    if [ -f "$marker" ] && [ "$FORCE" != "1" ]; then
-        log "$SETUP_NAME.sh already completed on $(cat "$marker")."
+    if ! setup_pending "$SETUP_NAME"; then
+        log "$SETUP_NAME.sh already completed on $(cat "$STATE_DIR/$SETUP_NAME.done")."
         log "Re-run with --force to run it again."
         exit 0
     fi
+}
+
+# setup_pending NAME - whether a numbered script still has something to do.
+setup_pending() {
+    [ ! -f "$STATE_DIR/$1.done" ] || [ "${FORCE:-0}" = "1" ]
 }
 
 # Call at the point a script is about to change the system, after its
@@ -1183,8 +1309,14 @@ setup_begin() {
 # prompt, or a prerequisite check that stops before touching anything,
 # destroys a marker that was still true.
 setup_invalidate() {
-    INVALIDATED=1
     rm -f "$STATE_DIR/$SETUP_NAME.done"
+}
+
+# Call once a plain run would go on where this one has got to, when --force
+# again would do harm: setup-04-lazyvim.sh would replace the configuration it
+# has just installed.
+setup_continues() {
+    RETRY_FORCED=0
 }
 
 # Call once the script has done everything - before a reboot prompt, since that

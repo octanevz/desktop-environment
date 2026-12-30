@@ -21,10 +21,7 @@ setup_begin "$@"
 stop_at_failure
 
 step "Log in to Azure (optional)"
-if ! command -v az > /dev/null 2>&1; then
-    echo "The Azure CLI is not installed. Run setup-01-devtools.sh --force." >&2
-    exit 1
-fi
+need_from setup-01-devtools az
 
 # "az account show" only reads what the last login left behind, which may have
 # expired since. A token proves that it is still valid: az gets a new one from

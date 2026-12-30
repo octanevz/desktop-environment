@@ -14,7 +14,7 @@ set -euo pipefail
 # - Makes PostgreSQL the default SQL dialect of sqlfluff
 # - Sets spelllang to en_us
 # - Sets a longer git timeout and a lower headless concurrency in lazy.nvim,
-#   so the sync completes on a slow link instead of failing plugin by plugin
+#   so a slow link is enough to install them instead of failing one by one
 # - Installs the plugins, the language servers and the other tools headlessly,
 #   so the first real start is ready to go
 #
@@ -80,46 +80,21 @@ stop_at_failure
 # Copilot language server). As in setup-03-alacritty.sh, the script reports
 # what is missing and stops.
 step "Install LazyVim"
-REQUIRED_COMMANDS=(
-    cc
-    curl
-    fzf
-    git
-    lazygit
-    node
-    nvim
-    python3
-    rg
-    tree-sitter
-    unzip
-)
-
 log "Verifying the LazyVim prerequisites..."
-MISSING_COMMANDS=()
-for cmd in "${REQUIRED_COMMANDS[@]}"; do
-    if ! command -v "$cmd" > /dev/null 2>&1; then
-        MISSING_COMMANDS+=("$cmd")
-    fi
-done
+PACKAGE_COMMANDS=(cc curl fzf git python3 rg unzip)
 
 # Ubuntu names the fd binary fdfind; setup-00-packages.sh also links it as fd.
-if ! command -v fd > /dev/null 2>&1 && ! command -v fdfind > /dev/null 2>&1; then
-    MISSING_COMMANDS+=("fd")
+if ! is_there fdfind; then
+    PACKAGE_COMMANDS+=(fd)
 fi
 
 # Either clipboard tool is enough - Wayland and X11 sessions want different
 # ones.
-if ! command -v wl-copy > /dev/null 2>&1 && ! command -v xclip > /dev/null 2>&1; then
-    MISSING_COMMANDS+=("wl-copy or xclip")
+if ! is_there xclip; then
+    PACKAGE_COMMANDS+=(wl-copy)
 fi
-
-if [ "${#MISSING_COMMANDS[@]}" -gt 0 ]; then
-    echo "Missing LazyVim prerequisites: ${MISSING_COMMANDS[*]}" >&2
-    echo "They are installed by setup-00-packages.sh (nvim, tree-sitter," >&2
-    echo "lazygit and node by setup-01-devtools.sh) - run those first, then" >&2
-    echo "re-run this script." >&2
-    exit 1
-fi
+need_from setup-00-packages "${PACKAGE_COMMANDS[@]}"
+need_from setup-01-devtools lazygit node nvim tree-sitter
 
 # The Nerd Font is only needed for the icons, so a missing one is a warning
 # rather than a reason to stop. grep reads fc-list to the end rather than
@@ -280,12 +255,12 @@ EOF
 # a project that names its own; a T-SQL project needs a .sqlfluff file with the
 # same two lines and "dialect = tsql". An existing file is left alone.
 SQLFLUFF_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/sqlfluff/.sqlfluff"
-if [ -e "$SQLFLUFF_CONFIG" ]; then
+if [ -s "$SQLFLUFF_CONFIG" ]; then
     log "$SQLFLUFF_CONFIG already exists - leaving it untouched."
 else
     log "Making PostgreSQL the default SQL dialect..."
     mkdir -p "$(dirname "$SQLFLUFF_CONFIG")"
-    printf '[sqlfluff]\ndialect = postgres\n' > "$SQLFLUFF_CONFIG"
+    replace_file "$SQLFLUFF_CONFIG" <<< $'[sqlfluff]\ndialect = postgres'
 fi
 
 # -----------------------------------------------------------------------------
@@ -305,12 +280,12 @@ EOF
 # -----------------------------------------------------------------------------
 # Make lazy.nvim tolerate a slow link
 # -----------------------------------------------------------------------------
-# The plugin sync below is ~60 git clones from GitHub. lazy.nvim runs them all
+# The installation below is ~60 git clones from GitHub. lazy.nvim runs them all
 # at once and kills any git process after two minutes, which on a slow link
 # (a few KiB/s per clone was seen in a VM) means the larger plugins never
-# finish and the sync reports them as failed. Two settings are added to the
+# finish and are reported as failed. Two settings are added to the
 # starter's lazy.nvim options: git.timeout goes up to fifteen minutes, and
-# when Neovim is headless - this script's sync - at most four clones run at
+# when Neovim is headless - as in this script - at most four clones run at
 # once, so each gets enough of the link to finish. Interactive use keeps
 # lazy.nvim's default concurrency; the longer timeout only ever matters when
 # something is slow.
@@ -329,7 +304,7 @@ allow_slow_link() {
     log "Setting the git timeout and the headless concurrency in lazy.lua..."
     sed -i '/^  install = { colorscheme = /a\
   -- A slow link: give each git process fifteen minutes rather than the\
-  -- default two, and when headless (the sync in setup-04-lazyvim.sh) run at\
+  -- default two, and when headless (as in setup-04-lazyvim.sh) run at\
   -- most four clones at once, so each gets enough of the link to finish.\
   git = { timeout = 900 },\
   concurrency = #vim.api.nvim_list_uis() == 0 and 4 or nil,' "$LAZY_LUA"
@@ -371,50 +346,66 @@ if [ "$RESUME" != "1" ]; then
         move_old_aside
     fi
     mv "$NVIM_STAGE" "$NVIM_CONFIG"
+    # --force again would replace the configuration once more.
+    setup_continues
     log "Installed the configuration in $NVIM_CONFIG."
 fi
 
 # -----------------------------------------------------------------------------
 # Install the plugins
 # -----------------------------------------------------------------------------
-# "Lazy! sync" is lazy.nvim's documented headless entry point: it clones,
-# updates and cleans every plugin in the spec without opening a UI. Without it
-# the first interactive start spends its first minute cloning ~60 plugins.
+# Without this, the first interactive start spends its first minute cloning
+# ~60 plugins.
 #
-# A clone that still hits the timeout above is retried once with
-# "Lazy! install", which only touches plugins that are not installed - on a
-# good link that pass returns at once. Neither says through its exit status
-# that a plugin failed, so config/nvim/lazy-missing.lua looks for them.
+# lazy.nvim comes first, as in the starter, which would clone it otherwise. A
+# folder without its main file is what is left of a clone that broke off.
 #
-# mason logging that it aborted an installation during this sync is expected
-# and leaves nothing behind: its tools are installed in the next step. The same
+# Then LazyVim alone: it brings the list of the other plugins, which Neovim
+# only reads at its next start. Until then, Neovim prints an error there.
+#
+# config/nvim/lazy-install.lua clones what is missing, and tries again once
+# when that hits the timeout above for example. What still fails is named, and
+# so is a plugin whose build step failed, which a continued run repeats.
+#
+# mason logging that it aborted an installation meanwhile is expected and
+# leaves nothing behind: its tools are installed in the next step. The same
 # goes for copilot.lua's build step (:Copilot auth): it cannot complete without
 # you, so it is repeated by hand on the first start.
 #
-# The output is verbose and mixes in those abort notices, so it goes to a log.
-# When a plugin is missing, the output of the retry is shown, which is only
-# about those.
-#
-# When lazy.nvim itself cannot be cloned, the starter waits for a key before it
-# ends Neovim, which without a window never comes. getchar is what it waits
-# with, so that returns at once here.
-NVIM_HEADLESS=(nvim --headless --cmd "lua vim.fn.getchar = function() return 0 end")
+# The output is verbose and mixes in those notices, so it is only shown after a
+# failure.
+LAZY_DIR="$NVIM_DATA/lazy/lazy.nvim"
+NVIM_HEADLESS=(nvim --headless --cmd "luafile $SETUP_DIR/config/nvim/headless.lua")
+
+# install_plugins [NAME] - installs one plugin, or all of them.
+install_plugins() {
+    local failures="$TMP_DIR/plugins-failed" names
+    rm -f "$failures"
+    if env ${1:+"PLUGIN=$1"} REBUILD="$RESUME" FAILURES="$failures" \
+        "${NVIM_HEADLESS[@]}" "+luafile $SETUP_DIR/config/nvim/lazy-install.lua" \
+        > "$TMP_DIR/plugins.log" 2>&1; then
+        return
+    fi
+    cat "$TMP_DIR/plugins.log"
+    echo
+    names="all, because Neovim did not start properly - see above"
+    if [ -s "$failures" ]; then
+        names="$(paste -sd , "$failures")"
+    fi
+    failed "the Neovim plugins: ${names//,/, }"
+}
 
 log "Installing the plugins (this takes a minute on a good link)..."
-"${NVIM_HEADLESS[@]}" "+Lazy! sync" +qa > "$TMP_DIR/sync.log" 2>&1 || true
-
-log "Retrying any plugin the sync left uninstalled..."
-"${NVIM_HEADLESS[@]}" "+Lazy! install" +qa > "$TMP_DIR/install.log" 2>&1 || true
-
-if MISSING_PLUGINS="$("${NVIM_HEADLESS[@]}" "+luafile $SETUP_DIR/config/nvim/lazy-missing.lua" 2>&1 > /dev/null |
-    sed -n 's/^missing: //p')"; then
-    log "Plugins installed."
-else
-    cat "$TMP_DIR/install.log"
-    echo
-    MISSING_PLUGINS="${MISSING_PLUGINS:-all, because Neovim did not start properly - see above}"
-    failed "the Neovim plugins: ${MISSING_PLUGINS//$'\n'/, }"
+if [ ! -f "$LAZY_DIR/lua/lazy/init.lua" ]; then
+    rm -rf "$LAZY_DIR"
+    clone_into "$LAZY_DIR" https://github.com/folke/lazy.nvim.git \
+        --filter=blob:none --branch=stable
 fi
+if [ ! -d "$NVIM_DATA/lazy/LazyVim" ] || [ -e "$NVIM_DATA/lazy/LazyVim.cloning" ]; then
+    install_plugins LazyVim
+fi
+install_plugins
+log "Plugins installed."
 
 # -----------------------------------------------------------------------------
 # Install the language servers and the other tools

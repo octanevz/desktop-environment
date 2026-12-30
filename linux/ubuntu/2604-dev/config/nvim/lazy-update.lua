@@ -21,7 +21,19 @@ local ok, err = pcall(function()
     end
   end
   table.sort(failed)
+
+  -- As in lazy-install.lua: a build step can leave a download running, which
+  -- would be cut off if Neovim ended now.
+  local ended = vim.wait(900000, function()
+    for _, channel in ipairs(vim.api.nvim_list_chans()) do
+      if channel.stream == "job" then
+        return false
+      end
+    end
+    return true
+  end, 200)
   assert(#failed == 0, "could not update " .. table.concat(failed, ", "))
+  assert(ended, "a build step does not end")
 end)
 if not ok then
   io.stdout:write("\n  Error: " .. tostring(err):gsub("^.-:%d+: ", "") .. "\n")

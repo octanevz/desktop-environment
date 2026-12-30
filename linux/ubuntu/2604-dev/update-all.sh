@@ -608,7 +608,7 @@ fi
 # nothing else would say so.
 say_if_newer_node() {
     local latest
-    latest="$(fetch https://nodejs.org/dist/index.json |
+    latest="$(fetch_text https://nodejs.org/dist/index.json |
         jq -r 'first(.[] | select(.lts)) | .version | ltrimstr("v") | split(".")[0]' || true)"
     if [ -z "$latest" ]; then
         failed "the check for a newer Node.js LTS"

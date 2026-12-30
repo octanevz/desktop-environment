@@ -32,8 +32,8 @@ set -euo pipefail
 # written, so a load never loses settings that were never dumped.
 #
 # The script stops at the first thing that fails: an extension that has no
-# release for this shell, or a step that cannot reach dconf, over SSH for
-# example. The next plain run continues from there.
+# release for this shell, or a setting dconf rejects. The next plain run
+# continues from there.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -68,19 +68,7 @@ stop_at_failure
 # -----------------------------------------------------------------------------
 step "Install the GNOME extensions"
 log "Verifying the prerequisites..."
-MISSING_COMMANDS=()
-for cmd in curl dconf python3; do
-    if ! command -v "$cmd" > /dev/null 2>&1; then
-        MISSING_COMMANDS+=("$cmd")
-    fi
-done
-
-if [ "${#MISSING_COMMANDS[@]}" -gt 0 ]; then
-    echo "Missing prerequisites: ${MISSING_COMMANDS[*]}" >&2
-    echo "They are installed by setup-00-packages.sh - run that first, then" >&2
-    echo "re-run this script." >&2
-    exit 1
-fi
+need_from setup-00-packages curl dconf python3
 
 if ! command -v gnome-shell > /dev/null 2>&1; then
     echo "gnome-shell was not found. This script only makes sense on a GNOME" >&2
@@ -88,13 +76,21 @@ if ! command -v gnome-shell > /dev/null 2>&1; then
     exit 1
 fi
 
-# gnome-extensions ships with gnome-shell and does the installing and enabling
-# here, so it is a hard requirement rather than something to work around.
-if ! command -v gnome-extensions > /dev/null 2>&1; then
-    echo "gnome-extensions was not found. It ships with gnome-shell, so this" >&2
-    echo "is an incomplete GNOME installation - fix that and re-run." >&2
+# gnome-extensions ships with gnome-shell and does the installing here, so it
+# is a hard requirement rather than something to work around. So are gsettings
+# and the settings of the shell, for enabling the extensions.
+SCHEMAS=""
+if command -v gsettings > /dev/null 2>&1; then
+    SCHEMAS="$(gsettings list-schemas)"
+fi
+if ! command -v gnome-extensions > /dev/null 2>&1 || ! grep -qx "org.gnome.shell" <<< "$SCHEMAS"; then
+    echo "gnome-extensions, gsettings or the settings of GNOME Shell are missing." >&2
+    echo "They come with gnome-shell, so this is an incomplete GNOME installation" >&2
+    echo "- fix that and re-run." >&2
     exit 1
 fi
+
+need_desktop
 
 # Extension Manager comes from setup-00-packages.sh; it is not needed to
 # install the extensions, only to configure them afterwards, so this is a
@@ -146,7 +142,7 @@ sys.exit(0 if sys.argv[2] in map(str, metadata.get("shell-version", [])) else 1)
     fi
 
     log "Querying extensions.gnome.org for $uuid..."
-    INFO="$(fetch "$EGO_URL/extension-info/?uuid=$uuid")"
+    INFO="$(fetch_text "$EGO_URL/extension-info/?uuid=$uuid")"
 
     # Prints "<pk> <version>" for the matching shell, or nothing at all.
     RELEASE="$(printf '%s' "$INFO" | python3 -c "
@@ -174,6 +170,7 @@ if release:
     download "$EGO_URL/download-extension/$uuid.shell-extension.zip?version_tag=$VERSION_TAG" "$ZIP"
 
     gnome-extensions install --force "$ZIP"
+    need "$METADATA"
 
     log "Installed $uuid version $EXTENSION_VERSION."
 }
@@ -193,22 +190,17 @@ done
 # dropped from disabled-extensions, which takes precedence over it.
 #
 # The write goes through dconf rather than gsettings set because gsettings
-# exits 0 even when it could not reach dconf (see setup-00-packages.sh);
-# without the session bus, as over SSH, the commands to run inside the
-# desktop are printed instead.
+# exits 0 even when it could not reach dconf (see setup-00-packages.sh).
 enable_extensions() {
     log "Enabling the extensions..."
-    if command -v gsettings > /dev/null 2>&1 &&
-        gsettings list-schemas 2> /dev/null | grep -x "org.gnome.shell" > /dev/null; then
-        for key in enabled-extensions disabled-extensions; do
-            CURRENT="$(gsettings get org.gnome.shell "$key")"
+    for key in enabled-extensions disabled-extensions; do
+        CURRENT="$(gsettings get org.gnome.shell "$key")"
 
-            # Prints the list with the UUIDs added (enabled) or removed
-            # (disabled) as a GVariant literal, or nothing when it is
-            # unchanged.
-            # The type prefix is always carried, because dconf cannot infer the
-            # type of a bare [].
-            WANTED="$(python3 -c "
+        # Prints the list with the UUIDs added (enabled) or removed (disabled)
+        # as a GVariant literal, or nothing when it is unchanged. The type
+        # prefix is always carried, because dconf cannot infer the type of a
+        # bare [].
+        WANTED="$(python3 -c "
 import ast, sys
 key, current = sys.argv[1], sys.argv[2]
 uuids = sys.argv[3:]
@@ -221,18 +213,14 @@ if new != items:
     print('@as [' + ', '.join(repr(u) for u in new) + ']')
 " "$key" "$CURRENT" "${EXTENSION_UUIDS[@]}")"
 
-            if [ -z "$WANTED" ]; then
-                log "$key is already up to date."
-            elif dconf write "/org/gnome/shell/$key" "$WANTED" 2> /dev/null; then
-                log "Updated $key: ${WANTED#@as }"
-            else
-                failed "$key - inside a desktop session, run: gsettings set org.gnome.shell $key \"${WANTED#@as }\""
-            fi
-        done
-    else
-        echo "There is no GNOME Shell schema, so they cannot be enabled." >&2
-        return 1
-    fi
+        if [ -z "$WANTED" ]; then
+            log "$key is already up to date."
+        else
+            dconf write "/org/gnome/shell/$key" "$WANTED" ||
+                failed "the key /org/gnome/shell/$key"
+            log "Updated $key: ${WANTED#@as }"
+        fi
+    done
 }
 attempt "enabling the extensions" enable_extensions
 
@@ -264,8 +252,9 @@ load_settings() {
     fi
 
     CURRENT="$(dconf dump "$DCONF_PATH")"
+    WANTED="$(cat "$DUMP_FILE")"
 
-    if [ "$CURRENT" = "$(cat "$DUMP_FILE")" ]; then
+    if [ "$CURRENT" = "$WANTED" ]; then
         log "$DCONF_PATH is already up to date."
         return
     fi
@@ -278,14 +267,9 @@ load_settings() {
         log "Backed up $DCONF_PATH -> $BACKUP"
     fi
 
-    if dconf load "$DCONF_PATH" < "$DUMP_FILE" 2> /dev/null; then
-        log "Loaded $DUMP_NAME into $DCONF_PATH."
-    else
-        # The path is shell-quoted for the printed command, as the alias in
-        # setup-01-devtools.sh is: a checkout under a directory with a space
-        # would otherwise split when the line is pasted.
-        failed "the settings in $DUMP_NAME - inside a desktop session, run: dconf load $DCONF_PATH < $(printf '%q' "$DUMP_FILE")"
-    fi
+    dconf load "$DCONF_PATH" < "$DUMP_FILE" ||
+        failed "the settings of $DUMP_FILE in $DCONF_PATH"
+    log "Loaded $DUMP_NAME into $DCONF_PATH."
 }
 log "Loading the extension settings..."
 for entry in "${DCONF_SETTINGS[@]}"; do
@@ -305,7 +289,7 @@ print(json.load(open(sys.argv[1])).get("version", "unknown"))
 ' "$METADATA")"
         log "$uuid: version $INSTALLED"
     else
-        log "$uuid: not installed"
+        failed "the extension $uuid, which is not installed"
     fi
 done
 

@@ -41,6 +41,22 @@ fi
 stop_at_failure
 
 # -----------------------------------------------------------------------------
+# Verify the prerequisites
+# -----------------------------------------------------------------------------
+need_from setup-00-packages bwrap jq socat
+need_from setup-01-devtools claude codex herdr npx orca-ide
+
+# Without a working bubblewrap, Claude Code runs the commands without a sandbox
+# and only says so in /status. sandbox.failIfUnavailable would make it refuse
+# to start; it is not set, because then it could not help to repair that
+# either. Ubuntu allows bubblewrap what it needs through a profile in its
+# apparmor package.
+if ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net true; then
+    failed "the sandboxes - check that /etc/apparmor.d/bwrap-userns-restrict exists and is loaded"
+fi
+log "The sandboxes of Claude Code and Codex can start."
+
+# -----------------------------------------------------------------------------
 # Install Claude Code Plugins (official marketplace)
 # -----------------------------------------------------------------------------
 # The three *-lsp plugins only wrap a language server: csharp-ls, pyright and
@@ -97,11 +113,15 @@ attempt "the skill find-skills" install_find_skills
 # Orca's is removed first, or its next "skills update" would overwrite the
 # copies from Orca. computer-use is the former name of orca-computer-use.
 install_orca_skills() {
-    need orca-ide npx
+    local skill source
+    need orca-ide npx jq
     SKILL_LOCK="$HOME/.agents/.skill-lock.json"
     for skill in computer-use "${ORCA_SKILLS[@]}"; do
-        if [ -f "$SKILL_LOCK" ] &&
-            [ "$(jq -r --arg skill "$skill" '.skills[$skill].source // empty' "$SKILL_LOCK")" = "stablyai/orca" ]; then
+        source=""
+        if [ -f "$SKILL_LOCK" ]; then
+            source="$(jq -r --arg skill "$skill" '.skills[$skill].source // empty' "$SKILL_LOCK")"
+        fi
+        if [ "$source" = "stablyai/orca" ]; then
             log "Removing the $skill skill the skills CLI installed..."
             npx -y skills remove -g -y -s "$skill"
         fi
@@ -178,7 +198,7 @@ turn_on_sandbox() {
             cp -p "$CLAUDE_SETTINGS" "$CLAUDE_BACKUP"
             log "Backed up $CLAUDE_SETTINGS -> $CLAUDE_BACKUP"
         fi
-        printf '%s\n' "$CLAUDE_MERGED" > "$CLAUDE_SETTINGS"
+        replace_file "$CLAUDE_SETTINGS" <<< "$CLAUDE_MERGED"
         log "Added the sandbox to $CLAUDE_SETTINGS."
     fi
 
@@ -187,19 +207,6 @@ turn_on_sandbox() {
     mkdir -p "$HOME/.cache/uv" "$HOME/.npm/_cacache" "$HOME/.nuget/packages"
 }
 attempt "the sandbox of Claude Code" turn_on_sandbox
-
-# Without a working bubblewrap, Claude Code runs the commands without a sandbox
-# and only says so in /status. sandbox.failIfUnavailable would make it refuse
-# to start; it is not set, because then it could not help to repair that
-# either. Ubuntu allows bubblewrap what it needs through a profile in its
-# apparmor package.
-if ! command -v bwrap > /dev/null 2>&1 || ! command -v socat > /dev/null 2>&1; then
-    failed "the sandboxes, which do not work yet - sudo apt install bubblewrap socat"
-elif ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net true; then
-    failed "the sandboxes - check that /etc/apparmor.d/bwrap-userns-restrict exists and is loaded"
-else
-    log "The sandboxes of Claude Code and Codex can start."
-fi
 
 # -----------------------------------------------------------------------------
 # Point out the missing logins

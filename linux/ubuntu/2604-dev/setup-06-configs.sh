@@ -23,9 +23,9 @@ set -euo pipefail
 # settings: the previous value of every key that changes is saved to a file
 # "dconf load /" can put back.
 #
-# The script stops at the first thing that fails, such as a step that cannot
-# reach dconf, over SSH for example, or a herdr configuration that herdr
-# rejects. It says what to do, and the next plain run continues from there.
+# The script stops at the first thing that fails, such as a setting that dconf
+# rejects, or a herdr configuration that herdr rejects. It says what to do, and
+# the next plain run continues from there.
 #
 # To capture your own desktop settings, change them in Settings or Tweaks
 # and dump them on the machine:
@@ -61,6 +61,20 @@ stop_at_failure
 
 # The files to install, next to this script.
 CONFIG_DIR="$SETUP_DIR/config"
+
+# -----------------------------------------------------------------------------
+# Verify the prerequisites
+# -----------------------------------------------------------------------------
+need_from setup-00-packages dconf git
+need_from setup-01-devtools herdr /usr/share/applications/google-chrome.desktop
+need_from setup-03-alacritty /usr/local/share/applications/Alacritty.desktop
+for name in gsettings xdg-mime; do
+    if ! is_there "$name"; then
+        echo "$name is missing. It is part of Ubuntu Desktop." >&2
+        exit 1
+    fi
+done
+need_desktop
 
 # -----------------------------------------------------------------------------
 # Install one configuration file
@@ -129,6 +143,13 @@ attempt "the Alacritty configuration" configure_alacritty
 # than pinned to a commit, so a --force re-run - and update-all.sh, which pulls
 # it too - picks up themes added upstream.
 install_alacritty_themes() {
+    if [ -e "$ALACRITTY_THEME_DIR" ] && {
+        [ ! -d "$ALACRITTY_THEME_DIR/themes" ] ||
+            ! git -C "$ALACRITTY_THEME_DIR" rev-parse --quiet --verify HEAD > /dev/null
+    }; then
+        log "The Alacritty themes are not complete."
+        move_aside "$ALACRITTY_THEME_DIR"
+    fi
     if [ -d "$ALACRITTY_THEME_DIR/.git" ]; then
         THEME_BEFORE="$(git -C "$ALACRITTY_THEME_DIR" rev-parse --short HEAD)"
         git -C "$ALACRITTY_THEME_DIR" pull --ff-only --quiet
@@ -141,7 +162,7 @@ install_alacritty_themes() {
         fi
     else
         log "Cloning the Alacritty themes..."
-        git clone --quiet "$ALACRITTY_THEME_REPO" "$ALACRITTY_THEME_DIR"
+        clone_into "$ALACRITTY_THEME_DIR" "$ALACRITTY_THEME_REPO" --quiet
         log "  Cloned at $(git -C "$ALACRITTY_THEME_DIR" rev-parse --short HEAD)."
     fi
 
@@ -171,11 +192,7 @@ set_default_terminal() {
     install_config "$CONFIG_DIR/xdg-terminals.list" "$CONFIG_HOME/xdg-terminals.list"
 
     if command -v xdg-terminal-exec > /dev/null 2>&1; then
-        if [ -f /usr/local/share/applications/Alacritty.desktop ]; then
-            log "  Ctrl+Alt+T and \"Open in Terminal\" now open Alacritty."
-        else
-            failed "Alacritty as the default terminal - setup-03-alacritty.sh installs it"
-        fi
+        log "  Ctrl+Alt+T and \"Open in Terminal\" now open Alacritty."
     else
         log "  xdg-terminal-exec is not installed - the list is in place for when"
         log "  it is."
@@ -191,27 +208,23 @@ attempt "the default terminal" set_default_terminal
 # GNOME Settings keeps it too, and needs no desktop session for it.
 set_default_browser() {
     step "Make Chrome the default browser"
-    if [ ! -f /usr/share/applications/google-chrome.desktop ]; then
-        failed "Chrome as the default browser - setup-01-devtools.sh installs it"
-    else
-        BROWSER_CHANGES=()
-        for type in "${BROWSER_TYPES[@]}"; do
-            if [ "$(xdg-mime query default "$type")" != "google-chrome.desktop" ]; then
-                BROWSER_CHANGES+=("$type")
-            fi
-        done
-        if [ ${#BROWSER_CHANGES[@]} -eq 0 ]; then
-            log "Chrome is the default browser already."
-        else
-            if [ -f "$CONFIG_HOME/mimeapps.list" ]; then
-                cp -p "$CONFIG_HOME/mimeapps.list" "$CONFIG_HOME/mimeapps.list.bak-$TIMESTAMP"
-                log "  Backed up mimeapps.list -> $CONFIG_HOME/mimeapps.list.bak-$TIMESTAMP"
-            fi
-            mkdir -p "$CONFIG_HOME"
-            xdg-mime default google-chrome.desktop "${BROWSER_CHANGES[@]}"
-            log "Links now open in Chrome."
+    BROWSER_CHANGES=()
+    for type in "${BROWSER_TYPES[@]}"; do
+        if [ "$(xdg-mime query default "$type")" != "google-chrome.desktop" ]; then
+            BROWSER_CHANGES+=("$type")
         fi
+    done
+    if [ ${#BROWSER_CHANGES[@]} -eq 0 ]; then
+        log "Chrome is the default browser already."
+        return
     fi
+    if [ -f "$CONFIG_HOME/mimeapps.list" ]; then
+        cp -p "$CONFIG_HOME/mimeapps.list" "$CONFIG_HOME/mimeapps.list.bak-$TIMESTAMP"
+        log "  Backed up mimeapps.list -> $CONFIG_HOME/mimeapps.list.bak-$TIMESTAMP"
+    fi
+    mkdir -p "$CONFIG_HOME"
+    xdg-mime default google-chrome.desktop "${BROWSER_CHANGES[@]}"
+    log "Links now open in Chrome."
 }
 attempt "the default browser" set_default_browser
 
@@ -229,14 +242,12 @@ configure_herdr() {
     log "Installing the herdr configuration..."
     install_config "$CONFIG_DIR/herdr/config.toml" "$CONFIG_HOME/herdr/config.toml"
 
-    if command -v herdr > /dev/null 2>&1; then
-        if herdr config check > /dev/null 2>&1; then
-            log "  herdr config check: ok."
-        else
-            # The file is in place but herdr rejects it - a key it no longer
-            # knows, most likely.
-            failed "the herdr configuration - 'herdr config check' says why; fix config/herdr/config.toml"
-        fi
+    if herdr config check > /dev/null 2>&1; then
+        log "  herdr config check: ok."
+    else
+        # The file is in place but herdr rejects it - a key it no longer
+        # knows, most likely.
+        failed "the herdr configuration - 'herdr config check' says why; fix config/herdr/config.toml"
     fi
 }
 attempt "the herdr configuration" configure_herdr
@@ -266,9 +277,7 @@ attempt "the lazygit configuration" configure_lazygit
 # a time. The backup is written without them, in load format, so it can be
 # put back with "dconf load / < <backup>".
 #
-# dconf read works from the database file alone, but writing needs the dconf
-# service on the session bus, which is not there over SSH. The first failed
-# write ends the loop, and the script asks to be run again on the desktop.
+# The first write that dconf rejects ends the script, which names the key.
 apply_gnome_settings() {
     step "Configure GNOME"
     need dconf
@@ -286,7 +295,6 @@ apply_gnome_settings() {
     DCONF_PATH=""
     BACKUP_SECTION=""
     CHANGED=0
-    UNREACHABLE=0
     while IFS= read -r line || [ -n "$line" ]; do
         case "$line" in
             "" | "#"*)
@@ -308,10 +316,6 @@ apply_gnome_settings() {
             continue
         fi
 
-        if [ "$UNREACHABLE" = "1" ]; then
-            continue
-        fi
-
         # Backed up BEFORE the write, so a backup that cannot be written (set
         # -e ends the function on it) never leaves a changed key without its
         # old value. A key that was never set has nothing to put back, and is
@@ -327,20 +331,14 @@ apply_gnome_settings() {
             printf '%s=%s\n' "$key" "$current" >> "$GNOME_SETTINGS_BACKUP"
         fi
 
-        if ! dconf write "$DCONF_PATH$key" "$wanted" 2> /dev/null; then
-            UNREACHABLE=1
-            continue
-        fi
+        dconf write "$DCONF_PATH$key" "$wanted" ||
+            failed "the GNOME setting $DCONF_PATH$key"
 
         log "  $DCONF_PATH$key: ${current:-<unset>} -> $wanted"
         CHANGED=$((CHANGED + 1))
     done < "$GNOME_SETTINGS"
 
-    if [ "$UNREACHABLE" = "1" ]; then
-        # Not a "dconf load" to paste: only this script backs up the old
-        # values.
-        failed "the GNOME settings - run this script again in a terminal on the desktop"
-    elif [ "$CHANGED" = "0" ]; then
+    if [ "$CHANGED" = "0" ]; then
         log "  GNOME settings are already up to date."
     else
         if [ -f "$GNOME_SETTINGS_BACKUP" ]; then
@@ -393,11 +391,12 @@ pin_dock_favorites() {
     # The previous favourites are saved before they are replaced, like every
     # other file this script touches, and an unchanged dock is left alone. The
     # write goes through dconf rather than gsettings set because gsettings
-    # exits 0 even when it could not reach dconf (see setup-00-packages.sh);
-    # without the session bus, as over SSH, the command to run inside the
-    # desktop is printed instead.
-    if command -v gsettings > /dev/null 2>&1 &&
-        gsettings list-schemas 2> /dev/null | grep -x "org.gnome.shell" > /dev/null; then
+    # exits 0 even when it could not reach dconf (see setup-00-packages.sh).
+    #
+    # The list of schemas is read on its own, so that a gsettings that fails is
+    # noticed. Without GNOME, in a container for tests, there is no dock.
+    SCHEMAS="$(gsettings list-schemas)"
+    if grep -qx "org.gnome.shell" <<< "$SCHEMAS"; then
         # gsettings get prints an empty list as "@as []" and a populated one
         # without the type prefix, so the prefix is stripped for the
         # comparison; the write always carries it, because dconf cannot infer
@@ -410,11 +409,9 @@ pin_dock_favorites() {
             mkdir -p "$(dirname "$DOCK_BACKUP")"
             printf '%s\n' "$CURRENT_FAVORITES" > "$DOCK_BACKUP"
             log "  Backed up the previous dock -> $DOCK_BACKUP"
-            if dconf write /org/gnome/shell/favorite-apps "@as [$FAVORITES]" 2> /dev/null; then
-                log "  Dock: $FAVORITES"
-            else
-                failed "the dock - inside a desktop session, run: gsettings set org.gnome.shell favorite-apps \"[$FAVORITES]\""
-            fi
+            dconf write /org/gnome/shell/favorite-apps "@as [$FAVORITES]" ||
+                failed "the dock, the key /org/gnome/shell/favorite-apps"
+            log "  Dock: $FAVORITES"
         fi
     else
         log "  No GNOME Shell schema found - skipping the dock."

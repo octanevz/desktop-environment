@@ -295,7 +295,8 @@ for entry in "${NERD_FONTS[@]}"; do
         problem "The font $name is missing" "setup-00-packages.sh --force"
     fi
 done
-if [ -x "$HOME/.local/share/JetBrains/Toolbox/bin/jetbrains-toolbox" ]; then
+if [ -x "$HOME/.local/share/JetBrains/Toolbox/bin/jetbrains-toolbox" ] &&
+    [ -L "$HOME/.local/bin/jetbrains-toolbox" ]; then
     ok "JetBrains Toolbox is installed"
 else
     problem "JetBrains Toolbox is missing" "setup-01-devtools.sh --force"
