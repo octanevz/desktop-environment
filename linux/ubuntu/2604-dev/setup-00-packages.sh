@@ -252,21 +252,33 @@ for entry in "${ZSH_PLUGINS[@]}"; do
     attempt "${entry%%|*}" clone_zsh_plugin "${entry%%|*}" "${entry#*|}"
 done
 
-# Update .zshrc to enable plugins. fzf-tab has to come before the two others,
-# which wrap the keys it binds.
+# Turn the plugins on in .zshrc, in the order of the list, after those that are
+# there already. When all of them are there, the line stays as it is. One that
+# has been taken off the list since is not turned off.
+enabled_zsh_plugins() {
+    sed -n 's/^plugins=(\([^)]*\)).*/\1/p' ~/.zshrc
+}
 enable_zsh_plugins() {
+    local enabled plugin missing=0
+    local wanted=("${ZSH_PLUGINS[@]%%|*}") present=() line=()
     need "$HOME/.zshrc"
     log "Configuring Zsh plugins in .zshrc..."
-    if ! grep -q "zsh-autosuggestions" ~/.zshrc; then
-        sed -i --follow-symlinks 's/plugins=(git)/plugins=(git zsh-autosuggestions zsh-syntax-highlighting)/' ~/.zshrc
+    read -ra present <<< "$(enabled_zsh_plugins)"
+    for plugin in "${wanted[@]}"; do
+        [[ " ${present[*]} " == *" $plugin "* ]] || missing=1
+    done
+    if [ "$missing" -eq 1 ]; then
+        for plugin in "${present[@]}"; do
+            [[ " ${wanted[*]} " == *" $plugin "* ]] || line+=("$plugin")
+        done
+        line+=("${wanted[@]}")
+        sed -i --follow-symlinks "s/^plugins=([^)]*)/plugins=(${line[*]})/" ~/.zshrc
     fi
-    sed -i --follow-symlinks '/^plugins=(/{/fzf-tab/!s/zsh-autosuggestions/fzf-tab zsh-autosuggestions/}' ~/.zshrc
 
-    # The sed only knows the stock template line, so verify the result instead
-    # of trusting it: read the entries between the parentheses of the active
-    # plugins= line and check each plugin is one of them. A mention in a
-    # comment does not count, which is why this does not grep the whole file.
-    enabled="$(sed -n 's/^plugins=(\([^)]*\)).*/\1/p' ~/.zshrc)"
+    # The sed only knows a plugins= line that is not spread over several, so
+    # verify the result instead of trusting it. A mention in a comment does not
+    # count, which is why this does not grep the whole file.
+    enabled="$(enabled_zsh_plugins)"
     for plugin in "${ZSH_PLUGINS[@]%%|*}"; do
         if [[ " $enabled " == *" $plugin "* ]]; then
             log "$plugin is enabled in .zshrc."

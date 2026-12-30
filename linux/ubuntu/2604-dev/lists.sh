@@ -122,8 +122,8 @@ APT_PACKAGES=(
     zsh
 )
 
-# The plugins of Oh My Zsh: name|repository. fzf-tab has to come before the two
-# others, which wrap the keys it binds.
+# The plugins of Oh My Zsh: name|repository. They are turned on in this order.
+# fzf-tab has to come before the two others, which wrap the keys it binds.
 ZSH_PLUGINS=(
     "fzf-tab|https://github.com/Aloxaf/fzf-tab"
     "zsh-autosuggestions|https://github.com/zsh-users/zsh-autosuggestions"
