@@ -21,7 +21,7 @@ The scripts are in [`linux/ubuntu/2604-dev/`](../linux/ubuntu/2604-dev/). Back t
 
 Run everything from a terminal on the desktop, not over SSH, because the GNOME settings need a running session.
 
-When something fails, the scripts carry on with the rest and list at the end what is missing. Run the same block again to retry only that; it is safe to repeat.
+When a step fails, the script stops there and says which one it was, because the next steps may need it. Solve the cause and run the same block again; it is safe to repeat and passes quickly over what is already done. Go on to the next block only when a script has completed.
 
 ### 1. Clone the repository
 
@@ -69,7 +69,7 @@ The first script asks for your name and email and whether you want to log in to 
 
 ```bash
 cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
-  { ./setup-07-git.sh; ./setup-08-azure.sh; }
+  ./setup-07-git.sh && ./setup-08-azure.sh
 ```
 
 To log in later, run `./setup-07-git.sh --force` for GitHub or `az login` for Azure.
@@ -80,7 +80,7 @@ This installs the plugins and skills of the agents, then logs in to Claude Code 
 
 ```bash
 cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev &&
-  { ./setup-agents.sh; claude auth login; codex login; }
+  ./setup-agents.sh && claude auth login && codex login
 ```
 
 ## What remains to be done by hand
@@ -185,8 +185,8 @@ Docker does not work in the sandbox of Claude Code, so it asks each time. That i
 
 Run `check-setup`. It starts every tool, compares the settings and lists the problems, each with the script that solves it. It changes nothing.
 
-- **"Not everything could be set up":** the list names what is missing; the errors are further up. Fix what it says, or just try again if it was the network, and run the script again without `--force`. Until everything is there, it does not count as completed and ends with exit code 1.
-- **"skipped, because … is missing":** a program from an earlier script is not there. Run that script again first.
+- **"This failed: …":** a setup script has stopped at this step; the error is further up. Fix what it says, or just try again if it was the network, with the command it names. Until everything is there, the script does not count as completed.
+- **"(… is missing)":** a program from an earlier script is not there. Run that script again first.
 - **"There is no usable checksum" or "does not match its checksum":** the file was not installed. Usually the network or GitHub had a problem; try again later.
 - **"has a key that is not known here":** a vendor signs its packages with a new key. Check on its website that the key is real, then add its fingerprint to `APT_KEYS` in `lists.sh`.
 - **What happened?** The scripts 00 to 04, `update-sys` and `update-all` record each run in `~/.local/state/dev-workstation/logs/`; show one with `less -R`. The last ten of each are kept.
@@ -207,7 +207,7 @@ The comments at the top of each script describe in detail what it does and why. 
 | `setup-04-lazyvim.sh` | LazyVim with its plugins, language servers, linters, formatters and debuggers |
 | `setup-05-gnome-extensions.sh` | The Caffeine and Tiling Shell extensions with their settings |
 | `setup-06-configs.sh` | Deploys `config/`: Alacritty, herdr, lazygit, GNOME settings and the dock; makes Chrome the default browser |
-| `run-setup.sh` | Runs 02 to 06 one after the other, carries on when one fails, and lists those that did not complete |
+| `run-setup.sh` | Runs 02 to 06 one after the other and stops when one fails |
 | `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS; asks whether to log in to GitHub |
 | `setup-08-azure.sh` | Asks whether to log in to Azure |
 | `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, and the sandbox of Claude Code; can be repeated at any time |

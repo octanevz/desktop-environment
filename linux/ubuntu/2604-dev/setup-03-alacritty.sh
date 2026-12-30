@@ -53,15 +53,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 # reinstall even when the installed version already matches.
 setup_begin "$@"
 log_run "$@"
-tmp_dir
-share_lock
+stop_at_failure
 use_local_docker
 sudo_keepalive
 
 # -----------------------------------------------------------------------------
 # Check the prerequisites
 # -----------------------------------------------------------------------------
-step "Install Alacritty"
+step "Check what Alacritty needs"
 log "Checking the prerequisites..."
 if ! command -v docker > /dev/null 2>&1; then
     echo "Docker is not installed. Run setup-01-devtools.sh first." >&2
@@ -153,7 +152,7 @@ fi
 if [ -z "$ALACRITTY_VERSION" ]; then
     ALACRITTY_VERSION="v$(github_latest alacritty/alacritty)"
 fi
-log "Checking out the requested revision..."
+step "Check out Alacritty"
 ALACRITTY_REPO="https://github.com/alacritty/alacritty.git"
 
 if [ ! -d "$ALACRITTY_SRC/.git" ]; then
@@ -266,6 +265,7 @@ fi
 # completion, so it must not lose the marker either.
 setup_invalidate
 
+step "Build Alacritty"
 log "Building Alacritty $ALACRITTY_VERSION in a $BUILD_IMAGE container..."
 
 docker volume create "$ALACRITTY_CACHE_VOLUME" > /dev/null
@@ -349,6 +349,7 @@ log "Build completed successfully!"
 # -----------------------------------------------------------------------------
 # Install the terminfo
 # -----------------------------------------------------------------------------
+step "Install Alacritty"
 log "Installing the terminfo..."
 sudo tic -xe alacritty,alacritty-direct "$ALACRITTY_SRC/extra/alacritty.info"
 

@@ -6,7 +6,8 @@ set -euo pipefail
 # - Renews the signing keys of the package sources
 # - Updates and cleans up the Ubuntu packages
 # - Refreshes the snaps
-# - Lists what could not be updated, and then exits with 1
+# - Lists what became of each step, and exits with 1 when one failed. That does
+#   not keep the others from running
 #
 # There is an alias for it, see config/shell/interactive.sh, and update-all.sh
 # runs it first.
@@ -27,15 +28,11 @@ sudo_keepalive
 # goes on.
 step "Update the Ubuntu packages"
 renew_apt_keys
-attempt "a package source; packages from there may be out of date - sudo apt update" \
+attempt "the package lists - sudo apt update; packages from a source that failed may be out of date" \
     sudo apt update -y --error-on=any
-
-update_packages() {
-    sudo apt upgrade -y
-    sudo apt autoremove -y
-    sudo apt autoclean -y
-}
-attempt "the Ubuntu packages - sudo apt upgrade" update_packages
+attempt "the Ubuntu packages - sudo apt upgrade" sudo apt upgrade -y
+attempt "removing unused packages - sudo apt autoremove" sudo apt autoremove -y
+attempt "removing outdated downloads of apt - sudo apt autoclean" sudo apt autoclean -y
 
 # -----------------------------------------------------------------------------
 # Refresh the snaps
@@ -46,7 +43,7 @@ if command -v snap > /dev/null 2>&1; then
     attempt "the snaps - sudo snap refresh" sudo snap refresh
 fi
 
-if show_failures "Not everything could be updated:"; then
+if ! show_results; then
     echo "The errors are further up. Run update-sys again to retry." >&2
     exit 1
 fi

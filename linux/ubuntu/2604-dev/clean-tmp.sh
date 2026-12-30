@@ -11,6 +11,8 @@ set -euo pipefail
 # - Removes the Docker build cache, if the answer was yes
 # - Lists old Node.js versions and the backups of the setup scripts
 # - Shows the free disk space before and after
+# - Lists what became of each step, and exits with 1 when one failed. That does
+#   not keep the others from running. What is in use is left out, not a failure
 #
 # What it removes is downloaded or built again when it is needed - except your
 # own files in /tmp and /var/tmp, which are gone: keep nothing there that you
@@ -39,6 +41,7 @@ if ! take_lock; then
     echo "files it needs. Run clean-tmp again when it has finished." >&2
     exit 1
 fi
+collect_failures
 
 # -----------------------------------------------------------------------------
 # Ask about the Docker build cache
@@ -55,7 +58,10 @@ if [ -n "$DOCKER_CACHE" ] && [ "$DOCKER_CACHE" != "0B" ]; then
     fi
 fi
 
-sudo_keepalive
+# Without the password, the steps that need it fail, see need_root.
+if ! sudo_keepalive; then
+    failed "what needs the password for sudo"
+fi
 
 # The tools below must not take settings from the project the terminal happens
 # to be in; update-all.sh explains this in detail.
@@ -107,9 +113,15 @@ open_tmp_files() {
 show_tmp() {
     sudo du -xsh /tmp /var/tmp 2> /dev/null || true
 }
-log "Before:"
-show_tmp
-sudo systemd-tmpfiles --clean - << CONFIG
+clean_tmp_dirs() {
+    local open_files
+    need_root
+    # Not in the configuration itself: a failure would go unnoticed there, and
+    # the open files would not be spared.
+    open_files="$(open_tmp_files)"
+    log "Before:"
+    show_tmp
+    sudo systemd-tmpfiles --clean - << CONFIG
 e /tmp - - - $TMP_MAX_AGE
 e /var/tmp - - - $TMP_MAX_AGE
 e "${XDG_CACHE_HOME:-$HOME/.cache}/orca-updater/pending" - - - $TMP_MAX_AGE
@@ -122,52 +134,79 @@ x /tmp/com.google.Chrome.*
 x /tmp/.org.chromium.*
 x /tmp/scoped_dir*
 x /tmp/ssh-*
-$(open_tmp_files)
+$open_files
 CONFIG
-log "After removing what was unused for $TMP_MAX_AGE:"
-show_tmp
+    log "After removing what was unused for $TMP_MAX_AGE:"
+    show_tmp
+}
+attempt "the temporary directories" clean_tmp_dirs
 
 # -----------------------------------------------------------------------------
 # Empty the download caches
 # -----------------------------------------------------------------------------
 # Each through the tool's own command. A tool that is not installed is skipped.
 step "Empty the download caches"
-log "apt..."
-sudo apt-get clean
+clean_apt() {
+    log "apt..."
+    need_root
+    sudo apt-get clean
+}
+attempt "the cache of apt - sudo apt-get clean" clean_apt
 
-# shellcheck disable=SC1091 # created by the nvm installer in setup-01
-if [ -s "$NVM_DIR/nvm.sh" ]; then
-    # --no-use: the default version is selected below, not one an .nvmrc or
-    # the calling shell names.
-    \. "$NVM_DIR/nvm.sh" --no-use
+# --no-use: the default version is selected below, not one an .nvmrc or the
+# calling shell names.
+clean_nvm() {
     log "nvm..."
+    # shellcheck disable=SC1091 # created by the nvm installer in setup-01
+    \. "$NVM_DIR/nvm.sh" --no-use
     nvm cache clear
-    if nvm use default > /dev/null 2>&1; then
-        # npm wants --force because it considers its cache self-healing and
-        # never in need of cleaning; the reason here is its size. Programs
-        # started with npx live in another directory, which stays.
-        log "npm..."
-        npm cache clean --force --loglevel=error
+}
+
+# npm wants --force because it considers its cache self-healing and never in
+# need of cleaning; the reason here is its size. Programs started with npx live
+# in another directory, which stays.
+clean_npm() {
+    log "npm..."
+    # shellcheck disable=SC1091 # created by the nvm installer in setup-01
+    \. "$NVM_DIR/nvm.sh" --no-use
+    if ! nvm use default > /dev/null 2>&1; then
+        left_out "the cache of npm (Node.js has no default version)"
+        return
     fi
+    npm cache clean --force --loglevel=error
+}
+if [ -s "$NVM_DIR/nvm.sh" ]; then
+    attempt "the cache of nvm - nvm cache clear" clean_nvm
+    attempt "the cache of npm - npm cache clean --force" clean_npm
 fi
 
 # uv waits for its other processes to finish before it empties the cache, and
 # a tool started with uvx counts as one for as long as it runs. So it is given
-# a few seconds and then skipped.
-if command -v uv > /dev/null 2>&1; then
+# a few seconds and then left out. uv has no exit status of its own for that,
+# only the message.
+clean_uv() {
     log "uv..."
-    if ! UV_LOCK_TIMEOUT=5 uv cache clean; then
-        log "Skipped the uv cache - see the message above."
+    if UV_LOCK_TIMEOUT=5 uv cache clean 2> "$TMP_DIR/uv.log"; then
+        cat "$TMP_DIR/uv.log" >&2
+    elif grep -q "when waiting for lock" "$TMP_DIR/uv.log"; then
+        left_out "the cache of uv (in use)"
+    else
+        cat "$TMP_DIR/uv.log" >&2
+        return 1
     fi
+}
+if command -v uv > /dev/null 2>&1; then
+    attempt "the cache of uv - uv cache clean" clean_uv
 fi
 
 # What NuGet downloaded, not the unpacked packages in ~/.nuget/packages: the
 # projects on this machine use those.
 if command -v dotnet > /dev/null 2>&1; then
     log "NuGet..."
-    if ! dotnet nuget locals http-cache --clear || ! dotnet nuget locals temp --clear; then
-        log "Skipped the NuGet caches - see the message above."
-    fi
+    for cache in http-cache temp; do
+        attempt "the $cache of NuGet - dotnet nuget locals $cache --clear" \
+            dotnet nuget locals "$cache" --clear
+    done
 fi
 
 # -----------------------------------------------------------------------------
@@ -175,26 +214,35 @@ fi
 # -----------------------------------------------------------------------------
 # The Rust toolchain in a Docker volume and the build output in the source
 # tree, about 2 GB together. setup-03-alacritty.sh fetches the toolchain again
-# the next time a new version is built. When Docker does not answer or refuses
-# to remove the volume, because a container still uses it, the build output
-# stays as well.
+# the next time a new version is built. When a container still uses the volume,
+# a build is running, and the build output stays as well.
 #
 # The build output only goes when setup-03-alacritty.sh made it: it leaves a
 # file there, and the man pages it generates are in the output of an earlier
 # version of it. ALACRITTY_SRC may name a checkout you work in.
 step "Remove the build files of Alacritty"
-if ! docker info > /dev/null 2>&1; then
-    log "Docker cannot be reached - left alone."
-elif ! docker volume rm --force "$ALACRITTY_CACHE_VOLUME" > /dev/null; then
-    log "The volume cannot be removed - left alone."
-else
+clean_alacritty() {
+    local message
+    if ! message="$(docker volume rm --force "$ALACRITTY_CACHE_VOLUME" 2>&1)"; then
+        if [[ "$message" == *"volume is in use"* ]]; then
+            left_out "the build files of Alacritty (in use)"
+            return
+        fi
+        echo "$message" >&2
+        return 1
+    fi
     if [ -e "$ALACRITTY_SRC/target/.setup-03-alacritty" ] || [ -d "$ALACRITTY_SRC/target/man" ]; then
         # sudo, because a build that was killed leaves files owned by root.
+        need_root
         sudo rm -rf -- "$ALACRITTY_SRC/target"
     elif [ -d "$ALACRITTY_SRC/target" ]; then
-        log "$ALACRITTY_SRC/target is not from setup-03-alacritty.sh - left alone."
+        left_out "$ALACRITTY_SRC/target (not from setup-03-alacritty.sh)"
     fi
-    log "Done."
+}
+if command -v docker > /dev/null 2>&1; then
+    attempt "the build files of Alacritty" clean_alacritty
+else
+    left_out "the build files of Alacritty (Docker is not installed)"
 fi
 
 # -----------------------------------------------------------------------------
@@ -205,10 +253,13 @@ fi
 # of what was removed can be hundreds of lines long, so only its total is
 # shown. The builder is named, because one on another machine may be selected.
 step "Remove the Docker build cache"
-if [ "$CLEAN_DOCKER" = "1" ]; then
+clean_docker() {
     docker buildx prune --builder default --all --force | tail -n 1
+}
+if [ "$CLEAN_DOCKER" = "1" ]; then
+    attempt "the Docker build cache - docker buildx prune --all" clean_docker
 elif [ -n "$DOCKER_CACHE" ] && [ "$DOCKER_CACHE" != "0B" ]; then
-    log "Left alone ($DOCKER_CACHE)."
+    left_out "the Docker build cache ($DOCKER_CACHE)"
 else
     log "Nothing to remove, or Docker cannot be reached."
 fi
@@ -218,7 +269,8 @@ fi
 # -----------------------------------------------------------------------------
 # Only listed, with the sizes: the Node.js versions a newer one has replaced,
 # which terminals that are still open may be running, and the copies the setup
-# scripts made of what they replaced, among them whole Neovim directories.
+# scripts made of what they replaced, among them whole Neovim directories. A
+# size du cannot tell is no reason to stop.
 step "Show what else could go"
 NODE_DEFAULT="$(cat "$NVM_DIR/alias/default" 2> /dev/null || true)"
 OLD_NODES=()
@@ -229,7 +281,7 @@ for dir in "$NVM_DIR"/versions/node/v*; do
 done
 if [ ${#OLD_NODES[@]} -gt 0 ]; then
     log "Node.js versions that are not the default ($NODE_DEFAULT):"
-    du -sh "${OLD_NODES[@]}"
+    du -sh "${OLD_NODES[@]}" || true
     log "To remove one: nvm uninstall <version>"
     echo
 fi
@@ -251,7 +303,7 @@ if [ ${#BACKUP_DIRS[@]} -gt 0 ]; then
 fi
 if [ ${#BACKUPS[@]} -gt 0 ]; then
     log "Backups of what the setup scripts replaced:"
-    du -sh "${BACKUPS[@]}" | sort -h
+    du -sh "${BACKUPS[@]}" | sort -h || true
     log "Delete those you no longer need by hand."
 fi
 if [ ${#OLD_NODES[@]} -eq 0 ] && [ ${#BACKUPS[@]} -eq 0 ]; then
@@ -259,3 +311,9 @@ if [ ${#OLD_NODES[@]} -eq 0 ] && [ ${#BACKUPS[@]} -eq 0 ]; then
 fi
 
 log "Free disk space: $FREE_BEFORE before, $(free_space) now."
+
+if ! show_results; then
+    echo "The errors are further up. Run clean-tmp again to retry, or the command after" >&2
+    echo "the dash." >&2
+    exit 1
+fi

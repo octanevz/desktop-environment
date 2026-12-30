@@ -9,9 +9,9 @@ The setup scripts register commands that keep the system up to date. Open a new 
 | `update-sys` | Ubuntu packages and snaps, which includes Chrome, Visual Studio Code, Docker and the GitHub and Azure CLI |
 | `update-all` | The same, plus the dev tools, languages and agents, the shell with its settings and plugins, the plugins of Neovim and the tools it uses. Asks at the start about the Docker images, and about Neovim, Alacritty and the Nerd Fonts when there is a newer version |
 
-When something cannot be updated, `update-all` carries on with the rest and lists it at the end. Run it again later, or use the command it names.
+When something cannot be updated, both carry on with the rest. At the end they list every step: green is done, red has failed, and what was left out has no colour. Run the command again later, or use the one named next to the step.
 
-JetBrains Toolbox and the GNOME extensions update themselves. At the end, `update-all` says what you left out, whether Ubuntu needs a reboot and whether there is a new LTS version of Node.js. For that one, raise `NODE_MAJOR` in `lists.sh` and run it again.
+JetBrains Toolbox and the GNOME extensions update themselves. At the end, `update-all` also says whether Ubuntu needs a reboot and whether there is a new LTS version of Node.js. For that one, raise `NODE_MAJOR` in `lists.sh` and run it again.
 
 After moving or renaming the clone, start `./update-all.sh` once from its new folder. It corrects the aliases; open a new terminal afterwards.
 
@@ -64,7 +64,7 @@ When `check-setup` only notes that a configuration file differs, compare it with
 - the Rust toolchain and build files Alacritty was built with
 - the Docker build cache, if you say yes at the start; the next image builds take longer afterwards
 
-It does not start while a setup or update is running. At the end it lists old Node.js versions and the backups the setup scripts made, with their sizes. It does not delete these.
+It does not start while a setup or update is running. When something cannot be removed, it carries on and shows it in red at the end; a cache that is in use is left out. It also lists old Node.js versions and the backups the setup scripts made, with their sizes. It does not delete these.
 
 Docker images, containers, your other volumes, the trash and your project files are not touched. Your own files in `/tmp` and `/var/tmp` are not downloaded again, so keep nothing there that you still need.
 

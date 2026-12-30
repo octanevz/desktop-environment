@@ -35,8 +35,7 @@ set -euo pipefail
 #       ./setup-07-git.sh
 #
 # With no terminal attached, the script uses those variables and whatever is
-# already configured. If that leaves the identity unset, it is listed as
-# missing at the end, and everything else is set up nevertheless.
+# already configured. If that leaves the identity unset, it stops.
 #
 # Every setting is written with "git config --global" rather than by copying
 # a complete ~/.gitconfig into place. A .gitconfig is not only ours: "gh auth
@@ -57,10 +56,9 @@ set -euo pipefail
 GIT_USER_NAME="${GIT_USER_NAME:-}"
 GIT_USER_EMAIL="${GIT_USER_EMAIL:-}"
 
-# A part that could not be carried out is listed at the end, and the script is
-# not recorded as complete, so the next plain run retries it: a login that did
-# not go through, or a program that setup-00-packages.sh or
-# setup-01-devtools.sh could not install. A login that was turned down is none.
+# The script stops at the first part that fails, and the next plain run
+# continues from there: a program that is missing, or a login that did not go
+# through. A login that was turned down is no failure.
 
 # Whether there is someone to ask. Everything interactive below is skipped
 # when there is not, so the script still runs unattended.
@@ -73,7 +71,7 @@ fi
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
-collect_failures
+stop_at_failure
 
 # -----------------------------------------------------------------------------
 # Set one global configuration key
@@ -177,7 +175,7 @@ GIT_USER_EMAIL="${GIT_USER_EMAIL:-$CURRENT_EMAIL}"
 
 # From here on this run is no longer "the run that completed earlier", so the
 # marker goes before the first write rather than at the end: a --force run
-# that dies in the middle - or simply ends incomplete - would otherwise leave
+# that stops in the middle would otherwise leave
 # it standing, and the next plain run would exit at once believing the work
 # was done. setup_end writes it again when the run really does finish.
 #
@@ -334,10 +332,9 @@ log_in_to_github() {
     if github_logged_in; then
         log "Already logged in to GitHub."
     elif ask_yes_no "Log in to GitHub now?"; then
-        gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web ||
-            log "The login did not go through."
+        gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web || true
         if ! github_logged_in; then
-            failed "the GitHub login"
+            failed "the GitHub login, which did not go through"
         fi
     else
         log "Not logging in. To do it later: $0 --force"

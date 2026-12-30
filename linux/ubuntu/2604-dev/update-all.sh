@@ -30,8 +30,8 @@ set -euo pipefail
 # - Pulls the Docker images of setup-02-docker-images.sh, if the answer was yes
 # - Shows the disk space Docker uses
 # - Says whether a reboot is needed and a newer Node.js LTS is out
-# - Lists what could not be updated, and then exits with 1. A step that fails
-#   does not keep the others from running
+# - Lists what became of each step, and exits with 1 when one failed. That does
+#   not keep the others from running
 #
 # Each question can be answered beforehand, with 1 or 0 in PULL_DOCKER_IMAGES,
 # UPDATE_NEOVIM, UPDATE_ALACRITTY and UPDATE_FONTS. With no terminal to ask on
@@ -149,14 +149,14 @@ run_step() {
 # custom plugins, the Alacritty themes - which nothing else updates. Each is
 # fast-forwarded here and reported as unchanged or as the commit range it moved
 # by. Called with a name for the log and the clone's directory; a directory
-# that is not a clone is reported, not an error, since it means the setup
+# that is not a clone is left out, not an error, since it means the setup
 # script that makes it has not run. Always called as a plain statement, never
 # under if or ||: that would switch set -e off inside the function, and a
 # failed pull would then read as "up to date".
 pull_clone() {
     local name=$1 dir=$2 before after
     if [ ! -d "$dir/.git" ]; then
-        log "$name is not installed - run the setup script that clones it."
+        left_out "$name (not installed - the setup script that clones it has not run)"
         return
     fi
     before="$(git -C "$dir" rev-parse --short HEAD)"
@@ -284,13 +284,19 @@ load_node || failed "the default Node.js version - setup-01-devtools.sh --force"
 # major version it is held at - see lists.sh. So everything else is updated by
 # name, and TypeScript on its own within that version.
 update_npm_packages() {
-    local packages
+    local packages package
     need npm
     log "Updating the global npm packages..."
     allow_npm_scripts
     packages="$(npm ls -g --depth=0 --json | jq -r '.dependencies // {} | keys[] | select(. != "typescript")')"
     readarray -t packages <<< "$packages"
-    npm update -g "${packages[@]}"
+    # One that fails would keep npm from updating any.
+    if ! npm update -g "${packages[@]}"; then
+        log "Not all packages could be updated together - trying them one by one..."
+        for package in "${packages[@]}"; do
+            npm update -g "$package" || failed "the npm package $package - npm update -g $package"
+        done
+    fi
     npm install -g "typescript@$TYPESCRIPT_MAJOR"
 }
 run_step "the global npm packages" "" update_npm_packages
@@ -306,7 +312,7 @@ update_uv() {
     need uv
     log "Updating uv..."
     if ! uv self update; then
-        log "  Could not update uv - is it the one setup-01-devtools.sh installed?"
+        echo "Is it the one setup-01-devtools.sh installed?" >&2
         failed "uv - uv self update"
     fi
     write_completion uv uv generate-shell-completion @
@@ -350,9 +356,10 @@ update_claude_plugins() {
     need claude
     CLAUDE_MARKETPLACES="$(claude plugin marketplace list --json | jq -c '[.[].name]')"
     if [ "$CLAUDE_MARKETPLACES" = "[]" ]; then
-        log "  No plugin marketplace is configured - setup-agents.sh adds them."
+        left_out "the Claude Code plugins (no marketplace - setup-agents.sh adds them)"
     else
-        claude plugin marketplace update
+        claude plugin marketplace update ||
+            failed "the Claude Code marketplaces - claude plugin marketplace update"
         INSTALLED_PLUGINS="$(claude plugin list --json |
             jq -r --argjson known "$CLAUDE_MARKETPLACES" \
                 '.[] | select(.scope == "user") | .id | select((split("@") | last) as $from | $known | index($from))')"
@@ -360,7 +367,6 @@ update_claude_plugins() {
             [ -n "$plugin" ] || continue
             # Its own stdin, or it would read the rest of the list.
             if ! claude plugin update "$plugin" < /dev/null; then
-                log "  Could not update $plugin."
                 failed "the Claude Code plugin $plugin - claude plugin update $plugin"
             fi
         done <<< "$INSTALLED_PLUGINS"
@@ -402,7 +408,6 @@ update_herdr() {
     while IFS= read -r agent; do
         [ -n "$agent" ] || continue
         if ! herdr integration install "$agent" < /dev/null; then
-            log "  Could not update the integration for $agent."
             failed "the herdr integration for $agent - herdr integration install $agent"
         fi
     done <<< "$HERDR_INTEGRATIONS"
@@ -433,11 +438,10 @@ update_orca() {
                 failed "the Orca skills $ORCA_SKIPPED - setup-agents.sh"
             fi
         else
-            log "  Could not update the Orca skills."
             failed "the Orca skills - orca-ide skills update --all"
         fi
     else
-        log "Orca ADE is not installed - setup-01-devtools.sh installs it."
+        left_out "Orca ADE (not installed - setup-01-devtools.sh installs it)"
     fi
 }
 run_step "Orca ADE" "" update_orca
@@ -472,6 +476,8 @@ run_step "the Alacritty themes" "" pull_clone "The Alacritty themes" "$HOME/.con
 # are updated for the new version.
 if [ "$UPDATE_NEOVIM" = "1" ]; then
     run_step "Neovim" "setup-01-devtools.sh --force" install_neovim
+elif [ -n "$NEWER_NEOVIM" ]; then
+    left_out "Neovim $NEWER_NEOVIM"
 fi
 update_alacritty() {
     need_root
@@ -479,10 +485,14 @@ update_alacritty() {
 }
 if [ "$UPDATE_ALACRITTY" = "1" ]; then
     run_step "Alacritty" "setup-03-alacritty.sh --force" update_alacritty
+elif [ -n "$NEWER_ALACRITTY" ]; then
+    left_out "Alacritty $NEWER_ALACRITTY"
 fi
 if [ "$UPDATE_FONTS" = "1" ]; then
     step "Update the Nerd Fonts"
     install_nerd_fonts
+elif [ -n "$NEWER_FONTS" ]; then
+    left_out "the Nerd Fonts $NEWER_FONTS"
 fi
 
 # -----------------------------------------------------------------------------
@@ -503,7 +513,6 @@ update_lazyvim() {
     NVIM_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
     # The file setup-04-lazyvim.sh leaves there until all plugins are in.
     if [ -e "$NVIM_CONFIG/.setup-04-unfinished" ]; then
-        log "The LazyVim installation is unfinished - run setup-04-lazyvim.sh again."
         failed "LazyVim, which is not completely installed - setup-04-lazyvim.sh"
     elif [ -f "$NVIM_CONFIG/lazyvim.json" ]; then
         if [ -f "$NVIM_CONFIG/lazy-lock.json" ]; then
@@ -516,7 +525,6 @@ update_lazyvim() {
             log "The LazyVim plugins are up to date."
         else
             cat "$TMP_DIR/lazy.log"
-            log "The plugin update failed - start nvim and run :Lazy update by hand."
             failed "the LazyVim plugins - :Lazy update inside Neovim"
         fi
         if [ -n "$saved" ] && cmp -s "$saved" "$NVIM_CONFIG/lazy-lock.json"; then
@@ -537,11 +545,10 @@ update_lazyvim() {
         if "$HOME/.local/bin/nvim" --headless "+luafile $SETUP_DIR/config/nvim/mason-sync.lua"; then
             log "The Neovim tools are up to date."
         else
-            log "Not all of them could be updated - :Mason inside Neovim shows which."
-            failed "the tools Neovim installs - :Mason inside Neovim"
+            failed "the tools Neovim installs - :Mason inside Neovim shows which"
         fi
     else
-        log "LazyVim is not installed - setup-04-lazyvim.sh installs it."
+        left_out "LazyVim (not installed - setup-04-lazyvim.sh installs it)"
     fi
 }
 run_step "the LazyVim plugins" "" update_lazyvim
@@ -557,7 +564,7 @@ for tool in "${GITHUB_TOOLS[@]}"; do
 done
 
 if command -v yq > /dev/null 2>&1; then
-    write_completion yq yq shell-completion @
+    attempt "the completions of yq" write_completion yq yq shell-completion @
 fi
 
 # -----------------------------------------------------------------------------
@@ -566,14 +573,17 @@ fi
 # Done by running setup-02-docker-images.sh, which holds the list of images and
 # removes the versions the pulls replace. A yes also pulls the images that are
 # not here yet. Last, so that a failed download holds nothing else up.
+#
+# KEEP_GOING=1, so that an image that fails does not keep the others from being
+# updated.
 update_docker_images() {
-    if [ "$PULL_DOCKER_IMAGES" = "1" ]; then
-        PULL_DOCKER_IMAGES=1 "$SETUP_DIR/setup-02-docker-images.sh" --force
-    else
-        log "Left alone - answer yes at the start to update them."
-    fi
+    KEEP_GOING=1 PULL_DOCKER_IMAGES=1 "$SETUP_DIR/setup-02-docker-images.sh" --force
 }
-run_step "the Docker images" "setup-02-docker-images.sh --force" update_docker_images
+if [ "$PULL_DOCKER_IMAGES" = "1" ]; then
+    run_step "the Docker images" "setup-02-docker-images.sh --force" update_docker_images
+else
+    left_out "the Docker images"
+fi
 
 # -----------------------------------------------------------------------------
 # Show the disk space Docker uses
@@ -595,13 +605,13 @@ fi
 # The reboot is what Ubuntu itself asks for, after a new kernel for example.
 #
 # The Node.js line only changes when lists.sh is edited, about once a year, and
-# nothing else would say so. Only shown, and a check that fails is just said.
+# nothing else would say so.
 say_if_newer_node() {
     local latest
     latest="$(fetch https://nodejs.org/dist/index.json |
         jq -r 'first(.[] | select(.lts)) | .version | ltrimstr("v") | split(".")[0]' || true)"
     if [ -z "$latest" ]; then
-        log "Could not check for a newer Node.js LTS."
+        failed "the check for a newer Node.js LTS"
     elif [ "$latest" -gt "$NODE_MAJOR" ]; then
         log "Node.js $latest is the new LTS, installed is $NODE_MAJOR. To move to it, change"
         log "NODE_MAJOR in lists.sh and run update-all again. Then look there, too,"
@@ -617,28 +627,9 @@ else
 fi
 
 # Exits with 1, so that whatever runs this can tell as well.
-if show_failures "Not everything could be updated:"; then
+if ! show_results; then
     echo "The errors are further up. Run update-all again to retry, or the command" >&2
     echo "after the dash." >&2
     exit 1
 fi
-
-LEFT_OUT=()
-if [ "$PULL_DOCKER_IMAGES" = "0" ]; then
-    LEFT_OUT+=("the Docker images")
-fi
-if [ -n "$NEWER_NEOVIM" ] && [ "$UPDATE_NEOVIM" = "0" ]; then
-    LEFT_OUT+=("Neovim $NEWER_NEOVIM")
-fi
-if [ -n "$NEWER_ALACRITTY" ] && [ "$UPDATE_ALACRITTY" = "0" ]; then
-    LEFT_OUT+=("Alacritty $NEWER_ALACRITTY")
-fi
-if [ -n "$NEWER_FONTS" ] && [ "$UPDATE_FONTS" = "0" ]; then
-    LEFT_OUT+=("the Nerd Fonts $NEWER_FONTS")
-fi
-log "Everything this script updates is up to date. JetBrains Toolbox and the GNOME"
-log "extensions update themselves."
-if [ "${#LEFT_OUT[@]}" -gt 0 ]; then
-    printf -v LEFT_OUT_TEXT '%s, ' "${LEFT_OUT[@]}"
-    log "Left out: ${LEFT_OUT_TEXT%, }."
-fi
+log "JetBrains Toolbox and the GNOME extensions update themselves."

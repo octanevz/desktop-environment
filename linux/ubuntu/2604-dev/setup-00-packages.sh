@@ -19,8 +19,7 @@ set -euo pipefail
 # - Installs the VMware guest tools for the desktop (open-vm-tools-desktop)
 #   in a VMware virtual machine, or the proprietary drivers on bare metal
 # - Removes the Firefox snap, only when asked to with REMOVE_FIREFOX_SNAP=1
-# - Lists what failed, and leaves it to the next run. A part that fails does
-#   not keep the others from running
+# - Stops at the first part that fails; the next run continues from there
 # - Reboots the system after installation
 # =============================================================================
 
@@ -28,7 +27,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
 log_run "$@"
-collect_failures
+stop_at_failure
 sudo_keepalive
 
 # Nothing between here and the end leaves the machine untouched - it installs
@@ -66,21 +65,16 @@ attempt "the system update - sudo apt upgrade" sudo apt upgrade -y
 
 # apt installs all of them or none: a single name it does not know, after a
 # package was renamed for example, would leave the machine without any. Then
-# they are installed one by one, and only what is really missing gets listed.
+# they are installed one by one, to find out which one it is.
 install_packages() {
-    local package missing=()
+    local package
     if sudo apt install -y "${APT_PACKAGES[@]}"; then
         return
     fi
     log "Not all packages could be installed together - trying them one by one..."
     for package in "${APT_PACKAGES[@]}"; do
-        if ! sudo apt install -y "$package"; then
-            missing+=("$package")
-        fi
+        sudo apt install -y "$package" || failed "the package $package"
     done
-    if [ "${#missing[@]}" -gt 0 ]; then
-        failed "these packages: ${missing[*]}"
-    fi
 }
 attempt "the packages" install_packages
 
@@ -195,7 +189,6 @@ configure_locale() {
         if dconf write /system/locale/region "'$FORMATS_LOCALE'" 2> /dev/null; then
             log "  Set the GNOME Formats region to $FORMATS_LOCALE."
         else
-            log "  Could not reach dconf."
             failed "the GNOME formats - inside a desktop session, run: gsettings set org.gnome.system.locale region $FORMATS_LOCALE"
         fi
     else
@@ -278,7 +271,6 @@ enable_zsh_plugins() {
         if [[ " $enabled " == *" $plugin "* ]]; then
             log "$plugin is enabled in .zshrc."
         else
-            log "Could not enable $plugin."
             failed "$plugin in .zshrc - add it to the plugins=(...) line by hand"
         fi
     done
@@ -342,7 +334,8 @@ EOF
         for shell_name in zsh bash; do
             if [ -s "$HOME/.${shell_name}_history" ]; then
                 log "  Importing the $shell_name history..."
-                atuin import "$shell_name" || log "  Could not import it - run 'atuin import $shell_name' by hand."
+                atuin import "$shell_name" ||
+                    failed "the $shell_name history in atuin, which is not imported again - atuin import $shell_name"
             fi
         done
     else

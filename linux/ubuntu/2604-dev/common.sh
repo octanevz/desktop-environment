@@ -3,7 +3,7 @@
 # =============================================================================
 # Sourced by the numbered setup scripts - not run on its own. It provides:
 # - PATH and the variables of nvm and .NET, see set_user_path
-# - log: prints a green status line
+# - log: prints a green status line, and error a red one
 # - step: prints a colour-ruled header that opens a step of the script
 # - sudo_keepalive: asks for the sudo password once, up front, and keeps the
 #   sudo timestamp fresh until the script exits
@@ -14,8 +14,10 @@
 # - the lists of lists.sh: what is installed, and in which versions
 # - ALACRITTY_SRC and ALACRITTY_CACHE_VOLUME, where setup-03-alacritty.sh
 #   builds and clean-tmp.sh cleans up
-# - collect_failures, attempt, need, failed and show_failures: run the parts of
-#   a script so that one that fails does not keep the others from running
+# - stop_at_failure or collect_failures: whether a part that fails ends the
+#   script, as in the setup scripts, or not, as in the others
+# - attempt, need, failed, left_out and show_results: run the parts of a script
+#   and say what became of them
 # - need_root: the same for the password of sudo
 # - ask_yes_no and ask_once: ask a yes/no question
 # - log_run: records a long run in a log file
@@ -38,18 +40,17 @@
 # - setup_invalidate: drops the script's completion marker at the point it
 #   starts changing the machine, so an interrupted run is not taken for the
 #   completed one it replaced
-# - setup_end: records the script's completion, or lists what failed
+# - setup_end: records the script's completion
 # - offer_reboot and offer_logout: end a script with a reboot or log-out
 #
 # Completion is recorded as one file per script under STATE_DIR, named after
-# the script and holding the completion time. A script whose file exists
-# exits at once; pass --force (or FORCE=1) to run it again, or delete the
-# file. The numbers are the order to run the scripts in, but no script asks
-# for the file of another one: it tests for the programs it uses, so that a
-# font that could not be downloaded does not keep Git from being set up. The
-# backups of desktop settings - the dconf keys and the dock - live under
-# STATE_DIR too, each kind in its own subdirectory; a file or directory
-# that is replaced is backed up next to itself as <name>.bak-<timestamp>.
+# the script and holding the completion time. A script whose file exists exits
+# at once; pass --force (or FORCE=1) to run it again, or delete the file. The
+# numbers are the order to run the scripts in, but no script asks for the file
+# of another one: it tests for the programs it uses. The backups of desktop
+# settings - the dconf keys and the dock - live under STATE_DIR too, each kind
+# in its own subdirectory; a file or directory that is replaced is backed up
+# next to itself as <name>.bak-<timestamp>.
 #
 # The scripts that are meant to run repeatedly - setup-agents.sh,
 # update-sys.sh, update-all.sh, clean-tmp.sh and check-setup.sh - source this
@@ -97,6 +98,13 @@ SUDO_KEEPALIVE_PID=""
 TMP_DIR=""
 LOCK_FD=""
 
+# Set by stop_at_failure or collect_failures, and by step.
+ON_FAILURE=""
+RESULTS=""
+CURRENT_STEP=""
+# Set by setup_invalidate.
+INVALIDATED=0
+
 # mktemp puts TMP_DIR under TMPDIR when that is set. A relative TMPDIR is
 # made absolute here, against the directory the script was started in:
 # setup-01-devtools.sh and update-all.sh change to / before their tools run,
@@ -140,9 +148,16 @@ set_user_path
 # with 1 - hence the || true. A script that ends in exec (the reboots, the
 # log-out) never runs the trap: the loop then ends on its own, and TMP_DIR
 # is left to /tmp, which Ubuntu clears at boot.
+#
+# A setup script that ends early says so here, whichever way it ended: in a
+# part, at a check of its own or through set -e. 130 is Ctrl+C.
 common_cleanup() {
+    local status=$?
     if [ -n "$SUDO_KEEPALIVE_PID" ]; then
         kill "$SUDO_KEEPALIVE_PID" 2> /dev/null || true
+    fi
+    if [ "$ON_FAILURE" = "stop" ] && [ "$status" -ne 0 ] && [ "$status" -ne 130 ]; then
+        say_stopped || true
     fi
     if [ -n "$TMP_DIR" ]; then
         rm -rf "$TMP_DIR"
@@ -157,6 +172,9 @@ trap common_cleanup EXIT
 log() {
     printf '\033[32m%s\033[0m\n' "$1"
 }
+error() {
+    printf '\033[31m%s\033[0m\n' "$1" >&2
+}
 
 # A header for each step of a script: a blank line, a rule of "/" in gradient
 # colours, the title in bold white let into a second such rule, the rule
@@ -167,6 +185,7 @@ step() {
     # stretched once over the width of the rule.
     local colors=(208 214 220 226 190 154 118 82 46 47 48 49 50 51)
     local i seg rule="" tail=""
+    CURRENT_STEP="$1"
     for ((i = 0; i < 79; i++)); do
         printf -v seg '\033[38;5;%sm/' "${colors[i * ${#colors[@]} / 79]}"
         rule+="$seg"
@@ -263,45 +282,74 @@ tmp_dir() {
 }
 
 # -----------------------------------------------------------------------------
-# Carry on after a failure
+# Stop at a failure, or carry on
 # -----------------------------------------------------------------------------
-# One part that fails must not keep the others from running, but it has to end
-# itself at the command that failed. "if part" or "part ||" would not do that:
-# they switch set -e off inside the function, which then carries on and may
-# report success. So attempt runs each part in a subshell with set -e on, and
-# only looks at its exit status. Always call it as a plain statement, for the
-# same reason.
+# A setup script stops at the first part that fails, because the parts after it
+# may need what is missing. An update or clean script carries on, to get as
+# much done as possible, and lists at the end what became of each part. Which
+# of the two it is, a script says with stop_at_failure or collect_failures. The
+# functions both kinds share need not know.
 #
-# Being in a subshell, a part cannot hand variables to the next one. What went
-# wrong is therefore collected in a file. It is listed at the end, where a
-# message from the middle of a long run would have scrolled away.
+# Either way a part has to end itself at the command that failed. "if part" or
+# "part ||" would not do that: they switch set -e off inside the function,
+# which then carries on and may report success. So attempt runs each part in a
+# subshell with set -e on, and only looks at its exit status. Always call it as
+# a plain statement, for the same reason.
 #
-# Call collect_failures first, after log_run. It also takes the lock, see
-# share_lock. Its trap makes Ctrl+C end the
-# whole script. Without that, a program that handles it itself would look like
-# one that failed, and the next part would start. A subshell does not inherit
-# the trap, so attempt sets it again.
-FAILED_LIST=""
+# Being in a subshell, a part cannot hand variables to the next one. What
+# became of it is therefore collected in a file, a line each: done, left or
+# failed, then what it is about.
+#
+# Call one of the two first, after log_run. It also takes the lock, see
+# share_lock. Its trap makes Ctrl+C end the whole script. Without that, a
+# program that handles it itself would look like one that failed. A subshell
+# does not inherit the trap, so attempt sets it again.
+stop_at_failure() {
+    ON_FAILURE=stop
+    start_results
+}
 collect_failures() {
+    ON_FAILURE=collect
+    start_results
+}
+start_results() {
     tmp_dir
-    FAILED_LIST="$TMP_DIR/failed"
-    : > "$FAILED_LIST"
+    RESULTS="$TMP_DIR/results"
+    : > "$RESULTS"
     trap 'exit 130' INT
     share_lock
 }
+results() {
+    sed -n "s/^$1|//p" "$RESULTS"
+}
 
-# Adds a line to the list. Also called by a part itself, for something that
-# failed without ending it.
+# failed WHAT - records a failure; in a setup script, also ends it. Called by
+# attempt, and by a part itself for something it can say more about, or that
+# does not keep the rest of an update from running.
 failed() {
-    printf '%s\n' "$1" >> "$FAILED_LIST"
+    printf 'failed|%s\n' "$1" >> "$RESULTS"
+    if [ "$ON_FAILURE" = "stop" ]; then
+        # The message comes from common_cleanup.
+        exit 1
+    fi
+    error "This failed: $1"
+}
+
+# left_out WHAT - for what was not done on purpose: a question answered with
+# no, a program that is not installed, a cache that is in use. Not a failure,
+# and not a success either.
+left_out() {
+    printf 'left|%s\n' "$1" >> "$RESULTS"
+    echo "Left out: $1"
 }
 
 # attempt WHAT COMMAND... - WHAT is the line for the list, with the command to
-# retry it after a dash where there is one.
+# retry it after " - " where there is one.
 attempt() {
-    local what="$1" status
+    local what="$1" status before
     shift
     rm -f "$TMP_DIR/missing"
+    before="$(wc -l < "$RESULTS")"
     set +e
     (
         # A program the part leaves running must not hold the lock.
@@ -313,12 +361,18 @@ attempt() {
     status=$?
     set -e
     if [ "$status" -eq 0 ]; then
-        return
+        # Unless the part has recorded something itself.
+        if [ "$(wc -l < "$RESULTS")" -eq "$before" ]; then
+            printf 'done|%s\n' "${what%% - *}" >> "$RESULTS"
+        fi
+        return 0
+    fi
+    if [ "$ON_FAILURE" = "stop" ] && [ -n "$(results failed)" ]; then
+        exit "$status"
     fi
     if [ -s "$TMP_DIR/missing" ]; then
-        what+=" (skipped, because $(cat "$TMP_DIR/missing") is missing)"
+        what+=" ($(cat "$TMP_DIR/missing") is missing)"
     fi
-    log "This failed: $what. Continuing with the rest."
     failed "$what"
 }
 
@@ -349,15 +403,41 @@ need_root() {
     fi
 }
 
-# Prints the list under the title it is given; fails when there is nothing.
-show_failures() {
-    if [ ! -s "$FAILED_LIST" ]; then
-        return 1
+# Lists what became of each part, the failures last, where they are seen. Fails
+# when there are any.
+show_results() {
+    local what failures=0
+    step "Result"
+    while IFS= read -r what; do
+        printf '  \033[32m✓ %s\033[0m\n' "$what"
+    done < <(results "done")
+    while IFS= read -r what; do
+        printf '  – %s\n' "$what"
+    done < <(results left)
+    while IFS= read -r what; do
+        error "  ✗ $what"
+        failures=1
+    done < <(results failed)
+    echo
+    [ "$failures" -eq 0 ]
+}
+
+# What a setup script says when it stops. One started with --force needs that
+# again only when it had not changed anything yet, see setup_invalidate.
+say_stopped() {
+    local what again="$SETUP_DIR/$SETUP_NAME.sh"
+    what="$(results failed)"
+    if [ -z "$what" ]; then
+        what="$SETUP_NAME.sh${CURRENT_STEP:+, in the step \"$CURRENT_STEP\"}"
+    fi
+    if [ "${FORCE:-0}" = "1" ] && [ "$INVALIDATED" = "0" ]; then
+        again+=" --force"
     fi
     echo >&2
-    echo "$1" >&2
-    sed 's/^/  - /' "$FAILED_LIST" >&2
-    echo >&2
+    error "This failed: $what"
+    echo "The error is further up. The script has stopped, because what comes next may" >&2
+    echo "need this. Run it again once the cause is gone:" >&2
+    echo "  $again" >&2
 }
 
 # Records the run in a log file under STATE_DIR/logs, which is named at the
@@ -397,6 +477,8 @@ log_run() {
 # update scripts share this lock, because they start each other; clean-tmp.sh
 # needs it for itself. Taken after log_run, which starts the script again.
 share_lock() {
+    # clean-tmp.sh has it for itself already.
+    [ -z "$LOCK_FD" ] || return 0
     open_lock
     if ! flock -s -n "$LOCK_FD"; then
         log "Waiting for clean-tmp to finish..."
@@ -602,7 +684,7 @@ renew_apt_keys() {
 # write_completion NAME COMMAND... - writes the completions of a tool for Zsh
 # and Bash with the tool's own command, in which @ stands for the shell.
 # Written again after each update, so that they fit the version. When the
-# command fails, the old file stays and the caller goes on.
+# command fails, the old file stays.
 write_completion() {
     local name="$1" shell target
     shift
@@ -617,7 +699,6 @@ write_completion() {
         if "${@//@/$shell}" > "$TMP_DIR/completion" && [ -s "$TMP_DIR/completion" ]; then
             install -D -m 644 "$TMP_DIR/completion" "$target"
         else
-            log "  Could not write the $shell completion of $name."
             failed "the $shell completion of $name"
         fi
     done
@@ -1102,18 +1183,16 @@ setup_begin() {
 # prompt, or a prerequisite check that stops before touching anything,
 # destroys a marker that was still true.
 setup_invalidate() {
+    INVALIDATED=1
     rm -f "$STATE_DIR/$SETUP_NAME.done"
 }
 
-# Call once the script has done everything it can - before a reboot prompt,
-# since that never returns. When a part failed, it lists them, records nothing
-# and fails, which ends the script with 1 unless the caller handles it. The
-# next plain run then does everything again; what is in place already is
-# quickly passed.
+# Call once the script has done everything - before a reboot prompt, since that
+# never returns. A setup script that stopped at a failure does not get here.
+# Only setup-02-docker-images.sh does, when update-all.sh has it carry on: then
+# this lists what failed, records nothing and fails.
 setup_end() {
-    if show_failures "Not everything could be set up:"; then
-        echo "The errors are further up. Run this again to retry, no --force needed:" >&2
-        echo "  $SETUP_DIR/$SETUP_NAME.sh" >&2
+    if [ "$ON_FAILURE" = "collect" ] && ! show_results; then
         return 1
     fi
     mkdir -p "$STATE_DIR"
@@ -1124,19 +1203,14 @@ setup_end() {
 # The end of setup-00-packages.sh and setup-01-devtools.sh. Not a question:
 # what they change only takes effect at the next login, and the scripts after
 # them depend on it. Enter reboots; Ctrl-C is the way out for whoever wants to
-# reboot later or run the script again first - the completion marker, when
-# earned, is written already.
+# reboot later - the completion marker is written already.
 offer_reboot() {
-    local status=0
-    setup_end || status=1
+    setup_end
     step "Reboot after installation"
     log "The machine has to reboot for the changes to take effect."
-    if [ "$status" -ne 0 ]; then
-        log "You can also press Ctrl+C and run this script again first."
-    fi
     if [ ! -t 0 ]; then
         log "Reboot it before you run the next script."
-        exit "$status"
+        exit 0
     fi
     read -r -p "Press Enter to reboot..."
     echo "Rebooting..."
@@ -1145,12 +1219,10 @@ offer_reboot() {
 
 # The GNOME Shell only loads a new extension at login, and on Wayland, the
 # default of Ubuntu 26.04, it cannot be restarted on its own. This is the last
-# command of a script, called with the exit status to end with where there is
-# no session to log out of, as over SSH. NO_LOGOUT=1 leaves the log-out to the
-# caller.
+# command of a script. NO_LOGOUT=1 leaves the log-out to the caller.
 offer_logout() {
     if [ "${NO_LOGOUT:-0}" = "1" ]; then
-        return "$1"
+        return 0
     fi
     step "Log out to load the extensions"
     log "The session has to end for the GNOME extensions to load. Continue with"
@@ -1163,5 +1235,4 @@ offer_logout() {
         exec gnome-session-quit --logout --no-prompt
     fi
     log "Log out and log back in."
-    return "$1"
 }

@@ -31,11 +31,9 @@ set -euo pipefail
 # Whatever is currently in dconf is dumped to a backup before anything is
 # written, so a load never loses settings that were never dumped.
 #
-# An extension that has no release for this shell does not keep the other one
-# from being installed. The script records itself as complete only when nothing
-# was left undone: a step that could not reach dconf - over SSH, say - is
-# listed with the command to run inside the desktop, and the next plain run
-# retries it without --force.
+# The script stops at the first thing that fails: an extension that has no
+# release for this shell, or a step that cannot reach dconf, over SSH for
+# example. The next plain run continues from there.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -63,7 +61,7 @@ DCONF_BACKUP_DIR="$STATE_DIR/gnome-extension-settings"
 # setup_begin, re-downloads and reinstalls them, which also picks up a newer
 # release.
 setup_begin "$@"
-collect_failures
+stop_at_failure
 
 # -----------------------------------------------------------------------------
 # Verify the prerequisites
@@ -162,7 +160,8 @@ if release:
     if [ -z "$RELEASE" ]; then
         echo "$uuid has no release for GNOME Shell $SHELL_MAJOR." >&2
         echo "Refusing to install a build for a different shell version." >&2
-        echo "Check $EGO_URL/extension/ for its supported versions." >&2
+        echo "Check $EGO_URL for its supported versions. To do without it, remove it" >&2
+        echo "from EXTENSION_UUIDS in lists.sh." >&2
         return 1
     fi
 
@@ -227,15 +226,12 @@ if new != items:
             elif dconf write "/org/gnome/shell/$key" "$WANTED" 2> /dev/null; then
                 log "Updated $key: ${WANTED#@as }"
             else
-                log "Could not reach dconf."
                 failed "$key - inside a desktop session, run: gsettings set org.gnome.shell $key \"${WANTED#@as }\""
             fi
         done
     else
-        log "No GNOME Shell schema found - the extensions are not enabled."
-        for uuid in "${EXTENSION_UUIDS[@]}"; do
-            failed "enabling $uuid - after logging in, run: gnome-extensions enable $uuid"
-        done
+        echo "There is no GNOME Shell schema, so they cannot be enabled." >&2
+        return 1
     fi
 }
 attempt "enabling the extensions" enable_extensions
@@ -288,7 +284,6 @@ load_settings() {
         # The path is shell-quoted for the printed command, as the alias in
         # setup-01-devtools.sh is: a checkout under a directory with a space
         # would otherwise split when the line is pasted.
-        log "Could not write $DCONF_PATH."
         failed "the settings in $DUMP_NAME - inside a desktop session, run: dconf load $DCONF_PATH < $(printf '%q' "$DUMP_FILE")"
     fi
 }

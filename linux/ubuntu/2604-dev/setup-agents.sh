@@ -9,7 +9,7 @@ set -euo pipefail
 # - Installs the herdr integrations of the three, so that herdr reopens their
 #   conversations after a restart
 # - Turns on the sandbox of Claude Code, and checks that sandboxes work here
-# - Lists what failed. A part that fails does not keep the others from running
+# - Stops at the first part that fails
 # - Says which of the two agents still needs a login
 #
 # Not part of the numbered sequence: it can be run at any time after
@@ -38,7 +38,7 @@ if ! command -v codex > /dev/null 2>&1 && [ -s "$NVM_DIR/nvm.sh" ]; then
     \. "$NVM_DIR/nvm.sh"
     nvm use default > /dev/null 2>&1 || true
 fi
-collect_failures
+stop_at_failure
 
 # -----------------------------------------------------------------------------
 # Install Claude Code Plugins (official marketplace)
@@ -169,8 +169,7 @@ turn_on_sandbox() {
     fi
     if ! CLAUDE_MERGED="$(jq -s 'if length == 2 then .[0] * .[1] else error end' \
         "$SETUP_DIR/config/claude/settings.json" "$TMP_DIR/claude-old.json" 2> /dev/null)"; then
-        log "$CLAUDE_SETTINGS is not valid JSON - leaving it alone."
-        failed "the sandbox of Claude Code - correct $CLAUDE_SETTINGS"
+        failed "the sandbox of Claude Code - $CLAUDE_SETTINGS is not valid JSON; correct it"
     elif [ "$(jq -S . <<< "$CLAUDE_MERGED")" = "$(jq -S . "$TMP_DIR/claude-old.json")" ]; then
         log "$CLAUDE_SETTINGS already has these settings."
     else
@@ -197,7 +196,6 @@ attempt "the sandbox of Claude Code" turn_on_sandbox
 if ! command -v bwrap > /dev/null 2>&1 || ! command -v socat > /dev/null 2>&1; then
     failed "the sandboxes, which do not work yet - sudo apt install bubblewrap socat"
 elif ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net true; then
-    log "The sandboxes do not work: bubblewrap cannot start, see above."
     failed "the sandboxes - check that /etc/apparmor.d/bwrap-userns-restrict exists and is loaded"
 else
     log "The sandboxes of Claude Code and Codex can start."
@@ -217,9 +215,4 @@ if command -v codex > /dev/null 2>&1 && ! codex login status > /dev/null 2>&1; t
     log "Codex is not logged in yet. Run: codex login"
 fi
 
-if show_failures "Not everything could be set up:"; then
-    echo "The errors are further up. Run this again to retry:" >&2
-    echo "  $SETUP_DIR/$SETUP_NAME.sh" >&2
-    exit 1
-fi
 log "The plugins, skills and integrations of the agents are installed."

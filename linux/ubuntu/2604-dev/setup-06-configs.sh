@@ -15,8 +15,7 @@ set -euo pipefail
 #
 # Run this AFTER setup-00-packages.sh (fzf, fd, git, delta),
 # setup-01-devtools.sh (herdr, lazygit) and setup-03-alacritty.sh (Alacritty,
-# whose configuration and default-terminal entry are deployed here). What is
-# missing nevertheless is listed at the end; the rest is still set up.
+# whose configuration and default-terminal entry are deployed here).
 #
 # Nothing is ever overwritten in place: every file that already exists is
 # kept as <name>.bak-<timestamp> before the new one is written, and the
@@ -24,10 +23,9 @@ set -euo pipefail
 # settings: the previous value of every key that changes is saved to a file
 # "dconf load /" can put back.
 #
-# The script records itself as complete only when nothing was left undone:
-# a step that could not reach dconf - over SSH, say - or a herdr configuration
-# that herdr rejects is listed with what to do by hand, and the next plain run
-# retries it without --force.
+# The script stops at the first thing that fails, such as a step that cannot
+# reach dconf, over SSH for example, or a herdr configuration that herdr
+# rejects. It says what to do, and the next plain run continues from there.
 #
 # To capture your own desktop settings, change them in Settings or Tweaks
 # and dump them on the machine:
@@ -59,7 +57,7 @@ TIMESTAMP="$(date +%Y%m%d%H%M%S)"
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
-collect_failures
+stop_at_failure
 
 # The files to install, next to this script.
 CONFIG_DIR="$SETUP_DIR/config"
@@ -150,7 +148,6 @@ install_alacritty_themes() {
     # Alacritty skips an import it cannot find without a word on the screen, so
     # a theme that was renamed upstream is pointed out here.
     if [ ! -f "$ALACRITTY_THEME_DIR/themes/horizon_dark.toml" ]; then
-        log "  The horizon_dark theme is missing - Alacritty uses its default colours."
         failed "the Alacritty theme - horizon_dark is not in $ALACRITTY_THEME_DIR; name another one in config/alacritty/alacritty.toml"
     fi
 }
@@ -177,8 +174,6 @@ set_default_terminal() {
         if [ -f /usr/local/share/applications/Alacritty.desktop ]; then
             log "  Ctrl+Alt+T and \"Open in Terminal\" now open Alacritty."
         else
-            log "  Alacritty's desktop entry is missing; the list takes effect as soon"
-            log "  as it exists."
             failed "Alacritty as the default terminal - setup-03-alacritty.sh installs it"
         fi
     else
@@ -197,7 +192,6 @@ attempt "the default terminal" set_default_terminal
 set_default_browser() {
     step "Make Chrome the default browser"
     if [ ! -f /usr/share/applications/google-chrome.desktop ]; then
-        log "Google Chrome is not installed - leaving the default browser alone."
         failed "Chrome as the default browser - setup-01-devtools.sh installs it"
     else
         BROWSER_CHANGES=()
@@ -240,10 +234,8 @@ configure_herdr() {
             log "  herdr config check: ok."
         else
             # The file is in place but herdr rejects it - a key it no longer
-            # knows, most likely. Fixable in the repo, so it is retried by a
-            # plain re-run rather than recorded as done.
-            log "  herdr config check failed - run it by hand to see why."
-            failed "the herdr configuration - 'herdr config check' rejects it; fix config/herdr/config.toml"
+            # knows, most likely.
+            failed "the herdr configuration - 'herdr config check' says why; fix config/herdr/config.toml"
         fi
     fi
 }
@@ -347,7 +339,6 @@ apply_gnome_settings() {
     if [ "$UNREACHABLE" = "1" ]; then
         # Not a "dconf load" to paste: only this script backs up the old
         # values.
-        log "  Could not reach dconf - run this script again in a terminal on the desktop."
         failed "the GNOME settings - run this script again in a terminal on the desktop"
     elif [ "$CHANGED" = "0" ]; then
         log "  GNOME settings are already up to date."
@@ -422,7 +413,6 @@ pin_dock_favorites() {
             if dconf write /org/gnome/shell/favorite-apps "@as [$FAVORITES]" 2> /dev/null; then
                 log "  Dock: $FAVORITES"
             else
-                log "  Could not reach dconf."
                 failed "the dock - inside a desktop session, run: gsettings set org.gnome.shell favorite-apps \"[$FAVORITES]\""
             fi
         fi
@@ -435,18 +425,16 @@ attempt "the dock" pin_dock_favorites
 log "Alacritty and herdr pick their configuration up on the next start."
 log "The GNOME settings are applied at once; the running desktop picks them up."
 
-STATUS=0
-setup_end || STATUS=1
+setup_end
 
 # -----------------------------------------------------------------------------
 # Log out to load the extensions
 # -----------------------------------------------------------------------------
 # Not for this script's own changes - those are live already - but for the
-# extensions setup-05-gnome-extensions.sh installed, so it also follows when
-# something here failed. Doing it here rather than there lets both scripts run
-# in one go. run-setup.sh sets NO_LOGOUT, because it still has to say what went
-# wrong in the scripts before this one, and logs out itself.
+# extensions setup-05-gnome-extensions.sh installed. Doing it here rather than
+# there lets both scripts run in one go. run-setup.sh sets NO_LOGOUT and logs
+# out itself.
 #
 # Not a question, as with the reboots in setup-00 and setup-01: Enter logs
 # out; Ctrl-C is the way out for whoever wants to log out later.
-offer_logout "$STATUS"
+offer_logout

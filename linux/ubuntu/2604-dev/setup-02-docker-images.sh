@@ -6,7 +6,8 @@ set -euo pipefail
 # - Asks once whether to pull the Docker images listed below, so that the
 #   first "docker run" of one does not start with a large download
 # - Removes the previous version of each image a pull replaced
-# - Lists the images that could not be pulled, and leaves them to the next run
+# - Stops at the first image that cannot be pulled. Only when update-all.sh
+#   runs it, with KEEP_GOING=1, it pulls the others and lists what failed
 #
 # The answer covers all of them and defaults to no: they are large, and
 # "docker run" fetches a missing one anyway. A no completes the script like a
@@ -45,7 +46,11 @@ DOCKER_IMAGES=(
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
 log_run "$@"
-collect_failures
+if [ "${KEEP_GOING:-0}" = "1" ]; then
+    collect_failures
+else
+    stop_at_failure
+fi
 use_local_docker
 
 # -----------------------------------------------------------------------------

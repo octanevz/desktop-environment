@@ -17,8 +17,9 @@ Out of scope: building Docker images (a separate project), backups, VS Code exte
 
 - **`common.sh`** has the functions the scripts share, **`lists.sh`** what is installed and set. The setup scripts, `update-all.sh` and `check-setup.sh` work from these lists, and `test-lists.sh` checks that they do. Something new goes there first, then into `docs/tools.md`.
 - **Shell settings** are files in `config/shell/`, copied to `~/.config/dev-workstation`. Nothing else is written to `.zshrc` or `.bashrc`. `env.sh` has to work in a plain `sh`, `interactive.sh` in Zsh and Bash.
-- **Setup scripts stop at a failure, update scripts carry on.** A setup step that fails is retried with growing delays, up to 5 times. Then the script names it and ends with exit code 1. Only the update scripts go on with the rest and list at the end what failed, also with exit code 1.
-- **`attempt`** runs a part in a subshell with `set -e` on, never under `if` or `||`. A part names what it needs with `need` or `need_root`, and reports something that failed without ending it with `failed`. What a part exports is gone afterwards.
+- **Setup scripts stop at the first failure,** because later steps may need the one that failed. They name it and end with exit code 1; nothing is undone, and the next run continues from there. `run-setup.sh` starts no further script then. Only `curl` retries, 3 times.
+- **Update scripts and `clean-tmp` carry on** and list each step at the end: green for success, red for failure, with exit code 1 if there is one. There is no warning. What was left out on purpose, or is in use, is listed without a colour.
+- **`attempt`** runs a part in a subshell with `set -e` on, never under `if` or `||`. A part names what it needs with `need` or `need_root`, reports a failure it knows more about with `failed`, and what it did not do on purpose with `left_out`. What a part exports is gone afterwards. `stop_at_failure` or `collect_failures` at the start of a script decides what a failure does, also in the shared functions.
 - **Completion markers** are in `~/.local/state/dev-workstation/`: a numbered script that has completed does nothing without `--force`. No script asks for the marker of another one.
 - **Downloads** go through `fetch`, `download`, `github_download` or `run_installer`. What the publisher provides a checksum or signature for is checked, and not installed without it.
 - **Questions** come at the start, and without a terminal the answer is no. A no counts as completed.
@@ -46,13 +47,12 @@ Out of scope: building Docker images (a separate project), backups, VS Code exte
 
 ## Open points
 
-1. The setup scripts still carry on after a failure, and only downloads are retried. Change them, `run-setup.sh` and the sentence about it in `docs/ubuntu.md` to the convention above.
-2. A complete run in a new virtual machine; `check-setup` says what does not work. Check by hand:
+1. A complete run in a new virtual machine; `check-setup` says what does not work. Check by hand:
    - Copy and paste between host and VM: [reported as broken](https://github.com/vmware/open-vm-tools/issues/792) with Wayland, seen with KDE.
    - Tiling Shell next to Ubuntu's Tiling Assistant: which one gets `Super` + arrow keys and dragging to the edge?
    - `prefix` + `|` in herdr on a German keyboard; the binding is written as `shift+backslash`.
    - Agent conversations in herdr after a restart. Codex may want its new hook approved first.
    - Claude Code and Codex in an Orca started from the dock, which does not read `.zshrc`.
-3. Then a pull request to `main`. With it, take `--branch octanevz/ubuntu` and the sentence about it out of `docs/ubuntu.md`.
-4. Then Debian: bring it up to date, probably with one shared set of scripts and a few checks for the system.
-5. Undecided: which side leads on versions, this machine or the images.
+2. Then a pull request to `main`. With it, take `--branch octanevz/ubuntu` and the sentence about it out of `docs/ubuntu.md`.
+3. Then Debian: bring it up to date, probably with one shared set of scripts and a few checks for the system.
+4. Undecided: which side leads on versions, this machine or the images.

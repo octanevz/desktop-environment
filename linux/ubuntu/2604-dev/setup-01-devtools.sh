@@ -33,8 +33,7 @@ set -euo pipefail
 # PATH, the variables and the aliases for them are in config/shell, which
 # setup-00-packages.sh has set up.
 #
-# - Lists what failed, and leaves it to the next run. A part that fails does
-#   not keep the others from running
+# - Stops at the first part that fails; the next run continues from there
 # - Reboots the system after installation
 # =============================================================================
 
@@ -42,7 +41,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
 log_run "$@"
-collect_failures
+stop_at_failure
 sudo_keepalive
 
 # What nearly every part below needs. Everything else is tested where it is
@@ -582,8 +581,9 @@ set_user_path
 # devcontainer.json and runs commands in it, from a terminal or an agent; VS
 # Code uses the same file.
 #
-# As with the packages of apt, one that fails would keep npm from installing
-# any, so they are then installed one by one. The list is in lists.sh.
+# As with the packages of apt, one that fails keeps npm from installing any, so
+# they are then installed one by one, to find out which. The list is in
+# lists.sh.
 install_npm_packages() {
     local package
     step "Install npm packages"
@@ -594,9 +594,7 @@ install_npm_packages() {
         return
     fi
     for package in "${NPM_PACKAGES[@]}"; do
-        if ! npm install -g "$package"; then
-            failed "the npm package $package"
-        fi
+        npm install -g "$package" || failed "the npm package $package"
     done
 }
 attempt "the npm packages" install_npm_packages

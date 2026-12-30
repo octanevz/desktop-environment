@@ -4,17 +4,18 @@ set -euo pipefail
 # =============================================================================
 # This script performs the following tasks:
 # - Runs the scripts 02 to 06, one after the other
-# - Carries on with the next one when one fails or ends as incomplete
-# - Lists those that did, then logs out, on Enter
+# - Stops when one fails, because the ones after it may need it
+# - Logs out at the end, on Enter
 #
 # 00 and 01 are not among them, because each ends with a reboot, and neither
 # are the scripts with logins. A script that has completed is passed at once,
-# so running this again only repeats what is missing.
+# so running this again continues with the one that failed.
 # =============================================================================
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
-collect_failures
+trap 'exit 130' INT
+share_lock
 
 for script in "$SETUP_DIR"/setup-0[2-6]-*.sh; do
     status=0
@@ -24,15 +25,11 @@ for script in "$SETUP_DIR"/setup-0[2-6]-*.sh; do
     if [ "$status" -eq 130 ]; then
         exit 130
     elif [ "$status" -ne 0 ]; then
-        failed "$(basename "$script")"
+        echo >&2
+        error "$(basename "$script") did not complete, so the scripts after it were not started."
+        echo "To continue there, run this instead; those that have completed are skipped:" >&2
+        echo "  $SETUP_DIR/$SETUP_NAME.sh" >&2
+        exit 1
     fi
 done
-
-STATUS=0
-if show_failures "These scripts did not complete:"; then
-    echo "Each one says further up what is missing. Run this again to retry, now or" >&2
-    echo "after the next login; the scripts that have completed are skipped:" >&2
-    echo "  $SETUP_DIR/$SETUP_NAME.sh" >&2
-    STATUS=1
-fi
-offer_logout "$STATUS"
+offer_logout

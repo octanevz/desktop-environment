@@ -18,6 +18,7 @@ set -euo pipefail
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
+stop_at_failure
 
 step "Log in to Azure (optional)"
 if ! command -v az > /dev/null 2>&1; then
@@ -39,12 +40,7 @@ if [ "$AZURE_LOGGED_IN" = "1" ]; then
     log "Already logged in to Azure: $(az account show --query name --output tsv)"
 elif ask_yes_no "Log in to Azure now?"; then
     setup_invalidate
-    if ! az login; then
-        echo >&2
-        echo "The login did not go through. Run $0 again to retry it." >&2
-        echo "If the browser is the problem, use: az login --use-device-code" >&2
-        exit 1
-    fi
+    az login || failed "the Azure login - with a browser problem: az login --use-device-code"
 else
     log "Not logging in. To do it later: az login"
 fi
