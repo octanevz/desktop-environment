@@ -42,6 +42,7 @@ Out of scope: building Docker images (a separate project), backups, VS Code exte
 
 - Never run the setup, update or clean scripts on the machine you work on.
 - Test in throwaway `ubuntu:26.04` containers. Copy the scripts in instead of mounting them, because Bash reads a script while it runs. Do not give the container the Docker socket or the home folder.
+- `test-failures.sh` checks in a container what all setup scripts share: stopping at a failure, continuing, and downloads. It does not test their single steps.
 - A container has no desktop session: set `DISPLAY` and put a `busctl` that ends with 0 in the `PATH`.
 - Questions need a terminal: `script -qec "<command>" <log>` provides one.
 - Neovim is tested headlessly, `cheatsheet.html` in headless Chrome.

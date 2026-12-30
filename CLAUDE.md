@@ -13,6 +13,8 @@ Run these after changing the files they cover:
   with `config/bin/* config/docker/* config/shell/*.sh`
 - `lists.sh`, or what a script installs: `test-lists.sh` in the same directory.
   It only reads, so it is safe on any machine
+- `common.sh` or `run-setup.sh`: `test-failures.sh` in the same directory. It
+  runs in a throwaway container, needs Docker and takes half a minute
 - Markdown: `markdownlint-cli2 <file>`; the config is `.markdownlint-cli2.yaml`
 
 ## Rules
