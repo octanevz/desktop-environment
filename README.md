@@ -71,7 +71,7 @@ The shell formatting style is in `.editorconfig`, so `shfmt -w <file>` needs no 
 
 [`CLAUDE.md`](CLAUDE.md) and [`docs/project-context.md`](docs/project-context.md) give AI agents the context of the project: scope, decisions and conventions.
 
-In Claude Code, `/review-setup` reviews the Ubuntu setup together with Codex and writes `findings.md` and `ideas.md` into `docs/review/`, which Git ignores. Strike out what you do not want, then `/fix-findings` and `/implement-ideas` work off the rest.
+In Claude Code, `/review-setup` reviews the Ubuntu setup together with Codex and writes `findings.md` and `ideas.md` into `docs/review/`, which Git ignores. Move what you do not want to "Considered but dropped", then `/fix-findings` and `/implement-ideas` work off the rest.
 
 ## License
 

@@ -7,14 +7,10 @@ disable-model-invocation: true
 
 # Fix the findings
 
-Your task is `docs/review/findings.md`: fix every entry under "Open", until none is left.
+Your task is `docs/review/findings.md`: fix the entries under "Open".
 
 Only these IDs (empty means all): $ARGUMENTS
 
 If the file does not exist or nothing is open, say so and stop; `/review-setup` writes it.
 
-Follow `.claude/skills/review-setup/implementing.md` from start to end. For findings, this comes on top:
-
-- **Reproduce the problem before you fix it,** where a container can show it. The same test then shows that it is gone.
-- **Fix the cause, everywhere.** Search the other scripts for the same mistake, and fix it there too if it is the same change.
-- **Leave `docs/review/ideas.md` alone;** `/implement-ideas` works on that.
+Follow `.claude/skills/review-setup/implementing.md` from start to end, with its section for findings. Go on until none of these entries is left, except those that have to stay open. After a compaction of the conversation, read that guide and `docs/review/findings.md` again before you go on.

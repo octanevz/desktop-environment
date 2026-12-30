@@ -1,12 +1,12 @@
 # Checklist
 
-What a review of `linux/ubuntu/2604-dev` and its documentation has to answer. Every check ends with a result: fine, or findings with evidence.
+What a review of `linux/ubuntu/2604-dev` and its documentation has to answer. Every check ends with a result: fine, entries with evidence, or not checked and why.
 
-A requirement here counts even where the scripts, the guides or `docs/project-context.md` deliberately do it differently. Report the difference as a finding, together with the reason given there.
+A requirement here counts even where the scripts, the guides or `docs/project-context.md` deliberately do it differently. Report the difference as a finding with an open question, together with the reason given there. What the user has decided against, in the review documents or under "Decisions" in the project context, is only raised again if a fact behind it has changed.
 
 ## Start with an inventory
 
-Several checks compare the same things. First list everything the setup scripts install or configure: packages, tools, applications, plugins, skills, editor tools, extensions, settings. Then note for each:
+Several checks compare the same things. First list everything the setup scripts install or configure: packages, tools, applications, plugins, skills, editor tools, extensions, settings. Then note for each, or say why it does not apply:
 
 - which script installs it, whether a failure stops the script (C6), whether the download is retried (C7), and whether the download is verified (C9)
 - what updates it (C5, C12)
@@ -22,37 +22,37 @@ A gap in this list is a finding.
 
 **C2, `AGENTS.md`:** Does it exist, and does it refer to `CLAUDE.md` instead of repeating it? It has to work for agents that do not follow `@` imports.
 
-**C3, project context:** Does `docs/project-context.md` make sense, or can it be shortened or removed? Look at what in it is found nowhere else, what repeats the Git history, the script comments or the guides, what is out of date, and what the upkeep costs. End with one recommendation: keep, shrink or remove, and where the parts worth keeping would go. That `CLAUDE.md` imports it is no argument for it.
+**C3, project context:** Does `docs/project-context.md` make sense, or can it be shortened or removed? Look at what in it is found nowhere else, what repeats the Git history, the script comments or the guides, what is out of date, and what the upkeep costs. End with one recommendation: keep, shrink or remove, and where the parts worth keeping would go. That `CLAUDE.md` imports it is no argument for it. If it goes, `AGENTS.md`, `README.md` and the skills in `.claude/skills` need its parts elsewhere: the scope, "Testing", "Decisions" and "Open points".
 
 ## Scripts
 
-**C4, Bash as well as Zsh:** Can everything that is installed be used from Bash just as from Zsh, in case the user switches back for a while? That includes `PATH`, environment variables, aliases, key bindings, completions, prompt hooks and the history. Look at login and non-login shells. Name what Bash cannot do at all.
+**C4, Bash as well as Zsh:** Can everything that is installed be used from Bash just as from Zsh, in case the user switches back for a while? That includes `PATH`, environment variables, aliases, key bindings, completions, prompt hooks and the history. Look at login and non-login shells, each in a real terminal (`script -qec`), because the settings for Bash depend on one. Name what Bash cannot do at all.
 
 **C5, `update-all.sh` updates everything:** Does each installed tool really end up on a newer version when there is one? Look for pinned versions, updaters that only report, steps that are skipped without a word, and tools nobody updates. For what is left out on purpose, check that the reason still holds.
 
-**C6, setup scripts stop at a failure:** Every step has to succeed. If one fails, does the script stop there, name the step and what to do, and end with an exit code other than 0 and without a completion marker? This applies to all `setup-*.sh` and `run-setup.sh`, which must not start the next script either, and to the commands in the guide that chain them. Look for everything that carries on instead: steps that are only listed at the end, warnings that should be errors, `|| true`, and failures that nobody notices in pipes, subshells and conditions. Running the script again after the cause is gone has to complete it. A question that was answered with no is not a failure. What can be known at the start, such as a missing program, desktop session or password, should be checked there and not halfway through.
+**C6, setup scripts stop at a failure:** Every step has to succeed. If one fails, does the script stop there, name the step and what to do, and end with an exit code other than 0, and with no completion marker that claims more than is there? This applies to all `setup-*.sh` and `run-setup.sh`, which must not start the next script either, and to the commands in the guide that chain them. A setup script that `update-all.sh` starts with `KEEP_GOING=1` counts as an update, see C8. Look for everything that carries on instead: steps that are only listed at the end, warnings that should be errors, `|| true`, and failures that nobody notices in pipes, subshells and conditions. Running the script again after the cause is gone has to complete it. A question that was answered with no is not a failure. What can be known at the start, such as a missing program, desktop session or password, should be checked there and not halfway through.
 
-**C7, downloads are retried:** Does every download of the scripts themselves go through `curl` with its 3 retries, in containers too? Whole steps are not repeated on purpose: running the script again does that. Can each step safely be repeated after it broke off halfway?
+**C7, downloads are retried:** Does every download of the scripts themselves go through `curl` with its 3 retries, in containers too? Nothing else tries again, on purpose, except for the plugins of Neovim: running the script again does that. Look for second attempts inside the steps, also those that are to find out which part failed. What apt or npm repeat by themselves does not count. Can each step safely be repeated after it broke off halfway?
 
-**C8, update and clean scripts carry on after a failure:** Only `update-sys.sh`, `update-all.sh` and `clean-tmp.sh` may do that, to get as much done as possible. If a step cannot be performed, are the following ones still performed? A step that needs the failed one is skipped and named too. Is every failed or skipped step listed at the end in red, with the command to retry it and exit code 1, and is what was left out on purpose or is in use told apart from that? Also look for failures that nobody notices, such as in pipes, subshells, conditions and `|| true`. Setup and update share functions in `common.sh`: does each side get its own behaviour?
+**C8, update and clean scripts carry on after a failure:** Only `update-sys.sh`, `update-all.sh` with the setup scripts it starts for an update, and `clean-tmp.sh` may do that, to get as much done as possible. If a step cannot be performed, are the following ones still performed? A step that needs the failed one is skipped and named too. Is every failed or skipped step listed at the end in red, with the command to retry it and exit code 1, is every successful one listed in green, and is what was left out on purpose or is in use told apart from that? Also look for failures that nobody notices, such as in pipes, subshells, conditions and `|| true`. Setup and update share functions in `common.sh`: does each side get its own behaviour?
 
-**C9, checksums:** Is the checksum or signature of every download checked whenever the publisher provides one, in setup and in updates? That includes installers piped into a shell, archives, fonts, extensions and downloads inside containers. What happens if the check fails or the checksum cannot be fetched? Name the downloads for which nothing is published.
+**C9, checksums:** Is the checksum or signature of every download checked whenever the publisher provides one, in setup and in updates? That includes installers piped into a shell, archives, fonts, extensions and downloads inside containers. What happens if the check fails or the checksum cannot be fetched? For installers and tools that update themselves, find out what they check. Name the downloads for which nothing is published, and where you looked.
 
-**C10, `clean-tmp.sh`:** Does it really remove everything that is temporary, without harming running applications? Look for caches and leftovers of the installed tools that it misses, and for anything it removes that a running program, container, build or update still needs.
+**C10, `clean-tmp.sh`:** Does it really remove everything that is temporary, without harming running applications? Look for caches and leftovers of the installed tools that it misses, and for anything it removes that a running program, container, build or update still needs, or that `docs/updating.md` promises to leave alone.
 
-**C11, `check-setup.sh`:** Is it fully consistent with the setup scripts? Everything they install or configure is checked, nothing is checked that they do not install, and the script named as the solution is the right one.
+**C11, `check-setup.sh`:** Is it fully consistent with the setup scripts? Everything they install or configure is checked, nothing is checked that they do not install, and the script named as the solution is the right one. Would each check really fail if the thing were missing or broken, are intended differences told apart from problems, and does the script change nothing?
 
 **C12, `update-sys.sh` and `update-all.sh`:** Are they fully consistent with the setup scripts? Look for tools that are missing, tools that are no longer installed, and versions, paths or options that differ between setup and update.
 
-**C13, errors and inconsistencies:** Everything the other checks do not cover: bugs, wrong assumptions about Ubuntu 26.04, steps that cannot safely be repeated, security, and comments, guides or `cheatsheet.html` that say something else than the scripts do. Run `shfmt` and `shellcheck` as `CLAUDE.md` describes.
+**C13, errors and inconsistencies:** Everything the other checks do not cover: bugs, wrong assumptions about Ubuntu 26.04, steps that cannot safely be repeated, security, and comments, guides or `cheatsheet.html` that say something else than the scripts do. Run all checks from `CLAUDE.md`, also over the scripts in `config/` that do not end in `.sh`, as far as the tools know their shell. Do `test-lists.sh`, `.editorconfig` and the commit hooks cover what they should? Does Neovim support the languages named in `docs/project-context.md`, as far as it says?
 
 ## Documentation
 
-**C14, tools, settings and reasons:** Does the documentation present all installed tools with their settings, and explain why each was set exactly this way? `README.md` is a short overview, `docs/tools.md` has the details. Compare the latter with `lists.sh` and `config/`.
+**C14, tools, settings and reasons:** Does the documentation present all installed tools with their settings, and explain why each was set exactly this way? `README.md` is a short overview, `docs/tools.md` has the details. Compare the latter with `lists.sh` and `config/`. The guide invites the user to remove entries from `lists.sh`: does everything still fit then?
 
 **C15, structure of `README.md`:** Is it well structured, with the chapters in the best order for somebody who does not know the project? Does it tell the user everything relevant, itself or through a clear link?
 
-**C16, manual steps:** Is everything that has to be done by hand after the installation documented, in a sensible order and in enough detail to follow? At least:
+**C16, guides and manual steps:** Can somebody who does not know the project follow `docs/virtual-machine.md`, `docs/ubuntu.md` and `docs/updating.md` from the empty virtual machine to the first update, without a gap or a wrong command? Is everything that has to be done by hand documented, in a sensible order and in enough detail to follow? After the installation at least:
 
 - SSH keys
 - Orca setup
