@@ -1,8 +1,10 @@
 # Checklist
 
-What a review of `linux/` and its documentation has to answer. Every check ends with a result: fine, entries with evidence, or not checked and why.
+What a review of `linux/` and its documentation has to answer. Every check ends with a result: fine, entries with evidence, or not checked and why. What deserves an entry is under "What becomes an entry" in `documents.md`, and that holds for every check, also for one that says "everything" or "every".
 
-A requirement here counts even where the scripts, the guides or `docs/project-context.md` deliberately do it differently. Report the difference as a finding with an open question, together with the reason given there. What the user has decided against, in the review documents or under "Decisions" in the project context, is only raised again if a fact behind it has changed.
+What the user has decided, in the review documents or under "Decisions" in the project context, stands: it is only raised again if a fact behind it has changed. Where the scripts or guides differ from a requirement here on purpose, but without such a decision, report it with an open question and the reason given there.
+
+Every check covers every supported release; which these are is under "Testing" in the project context. Read the shared scripts once, and follow for each release what its folder makes of them. The result names a release only where they differ.
 
 ## Start with an inventory
 
@@ -12,9 +14,9 @@ Several checks compare the same things. First list everything the setup scripts 
 - what updates it (C5, C12)
 - whether `check-setup.sh` covers it (C11)
 - whether it works in Zsh, and Bash scripts find it (C4)
-- where the documentation names it, with its settings and their reasons (C14)
+- where the documentation names it, with its settings and their reasons (C16)
 
-A gap in this list is a finding.
+For each release, note too what only it installs, sets or removes, and what the others have instead, also from the system itself. A gap in this list is where to look closer, not yet a finding.
 
 ## Agent files
 
@@ -38,21 +40,25 @@ A gap in this list is a finding.
 
 **C9, checksums:** Is the checksum or signature of every download checked whenever the publisher provides one, in setup and in updates? That includes installers piped into a shell, archives, fonts, extensions and downloads inside containers. What happens if the check fails or the checksum cannot be fetched? For installers and tools that update themselves, find out what they check. Name the downloads for which nothing is published, and where you looked.
 
-**C10, `clean-tmp.sh`:** Does it really remove everything that is temporary, without harming running applications? Look for caches and leftovers of the installed tools that it misses, and for anything it removes that a running program, container, build or update still needs, or that `docs/updating.md` promises to leave alone.
+**C10, `clean-tmp.sh`:** Does it remove everything temporary that is worth the space, without harming running applications? Look for large caches and leftovers of the installed tools that it misses, and for anything it removes that a running program, container, build or update still needs, or that `docs/updating.md` promises to leave alone.
 
 **C11, `check-setup.sh`:** Is it fully consistent with the setup scripts? Everything they install or configure is checked, nothing is checked that they do not install, and the script named as the solution is the right one. Would each check really fail if the thing were missing or broken, are intended differences told apart from problems, and does the script change nothing?
 
 **C12, `update-sys.sh` and `update-all.sh`:** Are they fully consistent with the setup scripts? Look for tools that are missing, tools that are no longer installed, and versions, paths or options that differ between setup and update.
 
-**C13, errors and inconsistencies:** Everything the other checks do not cover: bugs, wrong assumptions about Ubuntu 26.04 or Debian 13, code for one system in the shared folder, steps that cannot safely be repeated, security, and comments that say something else than the scripts do. Check every statement in `README.md`, `docs/` and `cheatsheet.html` against the scripts. Run all checks from `CLAUDE.md`, also over the scripts in `config/` that do not end in `.sh`, as far as the tools know their shell. Do `test-lists.sh`, `.editorconfig` and the commit hooks cover what they should? Does Neovim support the languages named in `docs/project-context.md`, as far as it says?
+**C13, the same on every release:** Does the setup lead to the same workstation on every supported release: tools, settings, shortcuts and looks? Compare the results, not the lists, because one system brings along what another has to install. Is every difference deliberate, in the folder of its release, and with its reason in `docs/tools.md`? Do assumptions in `linux/_shared/` hold everywhere, such as names of packages, paths, versions and what a system has preinstalled? Does `select_release` give every supported release its own folder, and an unknown one the latest of its system, where updates and `clean-tmp` still work and the setup refuses to run? Would "Adding a release" in the project context really lead to a complete one? Do the guides say where the systems differ, and is what they call tested still true?
+
+**C14, quality of the shell code:** Is the code easy to read and to change? Look above all for logic that is there more than once, also in other words: in two scripts, in setup and update, or in the folders of two releases. A tool only finds copied text, so this takes reading. One place is `common.sh` for functions, `lists.sh` for lists, and `distro.sh` for what differs between releases. Look also for functions that do several things, the same task solved in different ways, detours where a simpler command does, code that nothing uses, and names that mislead. Copies that would have to change together are a finding. Lines that only look alike are none, nor is a repetition whose shared version would be harder to understand, with switches for each caller. One entry is one change that keeps the behaviour, and "Done when" names the test that shows it.
+
+**C15, errors and inconsistencies:** Everything the other checks do not cover: bugs, steps that cannot safely be repeated, security, and comments that say something else than the scripts do. Check every statement in `README.md`, `docs/` without `docs/review/`, and `cheatsheet.html` against the scripts. Run all checks from `CLAUDE.md`, also over the scripts in `config/` that do not end in `.sh`, as far as the tools know their shell. Do `test-lists.sh`, `.editorconfig` and the commit hooks cover what they should? Does Neovim support the languages named in `docs/project-context.md`, as far as it says?
 
 ## Documentation
 
-**C14, tools, settings and reasons:** Does the documentation present all installed tools with their settings, and explain why each was set exactly this way? `README.md` is a short overview, `docs/tools.md` has the details. Compare the latter with `lists.sh` and `config/`. The guide invites the user to remove entries from `lists.sh`: does everything still fit then?
+**C16, tools, settings and reasons:** Does the documentation present all installed tools with their settings, and explain why each was set exactly this way? `README.md` is a short overview, `docs/tools.md` has the details. Compare the latter with `lists.sh`, `config/` and the folders of the releases. The guide invites the user to remove entries from `lists.sh`: does everything still fit then?
 
-**C15, structure of `README.md`:** Is it well structured, with the chapters in the best order for somebody who does not know the project? Does it tell the user everything relevant, itself or through a clear link?
+**C17, structure of `README.md`:** Is it well structured, with the chapters in the best order for somebody who does not know the project? Does it tell the user everything relevant, itself or through a clear link?
 
-**C16, guides and manual steps:** Can somebody who does not know the project follow `docs/virtual-machine.md`, `docs/setup.md` and `docs/updating.md` from the empty virtual machine to the first update, without a gap or a wrong command? Is everything that has to be done by hand documented, in a sensible order and in enough detail to follow? After the installation at least:
+**C18, guides and manual steps:** Can somebody who does not know the project follow `docs/virtual-machine.md`, `docs/setup.md` and `docs/updating.md` from the empty virtual machine to the first update, without a gap or a wrong command? Go through them once for each system. Is everything that has to be done by hand documented, in a sensible order and in enough detail to follow? After the installation at least:
 
 - SSH keys
 - Orca setup
@@ -64,4 +70,4 @@ Look for further steps in the scripts: logins, confirmations, settings that only
 
 ## Ideas
 
-**C17, missing tools and settings:** Which useful tools or settings are missing for the work described in `docs/project-context.md`? Its scope and its out-of-scope list apply. Which installed tools have been overtaken by better ones, or are not needed? Nice to have is enough, as long as the benefit is real. These are ideas, not findings.
+**C19, missing tools and settings:** Which useful tools or settings are missing for the work described in `docs/project-context.md`? Its scope and its out-of-scope list apply. Which installed tools have been overtaken by better ones, or are not needed? These are ideas, not findings, and all ideas belong to this check.

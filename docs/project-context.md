@@ -30,7 +30,9 @@ For a new release, such as Debian 14 (forky):
 1. Copy the folder of the latest release of that system, to `linux/debian/14-forky-dev/`, and adapt `distro.sh`, `packages.sh` and `config/dconf/gnome-release.ini`.
 2. Add a line to `select_release` in `common.sh`, use the folder there for unknown releases of that system as well, and add the name to `SUPPORTED_RELEASES`.
 3. Check in a container that all packages exist, that Docker and Microsoft have a suite for the release, and that the extensions in `EXTENSION_UUIDS` have a version for its GNOME.
-4. Run the checks in `CLAUDE.md`. `test-lists.sh` and `test-failures.sh` find the new folder by themselves.
+4. In `test-failures.sh`, let the release that stands for an unknown one be a newer one, and correct the names in the message it expects.
+5. Run the checks in `CLAUDE.md`. `test-lists.sh` and `test-failures.sh` find the new folder by themselves.
+6. Add the release to the guides, `README.md` and `docs/testing.md`, once it is tested.
 
 ## Decisions
 
@@ -54,7 +56,7 @@ For a new release, such as Debian 14 (forky):
 ## Testing
 
 - Never run the setup, update or clean scripts on the machine you work on.
-- Test in throwaway `ubuntu:26.04` and `debian:13` containers. Copy the folder `linux` in instead of mounting them, because Bash reads a script while it runs. Do not give the container the Docker socket or the home folder.
+- The supported releases are the folders in `linux/` with a `distro.sh`, whose `BUILD_IMAGE` is the image to test in. Test in throwaway containers, a shared change on every release. Copy the folder `linux` in instead of mounting them, because Bash reads a script while it runs. Do not give the container the Docker socket or the home folder.
 - `test-failures.sh` checks in containers what all setup scripts share: stopping at a failure, continuing, and downloads. It does not test their single steps.
 - A container has no desktop session: set `DISPLAY` and put a `busctl` that ends with 0 in the `PATH`.
 - `clean-tmp.sh` reads the processes of other users, which root may not do in a container: start it with `--cap-add SYS_PTRACE --cap-add CHECKPOINT_RESTORE`.
