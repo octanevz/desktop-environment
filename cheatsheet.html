@@ -650,11 +650,11 @@ const data = [
     note: '<strong>Scripts</strong>They live in <kbd>linux/ubuntu/2604-dev</kbd> of the <em>dev-workstation</em> repository. Run the <kbd>./setup-…</kbd> commands below from there.',
     groups: [
       { title: 'Updating and cleaning', label: 'aliases', rows: [
-        ['Update everything', '`update-all`', '# asks at the start about the Docker images, and about a newer Neovim or Alacritty'],
+        ['Update everything', '`update-all`', '# asks at the start about the Docker images, and about a newer Neovim, Alacritty or Nerd Fonts'],
         ['Only Ubuntu packages and snaps', '`update-sys`'],
         ['Answer the questions up front', '`PULL_DOCKER_IMAGES=1 update-all`', '# 1 = yes, 0 = no; also UPDATE_NEOVIM, UPDATE_ALACRITTY and UPDATE_FONTS'],
         ['Free disk space: temporary files and download caches', '`clean-tmp`', '# asks at the start about the Docker build cache'],
-        ['Does everything work? Lists the problems', '`check-setup`', '# changes nothing'],
+        ['Does everything work? Lists the problems', '`check-setup`', '# changes no settings'],
       ]},
       { title: 'Only one part', label: 'now and then', rows: [
         ['Docker images only', '`./setup-02-docker-images.sh --force`'],
@@ -674,7 +674,7 @@ const data = [
         ['Find the backups of replaced files', '`fd -H -g "*.bak-*" ~`'],
       ]},
       { title: 'Where the settings are', label: 'files', rows: [
-        ['Shell: your own settings', '`~/.zshrc` · `~/.bashrc`'],
+        ['Shell: your own settings', '`~/.zshrc`'],
         ['Shell: the settings of this setup', '`~/.config/dev-workstation/`', '# update-all replaces them'],
         ['Alacritty', '`~/.config/alacritty/alacritty.toml`'],
         ['herdr', '`~/.config/herdr/config.toml`'],
@@ -718,7 +718,7 @@ const data = [
         ['Accept the grey suggestion / one word', '→ · Alt+F'],
         ['Repeat with sudo', '`sudo !!`'],
         ['Last argument of the previous command', 'Alt+. · `!$`'],
-        ['Keep a command out of the history', '(start it with a space)'],
+        ['Keep a command out of the history', '(start it with a space)', '# atuin leaves out common forms of passwords, ~/.zsh_history does not'],
         ['Most used commands', '`atuin stats`'],
       ]},
       { title: 'Editing the line', label: 'zsh', rows: [
@@ -1161,7 +1161,8 @@ const data = [
         ['All of these plus every unused image', '`docker system prune -a`', '# --volumes would delete unused data as well'],
       ]},
       { title: 'Dockerfile for Python', label: 'uv · cached layers', rows: [
-        ['Dependencies first, code last', '', 'FROM python:3.14-slim\nCOPY --from=ghcr.io/astral-sh/uv:0.14 /uv /usr/local/bin/uv\nWORKDIR /app\n\n# this layer is only rebuilt when the dependencies change\nCOPY pyproject.toml uv.lock ./\nRUN uv sync --locked --no-dev --no-install-project\n\nCOPY . .\nCMD ["uv", "run", "--no-sync", "main.py"]'],
+        ['Before the first build', '`uv lock`', '# writes uv.lock, which the Dockerfile copies'],
+        ['Dependencies first, code last', '', 'FROM python:3.14-slim\nCOPY --from=ghcr.io/astral-sh/uv:0.14 /uv /usr/local/bin/uv\nWORKDIR /app\n\n# this layer is only rebuilt when the dependencies change\nCOPY pyproject.toml uv.lock ./\nRUN uv sync --locked --no-dev --no-install-project\n\nCOPY . .\nRUN uv sync --locked --no-dev\n# the command of the project; without a src folder: "main.py"\nCMD ["uv", "run", "--no-sync", "name"]'],
         ['Keep junk out of the image', '`.dockerignore`', '.git\n.venv\n__pycache__\ndata/'],
       ]},
     ],
@@ -1176,7 +1177,7 @@ const data = [
         ['New project', '`uv init name`'],
         ['Add / remove a package', '`uv add numpy` · `uv remove numpy`'],
         ['Development only', '`uv add --dev pytest`'],
-        ['Run something in the project', '`uv run main.py` · `uv run pytest`'],
+        ['Run something in the project', '`uv run name` · `uv run pytest`'],
         ['Install after a clone or pull', '`uv sync`'],
         ['Update all / one package', '`uv lock --upgrade` · `-P numpy`'],
         ['Why is this package here', '`uv tree --invert --package x`'],
@@ -1213,7 +1214,7 @@ const data = [
         ['New console / web app', '`dotnet new console` · `webapi`'],
         ['Run / rerun on changes', '`dotnet run` · `dotnet watch`'],
         ['Test / add a package', '`dotnet test` · `dotnet add package x`'],
-        ['Pin the SDK for a project', '`dotnet new globaljson`', '$ dotnet new globaljson --sdk-version "$(dotnet --version)" --roll-forward latestFeature\n# an older SDK only exists in a container'],
+        ['Pin the SDK for a project', '`dotnet new globaljson`', '$ dotnet new globaljson --sdk-version "$(dotnet --version)" --roll-forward latestFeature\n# the newest SDK of an older major version stays; any other only exists in a container'],
         ['Run a single file', '`dotnet run app.cs`'],
       ]},
       { title: 'Rust: Projects', label: 'in a container', rows: [
@@ -1279,7 +1280,7 @@ const data = [
         ['Limits and cost', '`/usage`'],
         ['Plugins / skills / MCP servers', '`/plugin` · `/skills` · `/mcp`'],
         ['What it may do without asking', '`/permissions`'],
-        ['Sandbox on or off for this project', '`/sandbox`', '# commands write only to the project; Docker needs your yes'],
+        ['Sandbox on or off for this project', '`/sandbox`', '# commands write only to the project; Docker runs outside, after a question'],
         ['Find problems with the installation', '`/doctor`'],
       ]},
       { title: 'Codex', label: 'OpenAI', rows: [

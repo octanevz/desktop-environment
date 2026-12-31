@@ -47,11 +47,6 @@ ALACRITTY_THEME_REPO="https://github.com/alacritty/alacritty-theme.git"
 # Neovim one. Alacritty, herdr and xdg-terminal-exec all look there first.
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 
-# The theme clone is the one path that stays under $HOME/.config whatever
-# XDG_CONFIG_HOME says: alacritty.toml imports it by that literal path, and
-# Alacritty expands only "~" in an import, not environment variables.
-ALACRITTY_THEME_DIR="$HOME/.config/alacritty/themes/alacritty-theme"
-
 TIMESTAMP="$(date +%Y%m%d%H%M%S)"
 
 # shellcheck source=common.sh

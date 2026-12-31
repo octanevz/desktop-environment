@@ -7,17 +7,19 @@ set -euo pipefail
 # - Builds Alacritty from source inside an ubuntu:26.04 Docker container
 # - Verifies the runtime dependencies installed by setup-00-packages.sh
 # - Installs the binary, terminfo, desktop entry, icon, man pages and
-#   the Zsh and Bash completions on the host
+#   the Zsh completions on the host
 #
 # Run this AFTER setup-00-packages.sh and setup-01-devtools.sh:
 # - setup-00-packages.sh installs the libraries the binary needs at run time,
 #   which this script verifies
 # - setup-01-devtools.sh installs Docker, which the build runs in
 #
-# Builds the latest release, unless ALACRITTY_VERSION names another one. To
-# move to a new release, answer yes when update-all.sh offers it, or run this
-# script with --force. Terminals that are already open keep running the old
-# binary until they are restarted.
+# Builds the latest release, unless ALACRITTY_VERSION names another one. When
+# another version is installed and works, it asks before it replaces that;
+# UPDATE_ALACRITTY=1 or 0 answers beforehand. After a no, nothing is built. To
+# move to a new release later, answer yes when update-all.sh offers it, or run
+# this script with --force. Terminals that are already open keep running the
+# old binary until they are restarted.
 #
 # Why build at all: the archive ships 0.16.1 and Alacritty publishes no Linux
 # binaries. Why a container: the ~1.5 GB Rust toolchain is only needed to
@@ -42,9 +44,9 @@ ALACRITTY_VERSION="${ALACRITTY_VERSION:-}"
 # Build image - must match the target distribution, see the header.
 BUILD_IMAGE="ubuntu:26.04"
 
-# ALACRITTY_SRC, the source tree on the host that is bind-mounted into the
-# container, and ALACRITTY_CACHE_VOLUME, the Docker volume with the toolchain,
-# are set in common.sh.
+# ALACRITTY_SRC, the source tree on the host, ALACRITTY_TARGET, the folder for
+# the build output, and ALACRITTY_CACHE_VOLUME, the Docker volume with the
+# toolchain, are set in common.sh. All three are mounted into the container.
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -119,6 +121,14 @@ fi
 # is Essential and cannot be missing.
 need_from setup-00-packages desktop-file-install
 
+# A no is an answer like a yes, so the script completes.
+offer_alacritty
+if [ -z "$ALACRITTY_VERSION" ] && [ "${UPDATE_ALACRITTY:-}" = "0" ] && [ -n "$(alacritty_version)" ]; then
+    log "Alacritty stays at $(alacritty_version)."
+    setup_end
+    exit 0
+fi
+
 sudo_keepalive
 
 # -----------------------------------------------------------------------------
@@ -136,8 +146,9 @@ sudo_keepalive
 # target revision goes, so the tree is checked for edits to tracked files
 # first, and git is left to refuse the checkout when an untracked file is in
 # the way (--no-overwrite-ignore extends that refusal to ignored files).
-# This script never leaves the tree dirty (target/ is ignored, and the build
-# runs cargo with --locked so it cannot rewrite Cargo.lock), so a dirty tree
+# This script never leaves the tree dirty (the build output goes elsewhere, and
+# the build runs cargo with --locked so it cannot rewrite Cargo.lock), so a
+# dirty tree
 # is somebody's edits: a home directory restored with an Alacritty checkout
 # of its own at the default path, most likely. Those are refused rather than
 # thrown away, with --force as much as without it - --force means rebuild,
@@ -196,7 +207,7 @@ log "Source tree is at $ALACRITTY_VERSION ($(git -C "$ALACRITTY_SRC" rev-parse -
 # installed - otherwise bumping ALACRITTY_VERSION would be a no-op. When the
 # versions match and everything the install steps write is in place, the
 # script ends here: the install steps below read the build output from
-# $ALACRITTY_SRC/target, which a fresh clone does not have.
+# $ALACRITTY_TARGET, which clean-tmp.sh removes.
 #
 # That exit records completion too: the state directory may have been lost, or
 # the binary put there by hand, and check-setup.sh would report the script as
@@ -206,13 +217,9 @@ log "Source tree is at $ALACRITTY_VERSION ($(git -C "$ALACRITTY_SRC" rev-parse -
 #
 # "alacritty --version" prints "alacritty 0.17.0", while ALACRITTY_VERSION is
 # a tag like "v0.17.0", so the leading "v" is stripped before comparing.
-# master has no version to compare against and is always rebuilt. One that does
-# not start, because a library is gone for example, counts as not installed.
+# master has no version to compare against and is always rebuilt.
 WANTED_VERSION="${ALACRITTY_VERSION#v}"
-INSTALLED_VERSION=""
-if [ -x /usr/local/bin/alacritty ]; then
-    INSTALLED_VERSION="$(/usr/local/bin/alacritty --version 2> /dev/null | awk '{ print $2 }' || true)"
-fi
+INSTALLED_VERSION="$(alacritty_version)"
 
 # Everything the install steps below write. The terminfo is checked through
 # infocmp, which finds it wherever tic put it.
@@ -226,7 +233,6 @@ INSTALLED_FILES=(
     /usr/local/share/man/man5/alacritty-bindings.5.gz
     /usr/local/share/man/man7/alacritty-escapes.7.gz
     "$ZSH_COMPLETIONS/_alacritty"
-    "$BASH_COMPLETIONS/alacritty"
 )
 MISSING_FILES=()
 for file in "${INSTALLED_FILES[@]}"; do
@@ -269,14 +275,11 @@ log "Building Alacritty $ALACRITTY_VERSION in a $BUILD_IMAGE container..."
 
 docker volume create "$ALACRITTY_CACHE_VOLUME" > /dev/null
 
-# clean-tmp.sh only deletes a build directory with this file in it, so that it
-# never takes the output of a checkout you build in yourself. sudo, because an
-# earlier build that was killed leaves the directory to root.
-mkdir -p "$ALACRITTY_SRC/target"
-sudo touch "$ALACRITTY_SRC/target/.setup-03-alacritty"
+# Made here, or Docker would make it as root.
+mkdir -p "$ALACRITTY_TARGET"
 
 # The container runs as root because it has to apt install its build
-# dependencies, so everything it writes into the bind mount lands as root.
+# dependencies, so everything it writes into /target lands as root.
 # HOST_UID/HOST_GID are passed in so the container hands the artifacts back
 # to the invoking user before it exits.
 docker run --rm -i \
@@ -285,17 +288,19 @@ docker run --rm -i \
     -e DEBIAN_FRONTEND=noninteractive \
     -e CARGO_HOME=/opt/rust/cargo \
     -e RUSTUP_HOME=/opt/rust/rustup \
+    -e CARGO_TARGET_DIR=/target \
     -v "$ALACRITTY_SRC:/build" \
+    -v "$ALACRITTY_TARGET:/target" \
     -v "$ALACRITTY_CACHE_VOLUME:/opt/rust" \
     -w /build \
     "$BUILD_IMAGE" bash -euo pipefail -s << 'CONTAINER_SCRIPT'
 
 # Hand the build output back to the invoking user, also when the build fails:
-# it is written as root, and clean-tmp.sh could not remove it otherwise. A
-# failure of the build keeps its exit code.
+# it is written as root, and the next build and you could not change it
+# otherwise. A failure of the build keeps its exit code.
 hand_back() {
     local status=$?
-    if [ -e target ] && ! chown -R "$HOST_UID:$HOST_GID" target; then
+    if ! chown -R "$HOST_UID:$HOST_GID" /target; then
         echo "The build output still belongs to root." >&2
         [ "$status" -ne 0 ] || status=1
     fi
@@ -336,7 +341,10 @@ if [ ! -x /opt/rust/cargo/bin/cargo ]; then
     chmod +x /tmp/rustup/rustup-init
     /tmp/rustup/rustup-init -y --no-modify-path --profile minimal --default-toolchain stable
 else
-    /opt/rust/cargo/bin/rustup update stable
+    # Only the toolchain, whose checksum rustup always compares. For its own
+    # update, it goes on without one when the file of the publisher is missing.
+    # clean-tmp.sh removes the volume, and the next build installs the latest.
+    /opt/rust/cargo/bin/rustup update --no-self-update stable
 fi
 export PATH="/opt/rust/cargo/bin:$PATH"
 
@@ -345,12 +353,12 @@ export PATH="/opt/rust/cargo/bin:$PATH"
 cargo build --release --locked
 
 # Generate the man pages next to the binary so the host side can install them.
-mkdir -p target/man
-scdoc < extra/man/alacritty.1.scd          | gzip -c > target/man/alacritty.1.gz
-scdoc < extra/man/alacritty-msg.1.scd      | gzip -c > target/man/alacritty-msg.1.gz
-scdoc < extra/man/alacritty.5.scd          | gzip -c > target/man/alacritty.5.gz
-scdoc < extra/man/alacritty-bindings.5.scd | gzip -c > target/man/alacritty-bindings.5.gz
-scdoc < extra/man/alacritty-escapes.7.scd  | gzip -c > target/man/alacritty-escapes.7.gz
+mkdir -p /target/man
+scdoc < extra/man/alacritty.1.scd          | gzip -c > /target/man/alacritty.1.gz
+scdoc < extra/man/alacritty-msg.1.scd      | gzip -c > /target/man/alacritty-msg.1.gz
+scdoc < extra/man/alacritty.5.scd          | gzip -c > /target/man/alacritty.5.gz
+scdoc < extra/man/alacritty-bindings.5.scd | gzip -c > /target/man/alacritty-bindings.5.gz
+scdoc < extra/man/alacritty-escapes.7.scd  | gzip -c > /target/man/alacritty-escapes.7.gz
 
 CONTAINER_SCRIPT
 
@@ -378,18 +386,17 @@ sudo update-desktop-database /usr/local/share/applications
 # Install the man pages
 # -----------------------------------------------------------------------------
 log "Installing the man pages..."
-sudo install -D -m 644 "$ALACRITTY_SRC/target/man/alacritty.1.gz" /usr/local/share/man/man1/alacritty.1.gz
-sudo install -D -m 644 "$ALACRITTY_SRC/target/man/alacritty-msg.1.gz" /usr/local/share/man/man1/alacritty-msg.1.gz
-sudo install -D -m 644 "$ALACRITTY_SRC/target/man/alacritty.5.gz" /usr/local/share/man/man5/alacritty.5.gz
-sudo install -D -m 644 "$ALACRITTY_SRC/target/man/alacritty-bindings.5.gz" /usr/local/share/man/man5/alacritty-bindings.5.gz
-sudo install -D -m 644 "$ALACRITTY_SRC/target/man/alacritty-escapes.7.gz" /usr/local/share/man/man7/alacritty-escapes.7.gz
+sudo install -D -m 644 "$ALACRITTY_TARGET/man/alacritty.1.gz" /usr/local/share/man/man1/alacritty.1.gz
+sudo install -D -m 644 "$ALACRITTY_TARGET/man/alacritty-msg.1.gz" /usr/local/share/man/man1/alacritty-msg.1.gz
+sudo install -D -m 644 "$ALACRITTY_TARGET/man/alacritty.5.gz" /usr/local/share/man/man5/alacritty.5.gz
+sudo install -D -m 644 "$ALACRITTY_TARGET/man/alacritty-bindings.5.gz" /usr/local/share/man/man5/alacritty-bindings.5.gz
+sudo install -D -m 644 "$ALACRITTY_TARGET/man/alacritty-escapes.7.gz" /usr/local/share/man/man7/alacritty-escapes.7.gz
 
 # -----------------------------------------------------------------------------
 # Install the completions
 # -----------------------------------------------------------------------------
-log "Installing the Zsh and Bash completions..."
+log "Installing the Zsh completions..."
 install -D -m 644 "$ALACRITTY_SRC/extra/completions/_alacritty" "$ZSH_COMPLETIONS/_alacritty"
-install -D -m 644 "$ALACRITTY_SRC/extra/completions/alacritty.bash" "$BASH_COMPLETIONS/alacritty"
 
 # -----------------------------------------------------------------------------
 # Install the binary
@@ -398,7 +405,7 @@ install -D -m 644 "$ALACRITTY_SRC/extra/completions/alacritty.bash" "$BASH_COMPL
 # interrupted before this leaves the old one in place, and the next run does
 # the whole installation again.
 log "Installing Alacritty into /usr/local..."
-sudo install -m 755 "$ALACRITTY_SRC/target/release/alacritty" /usr/local/bin/alacritty
+sudo install -m 755 "$ALACRITTY_TARGET/release/alacritty" /usr/local/bin/alacritty
 
 # -----------------------------------------------------------------------------
 # Verify the installation

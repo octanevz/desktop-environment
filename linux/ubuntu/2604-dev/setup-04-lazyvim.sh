@@ -144,20 +144,20 @@ fi
 # exit 0 above - and record the script as complete. This and the edits are
 # functions, called further down unless a run is continued. The staging
 # directory is created next to the destination, so the rename is a rename on
-# one filesystem and cannot itself be interrupted halfway. A stage left by a
-# run that died is removed first; a run never leaves one behind on purpose.
+# one filesystem and cannot itself be interrupted halfway. common.sh removes it
+# when the script ends early; one that a power cut left does no harm.
 #
 # The .git directory is removed so the configuration becomes yours to commit
 # elsewhere, which is what the LazyVim installation instructions do.
 clone_starter() {
     NVIM_CONFIG_PARENT="$(dirname "$NVIM_CONFIG")"
     mkdir -p "$NVIM_CONFIG_PARENT"
-    rm -rf "$NVIM_CONFIG_PARENT"/nvim.setup-04.*
     NVIM_STAGE="$(mktemp -d "$NVIM_CONFIG_PARENT/nvim.setup-04.XXXXXX")"
+    # shellcheck disable=SC2034 # common_cleanup in common.sh reads it
+    STAGE="$NVIM_STAGE"
 
     log "Cloning the LazyVim starter into $NVIM_CONFIG..."
     if ! git clone "$LAZYVIM_STARTER" "$NVIM_STAGE"; then
-        rm -rf "$NVIM_STAGE"
         echo "Could not download the LazyVim starter. An existing Neovim configuration" >&2
         echo "is unchanged." >&2
         exit 1
@@ -298,7 +298,7 @@ allow_slow_link() {
     if ! grep -q '^  install = { colorscheme = ' "$LAZY_LUA"; then
         echo "The starter's lua/config/lazy.lua has changed shape - the" >&2
         echo "install = { colorscheme line is missing, so the slow-link settings" >&2
-        echo "cannot be inserted. The staged clone is left in $NVIM_STAGE." >&2
+        echo "cannot be inserted." >&2
         exit 1
     fi
     log "Setting the git timeout and the headless concurrency in lazy.lua..."
@@ -346,6 +346,7 @@ if [ "$RESUME" != "1" ]; then
         move_old_aside
     fi
     mv "$NVIM_STAGE" "$NVIM_CONFIG"
+    STAGE=""
     # --force again would replace the configuration once more.
     setup_continues
     log "Installed the configuration in $NVIM_CONFIG."
@@ -365,7 +366,9 @@ fi
 #
 # config/nvim/lazy-install.lua clones what is missing, and tries again once
 # when that hits the timeout above for example. What still fails is named, and
-# so is a plugin whose build step failed, which a continued run repeats.
+# so is a plugin whose build step failed, which a continued run repeats. The
+# program of the Markdown preview is started to see whether its download, which
+# lazy.nvim does not watch, went through.
 #
 # mason logging that it aborted an installation meanwhile is expected and
 # leaves nothing behind: its tools are installed in the next step. The same
@@ -381,7 +384,7 @@ NVIM_HEADLESS=(nvim --headless --cmd "luafile $SETUP_DIR/config/nvim/headless.lu
 install_plugins() {
     local failures="$TMP_DIR/plugins-failed" names
     rm -f "$failures"
-    if env ${1:+"PLUGIN=$1"} REBUILD="$RESUME" FAILURES="$failures" \
+    if without_lock env ${1:+"PLUGIN=$1"} REBUILD="$RESUME" FAILURES="$failures" \
         "${NVIM_HEADLESS[@]}" "+luafile $SETUP_DIR/config/nvim/lazy-install.lua" \
         > "$TMP_DIR/plugins.log" 2>&1; then
         return
@@ -415,7 +418,7 @@ log "Plugins installed."
 # at the first start instead. The treesitter parsers do come at the first
 # start; they take a few seconds.
 log "Installing the language servers and other tools (a few minutes)..."
-if ! "${NVIM_HEADLESS[@]}" "+luafile $SETUP_DIR/config/nvim/mason-sync.lua"; then
+if ! without_lock "${NVIM_HEADLESS[@]}" "+luafile $SETUP_DIR/config/nvim/mason-sync.lua"; then
     failed "the language servers and other tools - :Mason inside Neovim shows which are missing"
 fi
 

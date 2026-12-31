@@ -15,25 +15,25 @@ Out of scope: building Docker images (a separate project), backups, VS Code exte
 
 ## Conventions of the Ubuntu scripts
 
-- **`common.sh`** has the functions the scripts share, **`lists.sh`** what is installed and set. The setup scripts, `update-all.sh` and `check-setup.sh` work from these lists, and `test-lists.sh` checks that they do. Something new goes there first, then into `docs/tools.md`.
-- **Shell settings** are files in `config/shell/`, copied to `~/.config/dev-workstation`. Nothing else is written to `.zshrc` or `.bashrc`. `env.sh` has to work in a plain `sh`, `interactive.sh` in Zsh and Bash.
-- **Setup scripts stop at the first failure,** because later steps may need the one that failed. They name it and end with exit code 1; nothing is undone, and the next run continues from there. `run-setup.sh` starts no further script then. What a script needs from an earlier one, or from the desktop session, it checks at the start with `need_from` and `need_desktop`. Only `curl` retries, 3 times, and `setup-04-lazyvim.sh` tries plugins that are missing a second time.
-- **Update scripts and `clean-tmp` carry on** and list each step at the end: green for success, red for failure, with exit code 1 if there is one. There is no warning. What was left out on purpose, or is in use, is listed without a colour.
-- **`attempt`** runs a part in a subshell with `set -e` on, never under `if` or `||`. A part names what it needs with `need` or `need_root`, reports a failure it knows more about with `failed`, and what it did not do on purpose with `left_out`. What a part exports is gone afterwards. `stop_at_failure` or `collect_failures` at the start of a script decides what a failure does, also in the shared functions.
-- **Completion markers** are in `~/.local/state/dev-workstation/`: a numbered script that has completed does nothing without `--force`. No script asks for the marker of another one, except `run-setup.sh`, which has to know what is still to run.
-- **Nothing half done may look finished** after a power cut: repositories are cloned with `clone_into`, and configuration files written with `replace_file`.
-- **Downloads** go through `fetch_text`, `download`, `github_download` or `run_installer`. What the publisher provides a checksum or signature for is checked, and not installed without it.
-- **Questions** come at the start, and without a terminal the answer is no. A no counts as completed.
-- **Replaced files** are kept as `<name>.bak-<timestamp>`.
-- **`clean-tmp`** only removes what can be downloaded or built again, and skips what is in use.
+The comments at the top of `common.sh` explain how the scripts handle failures, questions, downloads, completion markers, backups and the lock, and which functions to use for that. Read them before you change a script. Beyond that:
+
+- **`lists.sh` comes first.** The setup scripts, `update-all.sh` and `check-setup.sh` work from its lists, and `test-lists.sh` checks that they do. Something new goes there first, then into `docs/tools.md`, which has to name every entry.
+- **What a script needs is under "Needed by other parts"** in these lists. What is optional can be removed before the setup, so no script may count on it.
+- **Shell settings** go into `config/shell/`. `env.sh` has to work in a plain `sh`, because login shells and the desktop session read it; `zsh.zsh` is for Zsh alone.
 - **Comments** explain why. They are at most 79 columns wide.
 
 ## Decisions
 
-- **Docker stays outside the sandbox of Claude Code**, because access to it amounts to root; each use is confirmed. `sandbox.failIfUnavailable` is not set, because Claude Code could then not help to repair the sandbox.
+- **Zsh is the shell to work in, Bash only runs scripts.** So Bash gets the `PATH` and the variables, but no aliases, completions or history.
+- **Claude Code asks before it uses Docker,** in every permission mode, because Docker gives it the rights of root. The commands run outside of its sandbox, where Docker does not work. Whoever allows all of Docker in their own settings is not asked, and `setup-agents.sh` respects that. `sandbox.failIfUnavailable` is not set, because Claude Code could then not help to repair the sandbox.
+- **Claude Code stays with the installer of Anthropic,** not its apt repository, although that installer does not check the signature of the checksums. Claude Code also updates itself in the background, where the scripts could not check it anyway.
 - **herdr is the only terminal multiplexer.** It does what tmux did here and knows the agents.
-- **One .NET SDK, the latest,** for `csharp-ls`, which Neovim and Claude Code share.
-- **Neovim, Alacritty and the fonts** are only updated after a question: a new Neovim can break plugins.
+- **One .NET SDK is installed, the latest,** for `csharp-ls`, which Neovim and Claude Code share. Those of older major versions stay on a machine that has them.
+- **Node.js is never compiled.** If the finished package cannot be downloaded, that is a failure.
+- **Neovim, Alacritty and the fonts** are only updated after a question, by the setup too: a new Neovim can break plugins.
+- **The JetBrains IDEs are updated by hand in Toolbox.** The setup only installs Toolbox.
+- **The setup only runs on Ubuntu 26.04 and x86-64, the updates and `clean-tmp` everywhere,** so that they still work after an upgrade to a newer Ubuntu.
+- **A script that needs Git does not run while `GIT_DIR` or a variable like it is set.** It clears nothing itself.
 - **No GitHub Actions for now.** The commit hooks run the same checks, faster, and are enough while one person works on this. Worth another look once others contribute.
 - **`clean-tmp` does not shrink the virtual disk.** On the way, the disk can grow to its full size, 1 TB in the guide, and the VM can be damaged if the host runs out of space.
 - **Container ports are not limited to `127.0.0.1` in general,** because the browser of the host would lose access. For databases and notebooks it is the right choice: other virtual machines on the same VMware network can reach the ports too.
@@ -44,6 +44,7 @@ Out of scope: building Docker images (a separate project), backups, VS Code exte
 - Test in throwaway `ubuntu:26.04` containers. Copy the scripts in instead of mounting them, because Bash reads a script while it runs. Do not give the container the Docker socket or the home folder.
 - `test-failures.sh` checks in a container what all setup scripts share: stopping at a failure, continuing, and downloads. It does not test their single steps.
 - A container has no desktop session: set `DISPLAY` and put a `busctl` that ends with 0 in the `PATH`.
+- `clean-tmp.sh` reads the processes of other users, which root may not do in a container: start it with `--cap-add SYS_PTRACE --cap-add CHECKPOINT_RESTORE`.
 - Questions need a terminal: `script -qec "<command>" <log>` provides one.
 - Neovim is tested headlessly, `cheatsheet.html` in headless Chrome.
 - GNOME, reboots, logins and starting Docker need a real virtual machine.
@@ -54,8 +55,10 @@ Out of scope: building Docker images (a separate project), backups, VS Code exte
    - Copy and paste between host and VM: [reported as broken](https://github.com/vmware/open-vm-tools/issues/792) with Wayland, seen with KDE.
    - Tiling Shell next to Ubuntu's Tiling Assistant: which one gets `Super` + arrow keys and dragging to the edge?
    - `prefix` + `|` in herdr on a German keyboard; the binding is written as `shift+backslash`.
-   - Agent conversations in herdr after a restart. Codex may want its new hook approved first.
-   - Claude Code and Codex in an Orca started from the dock, which does not read `.zshrc`.
+   - Agent conversations in herdr after a restart, for Codex once its hook is approved with `/hooks`.
+   - Programs started from the dock find `claude`, `codex`, `node` and `dotnet`, for example Claude Code and Codex in Orca. The login shell gives the session its `PATH`, from `~/.zprofile`.
+   - Claude Code and Docker: `docker ps` and `docker compose --project-directory <folder> up -d` ask and then run outside the sandbox, in the manual mode, in `auto` and with `--dangerously-skip-permissions`; with `--permission-mode dontAsk`, `docker ps` is refused. With the rule moved from `ask` to `allow`, as in `docs/ubuntu.md`, `docker ps` runs without a question. What `cd <folder> && docker compose up -d` does has to fit that guide too.
+   - `check-setup` says that both GNOME extensions run, and reports one that is switched off in Extension Manager.
    - `setup-01-devtools.sh` starts JetBrains Toolbox, whose desktop entry has to appear within 30 seconds.
 2. Then a pull request to `main`. With it, take `--branch octanevz/ubuntu` and the sentence about it out of `docs/ubuntu.md`.
 3. Then Debian: bring it up to date, probably with one shared set of scripts and a few checks for the system.

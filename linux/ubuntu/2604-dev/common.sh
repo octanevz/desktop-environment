@@ -12,19 +12,24 @@
 # - SETUP_DIR, the directory the scripts live in, and ZSH_COMPLETIONS, the
 #   directory the generated Zsh completions go to
 # - the lists of lists.sh: what is installed, and in which versions
-# - ALACRITTY_SRC and ALACRITTY_CACHE_VOLUME, where setup-03-alacritty.sh
-#   builds and clean-tmp.sh cleans up
+# - ALACRITTY_SRC, ALACRITTY_TARGET and ALACRITTY_CACHE_VOLUME, where
+#   setup-03-alacritty.sh builds and clean-tmp.sh cleans up, and
+#   ALACRITTY_THEME_DIR, the themes
+# - refuse_arguments, refuse_sudo, refuse_git_variables and
+#   refuse_other_system: end a script that was started in the wrong way
 # - stop_at_failure or collect_failures: whether a part that fails ends the
 #   script, as in the setup scripts, or not, as in the others
-# - attempt, need, failed, left_out and show_results: run the parts of a script
-#   and say what became of them
-# - need_root: the same for the password of sudo
+# - attempt, gather, need, failed, left_out and show_results: run the parts of
+#   a script and say what became of them
+# - need_root and as_root: the same for the password of sudo
+# - listed: whether something is still on its list
 # - need_from and need_desktop: check at the start of a script what it needs
 #   from an earlier script, and that there is a desktop session
 # - ask_yes_no and ask_once: ask a yes/no question
+# - offer and offer_alacritty: ask whether to move to a newer version
 # - log_run: records a long run in a log file
 # - use_local_docker: keeps docker commands off a remote machine
-# - share_lock and take_lock: keep clean-tmp.sh and the other scripts apart
+# - take_lock and without_lock: keep two runs of these scripts apart
 # - fetch, fetch_text, download, verify_checksum and run_installer: downloads
 # - clone_into: clones a repository, all of it or nothing
 # - replace_file: writes a configuration file in one step
@@ -34,11 +39,12 @@
 # - install_apt_key and renew_apt_keys: the keys of the package sources
 # - install_github_tool: installs or updates one of the command line tools that
 #   come as a single binary from GitHub
-# - write_completion: writes the completions of a tool for Zsh and Bash
-# - install_shell_config: sets up Zsh and Bash
-# - install_neovim, install_nerd_fonts, install_nvm, allow_npm_scripts,
-#   install_node, install_dotnet and install_orca: the steps the setup scripts
-#   share with update-all.sh
+# - write_completion: writes the completions of a tool for Zsh
+# - install_shell_config: sets up Zsh, and PATH for every shell
+# - load_node and need_node: select the default Node.js, and check that it is
+# - install_docker_helper, install_neovim, install_nerd_fonts, install_nvm,
+#   allow_npm_scripts, install_node, install_uv_release, install_dotnet and
+#   install_orca: the steps the setup scripts share with update-all.sh
 # - setup_begin: parses the arguments, then stops the script when it has
 #   already completed, which setup_pending tells
 # - setup_invalidate: drops the script's completion marker at the point it
@@ -71,12 +77,19 @@
 # The choices this script was started with, for the command that say_stopped
 # prints. Read before anything below sets one of them.
 CHOICES=""
-for choice in PULL_DOCKER_IMAGES REMOVE_FIREFOX_SNAP ALACRITTY_VERSION ALACRITTY_SRC; do
+for choice in PULL_DOCKER_IMAGES REMOVE_FIREFOX_SNAP ALACRITTY_VERSION ALACRITTY_SRC \
+    UPDATE_NEOVIM UPDATE_ALACRITTY UPDATE_FONTS; do
     if [ -n "${!choice:-}" ]; then
         printf -v CHOICES '%s%s=%q ' "$CHOICES" "$choice" "${!choice}"
     fi
 done
 unset choice
+
+# The name of the script that has started this one, run-setup or update-all. It
+# has the lock already, so this one does not take it. Taken out of the
+# environment, so that nothing this script starts can pass the lock by mistake.
+CALLER="${DEV_WORKSTATION_CALLER:-}"
+unset DEV_WORKSTATION_CALLER
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dev-workstation"
 SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -90,29 +103,38 @@ SETUP_NAME="$(basename "$0" .sh)"
 # shellcheck disable=SC2034 # used by the scripts that source this file
 ZSH_COMPLETIONS="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/completions"
 
-# The same for Bash. bash-completion looks here for the file named after a
-# command when Tab is first pressed for it.
-BASH_COMPLETIONS="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions"
-
 # Where the files of config/shell go, see install_shell_config.
 SHELL_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/dev-workstation"
 
 # shellcheck source=lists.sh
 source "$SETUP_DIR/lists.sh"
 
-# Where setup-03-alacritty.sh keeps the Alacritty source tree, and the Docker
-# volume holding the cargo/rustup caches, so that building again does not
-# download the toolchain again. clean-tmp.sh removes the volume and the build
-# output in the tree.
+# Where setup-03-alacritty.sh keeps the Alacritty source tree, the folder it
+# builds in, and the Docker volume holding the cargo/rustup caches, so that
+# building again does not download the toolchain again. clean-tmp.sh removes
+# the last two. The build folder is not the "target" of the source tree, because
+# ALACRITTY_SRC may name a checkout you build in yourself.
 # shellcheck disable=SC2034 # used by the scripts that source this file
 ALACRITTY_SRC="${ALACRITTY_SRC:-$HOME/alacritty}"
 # shellcheck disable=SC2034 # used by the scripts that source this file
+ALACRITTY_TARGET="${XDG_CACHE_HOME:-$HOME/.cache}/dev-workstation/alacritty-target"
+# shellcheck disable=SC2034 # used by the scripts that source this file
 ALACRITTY_CACHE_VOLUME="alacritty-rust-cache"
+
+# The clone with the themes for Alacritty. It stays under $HOME/.config
+# whatever XDG_CONFIG_HOME says: config/alacritty/alacritty.toml imports a theme by that
+# literal path, and Alacritty expands only "~" in it.
+# shellcheck disable=SC2034 # used by the scripts that source this file
+ALACRITTY_THEME_DIR="$HOME/.config/alacritty/themes/alacritty-theme"
 
 # Set by sudo_keepalive and tmp_dir; the trap below reads them.
 SUDO_KEEPALIVE_PID=""
 TMP_DIR=""
 LOCK_FD=""
+
+# A temporary copy the script itself is working on, outside of TMP_DIR. Removed
+# by the trap below, until the script empties this.
+STAGE=""
 
 # Set by stop_at_failure or collect_failures, and by step.
 ON_FAILURE=""
@@ -174,9 +196,14 @@ common_cleanup() {
     fi
     if [ "$ON_FAILURE" = "stop" ] && [ "$status" -ne 0 ] && [ "$status" -ne 130 ]; then
         say_stopped || true
+    elif [ "$ON_FAILURE" = "stop" ] && [ "$status" -eq 130 ]; then
+        printf '\nInterrupted. To continue:\n  %s\n' "$(own_command)" >&2 || true
     fi
     if [ -n "$TMP_DIR" ]; then
         rm -rf "$TMP_DIR"
+    fi
+    if [ -n "$STAGE" ]; then
+        rm -rf "$STAGE"
     fi
 }
 trap common_cleanup EXIT
@@ -287,6 +314,56 @@ ask_once() {
     fi
 }
 
+# offer VARIABLE NAME INSTALLED REPO HINT - asks whether to move a program to a
+# newer version, when there is one on GitHub. Sets NEWER_<VARIABLE> to it, and
+# UPDATE_<VARIABLE> to the answer. One that is not installed, whose version is
+# empty, is not offered.
+offer() {
+    local variable="$1" name="$2" installed="$3" repo="$4" hint="$5" latest from
+    printf -v "NEWER_$variable" ''
+    if [ -z "$installed" ]; then
+        printf -v "UPDATE_$variable" 0
+        return
+    fi
+    if ! latest="$(github_latest "$repo")"; then
+        printf -v "UPDATE_$variable" 0
+        failed "the check for a newer version of $name"
+    elif dpkg --compare-versions "$installed" lt "$latest"; then
+        printf -v "NEWER_$variable" '%s' "$latest"
+        from="$installed"
+        if [ "$from" = "0" ]; then
+            from="an unknown version"
+        fi
+        ask_once "UPDATE_$variable" "Update $name from $from to $latest too ($hint)?"
+    else
+        printf -v "UPDATE_$variable" 0
+    fi
+}
+
+# offer_alacritty - the same for setup-03-alacritty.sh, and for run-setup.sh,
+# which asks before its first script starts. A development version is offered
+# the release as well, because that would replace it. No question when
+# ALACRITTY_VERSION is set: that is the choice already.
+offer_alacritty() {
+    local installed latest
+    installed="$(alacritty_version)"
+    if [ -n "${ALACRITTY_VERSION:-}" ] || [ -z "$installed" ]; then
+        return
+    fi
+    if ! latest="$(github_latest alacritty/alacritty)"; then
+        echo "Could not look up the latest version of Alacritty. Try again later." >&2
+        exit 1
+    fi
+    if [ "$installed" != "$latest" ]; then
+        ask_once UPDATE_ALACRITTY "Replace Alacritty $installed with $latest (it is built for some minutes)?"
+    fi
+}
+# Prints the version of the installed Alacritty, or nothing. One that does not
+# start, because a library is gone for example, counts as not installed.
+alacritty_version() {
+    /usr/local/bin/alacritty --version 2> /dev/null | awk '{ print $2 }' || true
+}
+
 # Call before the first download. Creates TMP_DIR, a private directory under
 # mktemp's rules, so that downloads never land on fixed names in /tmp that
 # another user or an earlier run could have left there; the EXIT trap above
@@ -294,6 +371,69 @@ ask_once() {
 tmp_dir() {
     if [ -z "$TMP_DIR" ]; then
         TMP_DIR="$(mktemp -d)"
+    fi
+}
+
+# -----------------------------------------------------------------------------
+# Refuse a wrong start
+# -----------------------------------------------------------------------------
+# Each of these ends the script. Called before it writes a log, takes the lock
+# or asks for the password. The numbered scripts do that through setup_begin.
+
+# refuse_arguments "$@" - for the scripts that take none, so that a typing
+# mistake does not go unnoticed.
+refuse_arguments() {
+    if [ $# -gt 0 ]; then
+        echo "Unknown argument: $1" >&2
+        echo "Usage: $0, which takes no arguments" >&2
+        exit 1
+    fi
+}
+
+# Started with sudo, a script would set up the home folder of root, or that of
+# the user with files that belong to root. A normal user can have SUDO_USER
+# too, after "sudo -iu <name>", and root without it is a container.
+refuse_sudo() {
+    if [ "$EUID" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
+        echo "Start this without sudo, as the user it is for. It asks for the password" >&2
+        echo "itself when it needs it. Nothing was changed." >&2
+        exit 1
+    fi
+}
+
+# refuse_git_variables [--force] - Git takes the repository from these and not
+# from the folder a script names, so it would change another one: pull into it,
+# or check out another version there. The option is that of the script, for the
+# command.
+refuse_git_variables() {
+    local name are_set=()
+    for name in GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_OBJECT_DIRECTORY; do
+        # Also when it is empty.
+        if [[ -v $name ]]; then
+            are_set+=("$name")
+        fi
+    done
+    if [ ${#are_set[@]} -gt 0 ]; then
+        echo "Set in this terminal: ${are_set[*]}. Git would work on that repository" >&2
+        echo "instead of those this script is for. Nothing was changed. To go on:" >&2
+        echo "  unset ${are_set[*]} && $(run_again "$SETUP_NAME" "${1:-}")" >&2
+        exit 1
+    fi
+}
+
+# The setup only knows this system. The update and clean scripts do not ask:
+# they have to work on after an upgrade to a newer Ubuntu.
+supported_system() (
+    # shellcheck disable=SC1091 # read on the target machine
+    . /etc/os-release
+    [ "${ID:-}" = "ubuntu" ] && [ "${VERSION_ID:-}" = "26.04" ] && [ "$(uname -m)" = "x86_64" ]
+)
+refuse_other_system() {
+    if ! supported_system; then
+        echo "This setup is for Ubuntu 26.04 on x86-64 only, and this is another system:" >&2
+        echo "  $(sed -n 's/^PRETTY_NAME=//p' /etc/os-release | tr -d '"') on $(uname -m)" >&2
+        echo "Nothing was changed." >&2
+        exit 1
     fi
 }
 
@@ -317,7 +457,7 @@ tmp_dir() {
 # failed, then what it is about.
 #
 # Call one of the two first, after log_run. It also takes the lock, see
-# share_lock. Its trap makes Ctrl+C end the whole script. Without that, a
+# take_lock. Its trap makes Ctrl+C end the whole script. Without that, a
 # program that handles it itself would look like one that failed. A subshell
 # does not inherit the trap, so attempt sets it again.
 stop_at_failure() {
@@ -333,7 +473,7 @@ start_results() {
     RESULTS="$TMP_DIR/results"
     : > "$RESULTS"
     trap 'exit 130' INT
-    share_lock
+    take_lock
 }
 results() {
     sed -n "s/^$1|//p" "$RESULTS"
@@ -342,13 +482,25 @@ results() {
 # failed WHAT - records a failure; in a setup script, also ends it. Called by
 # attempt, and by a part itself for something it can say more about, or that
 # does not keep the rest of an update from running.
+#
+# WHAT is the line for the list, with the command to retry it after " - ".
+# Where none is named, an update or clean script adds the one that runs it
+# again. Every explanation goes before the dash, so that the rest can be copied
+# and run from any folder. That is why nothing with npm, npx or dotnet stands
+# there: in a terminal, another Node.js version or the settings of a project
+# may apply.
 failed() {
-    printf 'failed|%s\n' "$1" >> "$RESULTS"
+    local what="$1"
     if [ "$ON_FAILURE" = "stop" ]; then
+        printf 'failed|%s\n' "$what" >> "$RESULTS"
         # The message comes from common_cleanup.
         exit 1
     fi
-    error "This failed: $1"
+    if [[ "$what" != *" - "* ]]; then
+        what+=" - $(own_command)"
+    fi
+    printf 'failed|%s\n' "$what" >> "$RESULTS"
+    error "This failed: $what"
 }
 
 # left_out WHAT - for what was not done on purpose: a question answered with
@@ -359,10 +511,10 @@ left_out() {
     echo "Left out: $1"
 }
 
-# attempt WHAT COMMAND... - WHAT is the line for the list, with the command to
-# retry it after " - " where there is one.
+# attempt WHAT COMMAND... - runs a part. WHAT is the line for the list, as for
+# failed.
 attempt() {
-    local what="$1" status before
+    local what="$1" status before missing
     shift
     rm -f "$TMP_DIR/missing"
     before="$(wc -l < "$RESULTS")"
@@ -377,8 +529,8 @@ attempt() {
     status=$?
     set -e
     if [ "$status" -eq 0 ]; then
-        # Unless the part has recorded something itself.
-        if [ "$(wc -l < "$RESULTS")" -eq "$before" ]; then
+        # Unless the part has recorded something itself, or only gathers.
+        if [ -z "${GATHERS:-}" ] && [ "$(wc -l < "$RESULTS")" -eq "$before" ]; then
             printf 'done|%s\n' "${what%% - *}" >> "$RESULTS"
         fi
         return 0
@@ -387,9 +539,36 @@ attempt() {
         exit "$status"
     fi
     if [ -s "$TMP_DIR/missing" ]; then
-        what+=" ($(cat "$TMP_DIR/missing") is missing)"
+        missing=" ($(cat "$TMP_DIR/missing") is missing)"
+        case "$what" in
+            *" - "*) what="${what%% - *}$missing - ${what#* - }" ;;
+            *) what+="$missing" ;;
+        esac
     fi
     failed "$what"
+}
+
+# gather FILE WHAT COMMAND... - attempt for a part that only finds out what
+# there is to do. What it prints goes to FILE, which is empty after a failure,
+# and only a failure is listed. GATHERED tells the two apart.
+gather() {
+    local file="$1" GATHERS=1
+    shift
+    rm -f "$file"
+    attempt "$1" write_to "$file" "${@:2}"
+    if [ -e "$file" ]; then
+        GATHERED=1
+    else
+        # shellcheck disable=SC2034 # used by the scripts that source this
+        GATHERED=0
+        : > "$file"
+    fi
+}
+write_to() {
+    local file="$1"
+    shift
+    "$@" > "$file.part"
+    mv "$file.part" "$file"
 }
 
 # need NAME... - put at the start of a part: ends it when a program, or a file
@@ -412,6 +591,27 @@ is_there() {
     fi
 }
 
+# listed ENTRY LIST... - whether an entry is still on its list in lists.sh.
+listed() {
+    local entry="$1" name
+    shift
+    for name in "$@"; do
+        [ "$name" != "$entry" ] || return 0
+    done
+    return 1
+}
+
+# herdr_agents - prints the agents that get an integration of herdr, a line
+# each. OpenCode only counts when it is installed.
+herdr_agents() {
+    local agent
+    for agent in "${HERDR_AGENTS[@]}"; do
+        if [ "$agent" != "opencode" ] || listed opencode-ai "${NPM_PACKAGES[@]}"; then
+            printf '%s\n' "$agent"
+        fi
+    done
+}
+
 # need_from SCRIPT NAME... - the same at the start of a script, before it
 # changes anything: ends it when something is missing that the earlier SCRIPT
 # installs. That one is named with --force, because it does nothing otherwise
@@ -424,8 +624,12 @@ need_from() {
     done
     if [ ${#missing[@]} -gt 0 ]; then
         echo "Missing: ${missing[*]}" >&2
-        echo "Run this first, it installs what is missing:" >&2
-        echo "  $SETUP_DIR/$script.sh --force" >&2
+        if supported_system; then
+            echo "Run this first, it installs what is missing:" >&2
+            echo "  $SETUP_DIR/$script.sh --force" >&2
+        else
+            echo "$script.sh installs that, but only on Ubuntu 26.04." >&2
+        fi
         exit 1
     fi
 }
@@ -450,6 +654,12 @@ need_root() {
         printf 'the password for sudo' > "$TMP_DIR/missing"
         return 1
     fi
+}
+
+# as_root COMMAND... - for a part that is a single command with sudo.
+as_root() {
+    need_root
+    sudo "$@"
 }
 
 # Lists what became of each part, the failures last, where they are seen. Fails
@@ -477,23 +687,47 @@ run_again() {
     printf '%s%q%s\n' "$CHOICES" "$SETUP_DIR/$1.sh" "${2:+ $2}"
 }
 
+# Prints the command that repeats this script: the alias of an update or clean
+# script, and the path of a setup script. One that update-all.sh has started is
+# repeated by that: after an upgrade to a newer Ubuntu, a terminal could not
+# start it, see refuse_other_system.
+own_command() {
+    if [ "$CALLER" = "update-all" ]; then
+        echo update-all
+    elif [[ " ${ALIAS_SCRIPTS[*]} " == *" $SETUP_NAME "* ]]; then
+        echo "$SETUP_NAME"
+    elif [ "$RETRY_FORCED" = "1" ]; then
+        run_again "$SETUP_NAME" --force
+    else
+        run_again "$SETUP_NAME"
+    fi
+}
+
+# setup_command NAME [--force] - the command of a setup script, for a failure
+# in an update that this script repairs. On another system than the setup is
+# for, it would be refused.
+setup_command() {
+    if supported_system; then
+        printf '%q%s\n' "$SETUP_DIR/$1.sh" "${2:+ $2}"
+    else
+        echo update-all
+    fi
+}
+
 # What a setup script says when it stops. One started with --force needs that
 # again, or it would find the old installation and be content with it, see
 # setup_continues for the exception.
 say_stopped() {
-    local what force=""
+    local what
     what="$(results failed)"
     if [ -z "$what" ]; then
         what="$SETUP_NAME.sh${CURRENT_STEP:+, in the step \"$CURRENT_STEP\"}"
-    fi
-    if [ "$RETRY_FORCED" = "1" ]; then
-        force="--force"
     fi
     echo >&2
     error "This failed: $what"
     echo "The error is further up. The script has stopped, because what comes next may" >&2
     echo "need this. Run it again once the cause is gone:" >&2
-    echo "  $(run_again "$SETUP_NAME" "$force")" >&2
+    echo "  $(own_command)" >&2
 }
 
 # Records the run in a log file under STATE_DIR/logs, which is named at the
@@ -505,13 +739,14 @@ say_stopped() {
 # For the long runs only. The scripts with logins stay out, because one-time
 # codes and account details would be written down. A password for sudo is not
 # recorded, as it is not shown either. Without a terminal, as in cron, there is
-# no log; the output can simply be redirected then.
+# no log; the output can simply be redirected then. What another script has
+# started is in the log of that one.
 #
 # The last ten logs of each script are kept. "less -R" shows the colours.
 LOG_KEEP=10
 log_run() {
     local dir="$STATE_DIR/logs" file status=0 old
-    if [ -n "${DEV_WORKSTATION_LOG:-}" ] || [ ! -t 0 ] || [ ! -t 1 ] || ! command -v script > /dev/null 2>&1; then
+    if [ -n "${DEV_WORKSTATION_LOG:-}$CALLER" ] || [ ! -t 0 ] || [ ! -t 1 ] || ! command -v script > /dev/null 2>&1; then
         return
     fi
     mkdir -p "$dir"
@@ -528,26 +763,33 @@ log_run() {
     exit "$status"
 }
 
-# clean-tmp.sh must not remove what a setup or update is using at the moment:
-# the build of Alacritty, the download of a Node.js version. The setup and
-# update scripts share this lock, because they start each other; clean-tmp.sh
-# needs it for itself. Taken after log_run, which starts the script again.
-share_lock() {
-    # clean-tmp.sh has it for itself already.
-    [ -z "$LOCK_FD" ] || return 0
-    open_lock
-    if ! flock -s -n "$LOCK_FD"; then
-        log "Waiting for clean-tmp to finish..."
-        flock -s "$LOCK_FD"
-    fi
-}
+# Only one setup, update or clean script runs at a time. Two updates would
+# delete each other's temporary copies, and clean-tmp.sh what a setup is using:
+# the build of Alacritty, the download of a Node.js version. A script that
+# another one has started goes on under the lock of that one, see CALLER. Taken
+# after log_run, which starts the script again.
 take_lock() {
-    open_lock
-    flock -x -n "$LOCK_FD"
-}
-open_lock() {
+    if [ -n "$LOCK_FD" ] || [ -n "$CALLER" ]; then
+        return 0
+    fi
     mkdir -p "$STATE_DIR"
     exec {LOCK_FD}> "$STATE_DIR/lock"
+    if ! flock -x -n "$LOCK_FD"; then
+        # Nothing has failed that say_stopped could name.
+        ON_FAILURE=""
+        echo "A setup, an update or clean-tmp is running already, and two of them would" >&2
+        echo "get in each other's way. Start this again when it has finished." >&2
+        exit 1
+    fi
+}
+
+# without_lock COMMAND... - for a command outside of attempt. A program it
+# leaves running must not hold the lock after the script has ended.
+without_lock() {
+    (
+        [ -z "$LOCK_FD" ] || exec {LOCK_FD}>&-
+        "$@"
+    )
 }
 
 # Makes the docker commands that follow act on this machine, whatever context
@@ -636,17 +878,27 @@ run_installer() {
     rm -f "$file"
 }
 
-# clone_into DIRECTORY URL [OPTION...] - clones next to the directory and
-# renames the clone once it is complete. Git cleans up after itself on Ctrl+C,
-# but after a power cut half a clone would be taken for a whole one.
-clone_into() {
-    local dir="$1" url="$2"
+# clone_into and replace_file work on a temporary copy next to the destination
+# and rename it at the end, so that there is never half of one, not even after
+# a power cut. The copy gets a name from mktemp: one that is always the same
+# could be a file of the user. Each function is a subshell, whose trap removes
+# the copy, also after a failure and Ctrl+C. After a power cut, one can stay;
+# nothing goes by it.
+
+# clone_into DIRECTORY URL [OPTION...] - clones a repository.
+clone_into() (
+    dir="$1" url="$2"
     shift 2
     mkdir -p "$(dirname "$dir")"
-    rm -rf "$dir.new"
-    git clone "$@" "$url" "$dir.new"
-    mv -T "$dir.new" "$dir"
-}
+    copy="$(mktemp -d "$(dirname "$dir")/.${dir##*/}.dev-workstation.XXXXXX")"
+    trap 'rm -rf "$copy"' EXIT
+    trap 'exit 130' INT
+    # mktemp makes it private. Without a letter for whom, this goes by the
+    # umask, like a new folder.
+    chmod +rwx "$copy"
+    git clone "$@" "$url" "$copy"
+    mv -T "$copy" "$dir"
+)
 
 # move_aside PATH - keeps something that is replaced, under a new name.
 move_aside() {
@@ -657,26 +909,26 @@ move_aside() {
 }
 
 # replace_file [--root] FILE [MODE] - gives a file the content from standard
-# input, in one step: written in place, a power cut would leave half a file,
-# which the next run takes for the user's own settings. A link stays a link,
-# and a file that is there keeps its owner and its permissions. A new one gets
-# MODE, or what is usual.
-replace_file() {
-    local as=() target
+# input. A link stays a link, and a file that is there keeps its owner and its
+# permissions. A new one gets MODE, or what is usual.
+replace_file() (
+    as=()
     if [ "$1" = "--root" ]; then
         as=(sudo)
         shift
     fi
     target="$("${as[@]}" readlink -f -- "$1")"
-    "${as[@]}" rm -f "$target.new"
+    copy="$("${as[@]}" mktemp "$(dirname "$target")/.${target##*/}.dev-workstation.XXXXXX")"
+    trap '"${as[@]}" rm -f "$copy"' EXIT
+    trap 'exit 130' INT
     if "${as[@]}" test -e "$target"; then
-        "${as[@]}" cp -p "$target" "$target.new"
+        "${as[@]}" cp -p "$target" "$copy"
     else
-        "${as[@]}" install -m "${2:-644}" /dev/null "$target.new"
+        "${as[@]}" chmod "${2:-644}" "$copy"
     fi
-    "${as[@]}" tee "$target.new" > /dev/null
-    "${as[@]}" mv -fT "$target.new" "$target"
-}
+    "${as[@]}" tee "$copy" > /dev/null
+    "${as[@]}" mv -fT "$copy" "$target"
+)
 
 # Prints the version of a GitHub repository's latest release, without the
 # leading "v" of its tag. Called with owner/name. Read from where the
@@ -784,6 +1036,7 @@ install_apt_key() {
             return 1
         fi
     done <<< "$entry"
+    need_root
     sudo install -D -o root -g root -m 644 "$TMP_DIR/$name" "/etc/apt/keyrings/$name"
     log "  Installed the key $name."
 }
@@ -800,36 +1053,32 @@ renew_apt_keys() {
 }
 
 # write_completion NAME COMMAND... - writes the completions of a tool for Zsh
-# and Bash with the tool's own command, in which @ stands for the shell.
-# Written again after each update, so that they fit the version. When the
-# command fails, the old file stays.
+# with the tool's own command. Written again after each update, so that they
+# fit the version. When the command fails, the old file stays.
 write_completion() {
-    local name="$1" shell target
+    local name="$1"
     shift
-    for shell in zsh bash; do
-        target="$ZSH_COMPLETIONS/_$name"
-        if [ "$shell" = "bash" ]; then
-            target="$BASH_COMPLETIONS/$name"
-        elif [ ! -e "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]; then
-            # Its installer would take the directory for an installation.
-            continue
-        fi
-        if "${@//@/$shell}" > "$TMP_DIR/completion" && [ -s "$TMP_DIR/completion" ]; then
-            install -D -m 644 "$TMP_DIR/completion" "$target"
-        else
-            failed "the $shell completion of $name"
-        fi
-    done
+    if [ ! -e "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]; then
+        # Its installer would take the directory for an installation.
+        return
+    fi
+    if "$@" > "$TMP_DIR/completion" && [ -s "$TMP_DIR/completion" ]; then
+        install -D -m 644 "$TMP_DIR/completion" "$ZSH_COMPLETIONS/_$name"
+    else
+        failed "the completion of $name"
+    fi
 }
 
 # -----------------------------------------------------------------------------
-# The configuration of Zsh and Bash
+# The configuration of the shells
 # -----------------------------------------------------------------------------
-# What the shells need is in config/shell. It is copied to SHELL_CONFIG, so
-# that a shell still starts properly when the clone has been moved or deleted,
-# and ~/.zshrc, ~/.bashrc and ~/.profile get one line each that reads it.
-# ~/.profile is there for Bash as a login shell that is not interactive:
-# Ubuntu's ~/.bashrc returns at its top then.
+# Zsh is the shell to work in, and Bash only runs scripts. What they need is in
+# config/shell. It is copied to SHELL_CONFIG, so that a shell still starts
+# properly when the clone has been moved or deleted, and the files the shells
+# read get one line each that reads it: ~/.zshrc for the interactive Zsh, and
+# ~/.zprofile and ~/.profile for login shells, which only get PATH and the
+# variables. GNOME starts its session through one, and Bash scripts have them
+# from the program that starts them.
 #
 # setup-00-packages.sh calls this with the directory of the scripts, for the
 # aliases. update-all.sh calls it without: then the directory only changes when
@@ -839,11 +1088,13 @@ write_completion() {
 # The files may be links, which stay links.
 install_shell_config() {
     local file dir name old
-    # ble.sh, for Bash, does not start without a directory for its cache.
-    mkdir -p "$SHELL_CONFIG" "${XDG_CACHE_HOME:-$HOME/.cache}"
+    mkdir -p "$SHELL_CONFIG"
     for file in "$SETUP_DIR"/config/shell/*.{sh,zsh}; do
         install -m 644 "$file" "$SHELL_CONFIG/${file##*/}"
     done
+    # From an earlier version of the scripts, which set up Bash as well. Its
+    # line in ~/.bashrc looks for the file first, so it does nothing then.
+    rm -f "$SHELL_CONFIG/bash.sh" "$SHELL_CONFIG/interactive.sh"
 
     # shellcheck source=/dev/null
     dir="$(
@@ -858,10 +1109,15 @@ install_shell_config() {
         log "The aliases lead to $1."
     fi
 
-    # Bash first: without Oh My Zsh there is no ~/.zshrc.
-    touch "$HOME/.bashrc"
-    add_shell_line "$HOME/.bashrc" bash.sh
+    # These first: without Oh My Zsh there is no ~/.zshrc.
+    add_shell_line "$HOME/.zprofile" env.sh
     add_shell_line "$HOME/.profile" env.sh
+    # Bash reads only the first of these three that is there.
+    for file in "$HOME/.bash_profile" "$HOME/.bash_login"; do
+        if [ -e "$file" ]; then
+            add_shell_line "$file" env.sh
+        fi
+    done
 
     # Earlier versions of the scripts wrote all of this into ~/.zshrc itself.
     # Those lines go, as far as they are unchanged.
@@ -906,6 +1162,18 @@ add_shell_line() {
     printf '\n# The settings of dev-workstation. Put your own below this line.\n%s\n' \
         "if [ -r ${line#. } ]; then $line; fi" >> "$1"
     log "$1 now reads $SHELL_CONFIG/$2."
+}
+
+# The helper that lets Docker keep its logins in the keyring. It has no
+# settings of the user, so the version here always replaces it.
+install_docker_helper() {
+    local file="$SETUP_DIR/config/docker/docker-credential-keyring"
+    if [ -x "/usr/local/bin/${file##*/}" ] && cmp -s "$file" "/usr/local/bin/${file##*/}"; then
+        return
+    fi
+    need_root
+    sudo install -m 755 "$file" "/usr/local/bin/${file##*/}"
+    log "Installed the helper for the logins of Docker."
 }
 
 # Installs the latest release of one of the tools below into /usr/local/bin, or
@@ -968,14 +1236,24 @@ neovim_version() {
 # new one is unpacked next to the old one and started once before it takes its
 # place, so that a failure leaves the old one.
 #
+# The names .new and .old are fixed, unlike those of clone_into: only Neovim is
+# in this place, and with a name from mktemp, each interrupted run would leave
+# hundreds of megabytes that nothing removes.
+#
+# With UPDATE_NEOVIM=0, one that works stays as it is.
+#
 # It is linked into ~/.local/bin, next to uv, claude, herdr and the rest: one
 # directory to put on PATH for whatever wants these - a shell, a hook, cron, an
 # editor's settings.
 install_neovim() {
-    local latest installed archive=nvim-linux-x86_64.tar.gz
-    latest="$(github_latest neovim/neovim)"
+    local latest="" installed archive=nvim-linux-x86_64.tar.gz
     installed="$(neovim_version)"
-    if [ "$installed" = "$latest" ]; then
+    if [ "${UPDATE_NEOVIM:-}" != "0" ] || [ -z "$installed" ]; then
+        latest="$(github_latest neovim/neovim)"
+    fi
+    if [ -z "$latest" ]; then
+        log "Neovim stays at $installed."
+    elif [ "$installed" = "$latest" ]; then
         log "Neovim $installed is up to date."
     else
         log "Installing Neovim $latest (installed: ${installed:-none})..."
@@ -1002,22 +1280,37 @@ install_neovim() {
 
 # Installs the fonts of NERD_FONTS in lists.sh, or moves them to the latest
 # release. The release is noted in the directory of each font, because the
-# files do not say it. nerd_fonts_version prints 0 when it is not, and nothing
-# when a font is missing.
+# files do not say it, in .release. That is written last, so a font without it
+# is not complete.
+#
+# nerd_fonts_version prints the oldest release of them, 0 when one is not
+# complete, and nothing when one is missing. That is for "all" of them; with
+# "complete", it only looks at those that are.
+#
+# With UPDATE_FONTS=0, the fonts that are complete stay as they are.
 FONTS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
 nerd_fonts_version() {
-    local entry archive dir versions=""
+    local entry dir versions=""
     for entry in "${NERD_FONTS[@]}"; do
-        IFS='|' read -r archive dir _ <<< "$entry"
-        if [ ! -d "$FONTS_DIR/$dir" ]; then
+        IFS='|' read -r _ dir _ <<< "$entry"
+        if [ -s "$FONTS_DIR/$dir/.release" ]; then
+            versions+="$(cat "$FONTS_DIR/$dir/.release")"$'\n'
+        elif [ "$1" = "complete" ]; then
+            continue
+        elif [ -d "$FONTS_DIR/$dir" ]; then
+            versions+=$'0\n'
+        else
             return
         fi
-        versions+="$(cat "$FONTS_DIR/$dir/.release" 2> /dev/null || echo 0)"$'\n'
     done
     sort -V <<< "${versions%$'\n'}" | sed -n 1p
 }
 install_nerd_font() {
     local archive="$1" dir="$FONTS_DIR/$2" files="$3" latest
+    if [ "${UPDATE_FONTS:-}" = "0" ] && [ -s "$dir/.release" ]; then
+        log "$2 stays at $(cat "$dir/.release")."
+        return
+    fi
     need unzip
     latest="$(github_latest ryanoasis/nerd-fonts)"
     if [ "$(cat "$dir/.release" 2> /dev/null)" = "$latest" ]; then
@@ -1028,20 +1321,57 @@ install_nerd_font() {
     github_download ryanoasis/nerd-fonts "v$latest" "$archive" "$TMP_DIR/$archive"
     rm -rf "$TMP_DIR/font"
     unzip -oq "$TMP_DIR/$archive" "$files" -d "$TMP_DIR/font"
-    printf '%s\n' "$latest" > "$TMP_DIR/font/.release"
     mkdir -p "$FONTS_DIR"
+    # Another file system than TMP_DIR, so the files are copied one by one. Not
+    # through a folder next to it: programs find the fonts in that one too.
+    rm -f "$dir/.release"
     rm -rf "$dir"
     mv "$TMP_DIR/font" "$dir"
+    replace_file "$dir/.release" <<< "$latest"
     # The archive has over 100 MB, and a reboot skips the cleanup at the end.
     rm -f "$TMP_DIR/$archive"
     fc-cache -f "$FONTS_DIR" > /dev/null
 }
 install_nerd_fonts() {
-    local entry archive dir files
+    local entry archive dir files retry=""
+    # update-all.sh does not offer a font that is missing.
+    if [ "$ON_FAILURE" = "collect" ]; then
+        retry=" - $(setup_command setup-00-packages --force)"
+    fi
     for entry in "${NERD_FONTS[@]}"; do
         IFS='|' read -r archive dir files <<< "$entry"
-        attempt "the font $dir" install_nerd_font "$archive" "$dir" "$files"
+        attempt "the font $dir$retry" install_nerd_font "$archive" "$dir" "$files"
     done
+}
+
+# Selects nvm's default Node.js, which has the global packages: sourcing nvm.sh
+# alone keeps the version that is active in the terminal. Without a default it
+# fails, and need_node then ends every part that uses npm or npx. They must not
+# fall back to the npm of a project.
+NODE_READY=""
+load_node() {
+    NODE_READY=""
+    if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+        echo "nvm is not installed - setup-01-devtools.sh installs it." >&2
+        return 1
+    fi
+    # shellcheck disable=SC1091 # created by install_nvm
+    \. "$NVM_DIR/nvm.sh" --no-use
+    if ! nvm use default > /dev/null 2>&1; then
+        echo "nvm has no default Node.js version - setup-01-devtools.sh sets it." >&2
+        return 1
+    fi
+    if [ "$(command -v npm)" != "$NVM_BIN/npm" ]; then
+        PATH="$NVM_BIN:$PATH"
+    fi
+    NODE_READY=1
+}
+need_node() {
+    if [ -z "$NODE_READY" ]; then
+        echo "The default Node.js version is missing." >&2
+        printf 'the default Node.js version' > "$TMP_DIR/missing"
+        return 1
+    fi
 }
 
 # Installs the latest nvm release into NVM_DIR, or moves the one there to it;
@@ -1074,6 +1404,9 @@ install_nvm() {
 # "undefined" when an older version that does not know the setting finds none.
 allow_npm_scripts() {
     local allowed
+    if ! listed opencode-ai "${NPM_PACKAGES[@]}"; then
+        return
+    fi
     allowed="$(npm config get allow-scripts --location=user)"
     if [ "$allowed" = "undefined" ]; then
         allowed=""
@@ -1121,7 +1454,9 @@ install_node() {
     if [ "$before" != "N/A" ]; then
         nvm alias default "$before" > /dev/null
     fi
-    nvm install "$NODE_MAJOR"
+    # -b: never from the source code. When the finished package cannot be
+    # downloaded, that is a failure, and the next run tries again.
+    nvm install -b "$NODE_MAJOR"
     after="$(nvm version "$NODE_MAJOR")"
     allow_npm_scripts
     if [ "$before" = "N/A" ]; then
@@ -1171,6 +1506,18 @@ install_node() {
     node -v
 }
 
+# install_uv_release VERSION [DIRECTORY] - installs a release of uv with its
+# installer, after comparing that with the checksum GitHub has for it. The
+# installer compares the one of uv itself. "uv self update" runs the same
+# installer, but does not check it.
+#
+# INSTALLER_NO_MODIFY_PATH, because it would otherwise add a line for PATH to
+# the shell profile. config/shell/env.sh has ~/.local/bin on it already.
+install_uv_release() {
+    github_download astral-sh/uv "$1" uv-installer.sh "$TMP_DIR/uv-installer.sh"
+    env INSTALLER_NO_MODIFY_PATH=1 ${2:+"UV_INSTALL_DIR=$2"} sh "$TMP_DIR/uv-installer.sh"
+}
+
 # Succeeds when the SDK version $2 under the directory $1 is there and starts.
 # Its dotnet.dll is run directly, because a plain "dotnet --version" would
 # answer for whichever version is the newest.
@@ -1194,6 +1541,10 @@ dotnet_works() {
 # that nothing repairs, and update-all.sh would remove the working one before
 # it. So it goes into a directory of its own, and is moved in only after a
 # check, the SDK itself last: once that is there, everything it needs is too.
+#
+# That directory has a fixed name, unlike the copies of clone_into: only .NET
+# is in ~/.dotnet, and with a name from mktemp, each interrupted run would
+# leave hundreds of megabytes that nothing removes.
 install_dotnet() {
     local root="$HOME/.dotnet" stage="$HOME/.dotnet/.new-sdk" index version url checksum
     index="$(fetch_text https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)"
@@ -1283,6 +1634,18 @@ setup_begin() {
     FORCE="${FORCE:-0}"
     RETRY_FORCED="$FORCE"
 
+    refuse_sudo
+    if [ "$FORCE" = "1" ]; then
+        refuse_git_variables --force
+    else
+        refuse_git_variables
+    fi
+    # update-all.sh still updates the Docker images and Alacritty after an
+    # upgrade to a newer Ubuntu, and has the scripts for them do it.
+    if [ "$CALLER" != "update-all" ]; then
+        refuse_other_system
+    fi
+
     if ! setup_pending "$SETUP_NAME"; then
         log "$SETUP_NAME.sh already completed on $(cat "$STATE_DIR/$SETUP_NAME.done")."
         log "Re-run with --force to run it again."
@@ -1330,6 +1693,8 @@ setup_end() {
     mkdir -p "$STATE_DIR"
     date '+%Y-%m-%d %H:%M' > "$STATE_DIR/$SETUP_NAME.done"
     log "Completion recorded in $STATE_DIR/$SETUP_NAME.done."
+    # From here on, nothing is left to continue.
+    ON_FAILURE=""
 }
 
 # The end of setup-00-packages.sh and setup-01-devtools.sh. Not a question:

@@ -4,11 +4,14 @@ set -euo pipefail
 # =============================================================================
 # This script performs the following tasks:
 # - Installs the Claude Code plugins from the official marketplace
-# - Adds the octanevz marketplace and installs codex-debate from it
+# - Adds the octanevz marketplace and installs codex-debate from it, if that is
+#   in lists.sh
 # - Installs agent skills for Claude Code, Codex and OpenCode at once
 # - Installs the herdr integrations of the three, so that herdr reopens their
 #   conversations after a restart
-# - Turns on the sandbox of Claude Code, and checks that sandboxes work here
+# - Leaves OpenCode out when opencode-ai is not in lists.sh
+# - Turns on the sandbox of Claude Code, has it ask before it uses Docker,
+#   which runs outside of that, and checks that sandboxes work here
 # - Stops at the first part that fails
 # - Says which of the two agents still needs a login
 #
@@ -21,6 +24,10 @@ set -euo pipefail
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+refuse_arguments "$@"
+refuse_sudo
+refuse_git_variables
+refuse_other_system
 
 # -----------------------------------------------------------------------------
 # Run from a directory no project can reach, and select the default Node.js
@@ -30,15 +37,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 # does not carry it, so the script runs from /, the one directory that cannot
 # be inside a project. Nothing below depends on the working directory.
 #
-# common.sh puts nvm's default Node.js, which has codex, on PATH. nvm itself is
-# only needed for a default that is not an exact version.
+# npx has to be the one of nvm's default Node.js, which has codex, and not that
+# of a version the terminal has selected for a project.
 cd /
-if ! command -v codex > /dev/null 2>&1 && [ -s "$NVM_DIR/nvm.sh" ]; then
-    # shellcheck disable=SC1091 # created by the nvm installer in setup-01
-    \. "$NVM_DIR/nvm.sh"
-    nvm use default > /dev/null 2>&1 || true
-fi
 stop_at_failure
+if ! load_node; then
+    echo "Run this first, it installs Node.js:" >&2
+    echo "  $SETUP_DIR/setup-01-devtools.sh --force" >&2
+    exit 1
+fi
 
 # -----------------------------------------------------------------------------
 # Verify the prerequisites
@@ -85,7 +92,9 @@ install_codex_debate() {
     claude plugin install codex-debate@octanevz
 }
 log "Installing the plugins from the own marketplace..."
-attempt "the plugin codex-debate" install_codex_debate
+if listed codex-debate@octanevz "${CLAUDE_PLUGINS[@]}"; then
+    attempt "the plugin codex-debate" install_codex_debate
+fi
 
 # -----------------------------------------------------------------------------
 # Install agent skills for Claude Code, Codex and OpenCode
@@ -98,10 +107,16 @@ attempt "the plugin codex-debate" install_codex_debate
 # CLI (https://skills.sh), run through npx so nothing has to be installed or
 # updated - update-all.sh runs "skills update" the same way.
 step "Install the agent skills"
+SKILL_AGENTS=(-a claude-code -a codex)
+ORCA_AGENTS="claude,codex"
+if listed opencode-ai "${NPM_PACKAGES[@]}"; then
+    SKILL_AGENTS+=(-a opencode)
+    ORCA_AGENTS+=",opencode"
+fi
 install_find_skills() {
-    need npx
+    need_node
     log "Installing find-skills..."
-    npx -y skills add vercel-labs/skills -g -y -a claude-code -a codex -a opencode -s find-skills
+    npx -y skills add vercel-labs/skills -g -y "${SKILL_AGENTS[@]}" -s find-skills
 }
 attempt "the skill find-skills" install_find_skills
 
@@ -114,7 +129,8 @@ attempt "the skill find-skills" install_find_skills
 # copies from Orca. computer-use is the former name of orca-computer-use.
 install_orca_skills() {
     local skill source
-    need orca-ide npx jq
+    need orca-ide jq
+    need_node
     SKILL_LOCK="$HOME/.agents/.skill-lock.json"
     for skill in computer-use "${ORCA_SKILLS[@]}"; do
         source=""
@@ -134,7 +150,7 @@ install_orca_skills() {
     for skill in "${ORCA_SKILLS[@]}"; do
         ORCA_ARGS+=(--skill "$skill")
     done
-    orca-ide skills install "${ORCA_ARGS[@]}" --agent claude,codex,opencode --force
+    orca-ide skills install "${ORCA_ARGS[@]}" --agent "$ORCA_AGENTS" --force
 }
 attempt "the Orca skills" install_orca_skills
 
@@ -150,13 +166,16 @@ attempt "the Orca skills" install_orca_skills
 # herdr wants the settings directory of each agent to exist, and an agent that
 # was never started may not have made its own yet.
 step "Install the herdr integrations"
-mkdir -p "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "${CODEX_HOME:-$HOME/.codex}" \
-    "${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+mkdir -p "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "${CODEX_HOME:-$HOME/.codex}"
+if listed opencode-ai "${NPM_PACKAGES[@]}"; then
+    mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+fi
 install_integration() {
     need herdr
     herdr integration install "$1"
 }
-for agent in "${HERDR_AGENTS[@]}"; do
+readarray -t AGENTS < <(herdr_agents)
+for agent in "${AGENTS[@]}"; do
     attempt "the herdr integration for $agent" install_integration "$agent"
 done
 
@@ -168,13 +187,15 @@ done
 # reach a new host. It catches mistakes; it is no protection from a malicious
 # repository. Codex has a sandbox of its own, which is on by default.
 #
-# Docker is left out on purpose. Whoever may use it is as good as root, since a
-# container can mount the whole disk. In the sandbox it does not work, so
-# Claude asks to run such a command outside. To be asked less often in one
-# project, add "docker compose *" to sandbox.excludedCommands in its settings.
+# Docker does not work in the sandbox. "excludedCommands" has Claude run it
+# outside at once, and the rule under "ask" has it ask before that, in every
+# permission mode. Whoever may use Docker is as good as root, since a container
+# can mount the whole disk. "ask" goes before "allow", so the rule is not added
+# for somebody whose own settings allow all of Docker: it would undo that.
 #
 # Only what is missing is added to the settings: a value that is there wins, so
-# "enabled": false stays. /sandbox in Claude Code changes it for one project.
+# "enabled": false stays, and the two lists are joined with those that are
+# there. /sandbox in Claude Code changes the sandbox for one project.
 turn_on_sandbox() {
     step "Turn on the sandbox of Claude Code"
     need jq
@@ -187,7 +208,17 @@ turn_on_sandbox() {
     else
         cp -p "$CLAUDE_SETTINGS" "$TMP_DIR/claude-old.json"
     fi
-    if ! CLAUDE_MERGED="$(jq -s 'if length == 2 then .[0] * .[1] else error end' \
+    if ! CLAUDE_MERGED="$(jq -s '
+        def join_list(path; $ours; $theirs):
+            if ($theirs | path | type) == "array"
+            then path = ($theirs | path) + (($ours | path // []) - ($theirs | path)) else . end;
+        if length == 2 then . else error end
+            | .[1] as $theirs
+            | (if [$theirs.permissions.allow[]?] | any(. == "Bash(docker *)" or . == "Bash(docker:*)")
+                then .[0] | del(.permissions) else .[0] end) as $ours
+            | $ours * $theirs
+            | join_list(.permissions.ask; $ours; $theirs)
+            | join_list(.sandbox.excludedCommands; $ours; $theirs)' \
         "$SETUP_DIR/config/claude/settings.json" "$TMP_DIR/claude-old.json" 2> /dev/null)"; then
         failed "the sandbox of Claude Code - $CLAUDE_SETTINGS is not valid JSON; correct it"
     elif [ "$(jq -S . <<< "$CLAUDE_MERGED")" = "$(jq -S . "$TMP_DIR/claude-old.json")" ]; then
@@ -199,7 +230,7 @@ turn_on_sandbox() {
             log "Backed up $CLAUDE_SETTINGS -> $CLAUDE_BACKUP"
         fi
         replace_file "$CLAUDE_SETTINGS" <<< "$CLAUDE_MERGED"
-        log "Added the sandbox to $CLAUDE_SETTINGS."
+        log "Added the sandbox and what is missing of the rules for Docker to $CLAUDE_SETTINGS."
     fi
 
     # A folder that does not exist when Claude Code starts cannot be written

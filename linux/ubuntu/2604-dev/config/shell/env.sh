@@ -1,10 +1,12 @@
 # shellcheck shell=sh
-# PATH and variables for every shell. ~/.profile reads this for login shells,
-# also those that are not interactive, and interactive.sh for Zsh and Bash. So
-# it has to work in a plain sh, prints nothing and can be read twice.
+# PATH and variables for every shell. The login shells read it, also those that
+# are not interactive: Zsh from ~/.zprofile, Bash and sh from ~/.profile. So do
+# the programs of the desktop, because GNOME starts its session through the
+# login shell. zsh.zsh reads it again for every terminal. So it has to work in
+# a plain sh, prints nothing and can be read twice.
 #
 # Installed by setup-00-packages.sh in ~/.config/dev-workstation and replaced
-# by update-all.sh: put settings of your own into ~/.zshrc or ~/.bashrc.
+# by update-all.sh: put settings of your own into ~/.zshrc.
 
 # Adds a directory at the front, unless it is on PATH already.
 _dw_path() {
@@ -28,20 +30,40 @@ fi
 
 # The default Node.js goes on PATH directly, because loading nvm takes about
 # 0.3 seconds. The file is read when the shell starts, so it follows
-# update-all.sh and "nvm alias default". A version that is on PATH already
-# stays, so that a shell started after "nvm use" keeps it - unless it has been
-# removed in the meantime.
+# update-all.sh and "nvm alias default".
+#
+# The desktop hands the version of its login on to every terminal, which may be
+# an old one by now. So a version that is on PATH already is taken off, except
+# the one NVM_BIN names: "nvm use" sets that, and a shell started after it
+# keeps the choice. When the default is not an exact version, such as lts/*,
+# none is left, and zsh.zsh has nvm find it.
 export NVM_DIR="$HOME/.nvm"
 if [ -r "$NVM_DIR/alias/default" ]; then
-    _dw_node="${PATH#*"$NVM_DIR/versions/node/"}"
-    if [ "$_dw_node" = "$PATH" ] || [ ! -d "$NVM_DIR/versions/node/${_dw_node%%:*}" ]; then
-        _dw_node="$NVM_DIR/versions/node/$(cat "$NVM_DIR/alias/default")/bin"
-        if [ -d "$_dw_node" ]; then
-            _dw_path "$_dw_node"
-        fi
+    _dw_node="$NVM_DIR/versions/node/$(cat "$NVM_DIR/alias/default")/bin"
+    case "${NVM_BIN:-}" in
+        "$NVM_DIR/versions/node/"*) [ ! -d "$NVM_BIN" ] || _dw_node="$NVM_BIN" ;;
+    esac
+    _dw_rest="$PATH:"
+    _dw_kept=""
+    while [ -n "$_dw_rest" ]; do
+        _dw_entry="${_dw_rest%%:*}"
+        _dw_rest="${_dw_rest#*:}"
+        case "$_dw_entry" in
+            "$_dw_node") _dw_kept="$_dw_kept:$_dw_entry" ;;
+            "$NVM_DIR/versions/node/"*) ;;
+            *) _dw_kept="$_dw_kept:$_dw_entry" ;;
+        esac
+    done
+    PATH="${_dw_kept#:}"
+    if [ -d "$_dw_node" ]; then
+        _dw_path "$_dw_node"
     fi
-    unset _dw_node
+    unset _dw_node _dw_rest _dw_kept _dw_entry
 fi
+
+# When the finished package of a version cannot be downloaded, nvm would
+# compile it, which takes very long and hides what went wrong.
+export NVM_NO_SOURCE_FALLBACK=1
 
 export PATH
 unset -f _dw_path

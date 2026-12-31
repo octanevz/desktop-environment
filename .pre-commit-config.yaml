@@ -13,8 +13,8 @@
 # repository is for.
 #
 # Note that "pre-commit run --all-files" currently fails, and correctly so:
-# linux/debian is not formatted to .editorconfig yet and carries eleven
-# shellcheck findings of its own. Both are the backport's work. A normal
+# linux/debian is not formatted to .editorconfig yet and has some shellcheck
+# findings of its own. Both are the backport's work. A normal
 # commit only ever sees the files it stages, so this does not get in the way
 # until a Debian script is actually edited - at which point the hooks clean it
 # up, which is the point.

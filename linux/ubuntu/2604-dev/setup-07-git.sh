@@ -320,7 +320,8 @@ attempt "the Git LFS filters" register_lfs
 #
 # Every call names the host: a bare "gh auth status" reports on every account
 # gh knows, so an unrelated expired login elsewhere would be taken for
-# github.com being unauthenticated.
+# github.com being unauthenticated. --active leaves out a second account there,
+# which may have expired.
 #
 # The login names every choice the wizard would otherwise ask about.
 # --git-protocol ssh, because the remotes here are SSH; --skip-ssh-key, because
@@ -328,7 +329,7 @@ attempt "the Git LFS filters" register_lfs
 # GitHub, while the keys here are restored into ~/.ssh by hand.
 step "Log in to GitHub (optional)"
 github_logged_in() {
-    gh auth status --hostname github.com > /dev/null 2>&1
+    gh auth status --active --hostname github.com > /dev/null 2>&1
 }
 
 log_in_to_github() {

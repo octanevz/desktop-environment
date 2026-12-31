@@ -2,58 +2,83 @@
 
 What the Ubuntu setup installs, how it is configured and why. Back to the [overview](../README.md).
 
-The lists are in [`lists.sh`](../linux/ubuntu/2604-dev/lists.sh), the settings in [`config/`](../linux/ubuntu/2604-dev/config/). The comments there and in the scripts go into more detail. For shortcuts and commands, open [`cheatsheet.html`](../cheatsheet.html) in a browser.
+The lists are in [`lists.sh`](../linux/ubuntu/2604-dev/lists.sh), the settings in [`config/`](../linux/ubuntu/2604-dev/config/). The comments there and in the scripts go into more detail. What `lists.sh` calls optional can be removed before the setup, see [the guide](ubuntu.md#choose-what-gets-installed). For shortcuts and commands, open [`cheatsheet.html`](../cheatsheet.html) in a browser.
 
 Where a tool comes from depends on how fast it changes: from Ubuntu if its version there is good enough, otherwise from the publisher.
 
 ## Shell
 
-Zsh is the default shell. Bash gets the same `PATH`, aliases, history and shortcuts, in case you switch back for a while. Only Oh My Zsh and its plugins, `fzf-tab` among them, do not exist there. The settings are in [`config/shell/`](../linux/ubuntu/2604-dev/config/shell/); put your own at the end of `~/.zshrc` or `~/.bashrc`.
+Zsh is the shell to work in. Bash only runs scripts: it gets the same `PATH` and variables, but no aliases, shortcuts or history. The settings are in [`config/shell/`](../linux/ubuntu/2604-dev/config/shell/); put your own at the end of `~/.zshrc`.
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Zsh, Oh My Zsh | The shell | Its question about updates is off, because `update-all` does them |
+| `zsh`, Oh My Zsh | The shell | Its question about updates is off, because `update-all` does them |
 | `zsh-autosuggestions`, `zsh-syntax-highlighting` | Suggestions from the history, colours while typing | Defaults |
 | `fzf-tab` | Tab completion in `fzf` | Shows the content of a directory when completing `cd` and `z` |
-| `ble.sh` | Suggestions and highlighting in Bash | Also needed so that `atuin` records commands there |
-| `atuin` | History search on `Ctrl+R` | One database for all terminals, so parallel ones do not overwrite each other's history. Commands with passwords or tokens are not recorded. The arrow key stays the plain "previous command". Nothing is sent anywhere |
+| `atuin` | History search on `Ctrl+R` | One database for all terminals, so parallel ones do not overwrite each other's history. It leaves out some commands with passwords, see [below](#secrets-on-the-command-line). The arrow key stays the plain "previous command". Nothing is sent anywhere |
 | `fzf` | Fuzzy search: `Ctrl+T` for files, `Alt+C` for directories | Searches with `fd`, so ignored files stay out; previews with `bat` and `eza` |
 | `zoxide` | `z name` jumps to a directory, `zi` asks | `cd` is unchanged |
 | `direnv` | Variables per project from `.envrc` | Does nothing until you allow a file with `direnv allow` |
 | `eza` | Replaces `ls` in the aliases `l`, `lf` (files) and `ld` (directories) | Icons, clickable names and ISO dates |
 | `bat` | Shows files with colours | Also for man pages. Not an alias for `cat`, which would behave differently in scripts |
 
+### Secrets on the command line
+
+Passwords and tokens do not belong on the command line. What you type there is kept in two places: in the database of `atuin`, and in `~/.zsh_history`, which Zsh writes itself.
+
+- `atuin` does not record what matches its filters: `curl` and `xh` with a word such as `token`, `password` or `authorization`, variables whose name has such a word in it, options such as `--password` and `--token`, and the usual tokens of GitHub, AWS and some others. Everything else is recorded, for example `tool login -p secret`. The filters are in `~/.config/atuin/config.toml`.
+- `~/.zsh_history` has no filters: it keeps those commands as well. Histories from before the setup are imported into `atuin`.
+- A space before the command keeps it out of both.
+- To delete an entry, run `atuin search --delete '<text>'`, which deletes every command that matches, and remove the line from `~/.zsh_history` in an editor. If the secret was real, change it.
+
 ## Terminal
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Alacritty | Default terminal, fast and configured in one file | Built from source in a container, because there is no binary for Linux and Ubuntu's version is older. No title bar, which saves space; move it with `Super` and the mouse. Selecting copies |
-| MesloLGM Nerd Font Mono | Font of the terminal | Has the icons that `eza`, Neovim and lazygit show |
-| Nerd Font symbols, JetBrains Mono | Fonts for the editors | The symbols add the icons to any other font |
-| herdr | Several terminals in one window, made for AI agents | The only terminal multiplexer here; it reopens the conversations of the agents after a restart. Prefix `Ctrl+Space`, movement with `h`, `j`, `k`, `l` as in Vim, a file picker on `Ctrl+F` |
+| Alacritty | Default terminal, fast and configured in one file | Built from source in a container, because there is no binary for Linux and Ubuntu's version is older. No title bar, which saves space; move it with `Super` and the mouse. Selecting copies. The bell flashes instead of making a sound, the cursor is hollow while another window is active, and changes to [`alacritty.toml`](../linux/ubuntu/2604-dev/config/alacritty/alacritty.toml) apply at once. The theme is Horizon Dark, from a clone of the Alacritty themes, so another one only takes a different name |
+| MesloLGM Nerd Font Mono (`MesloLGMNerdFontMono`) | Font of the terminal | Has the icons that `eza`, Neovim and lazygit show |
+| Nerd Font symbols (`SymbolsNerdFont`), JetBrains Mono (`fonts-jetbrains-mono`) | Fonts for the editors | The symbols add the icons to any other font |
+| herdr | Several terminals in one window, made for AI agents | The only terminal multiplexer here; it reopens the conversations of the agents after a restart. Prefix `Ctrl+Space`, which is free in the shell and in Neovim, movement with `h`, `j`, `k`, `l` as in Vim, a file picker on `Ctrl+F`. It uses the colours of the terminal, puts agents that wait for you first, names them on their borders and makes no sound. See [`config.toml`](../linux/ubuntu/2604-dev/config/herdr/config.toml) |
 
 ## Command line tools
 
 | Tool | What for |
 |------|----------|
-| `rg`, `fd` | Search in files, and for files. Fast, and they respect `.gitignore` |
+| `rg` (`ripgrep`), `fd` (`fd-find`) | Search in files, and for files. Fast, and they respect `.gitignore` |
 | `jq`, `yq` | Read and change JSON and YAML. This is the Go version of `yq`, which most instructions mean |
 | `xh`, `curl`, `wget` | Web requests and downloads |
 | `btop`, `ncdu`, `duf`, `lsof` | Processes, disk use, free space, open files and ports. On a PC also `nvtop` for the graphics card |
-| `tldr`, `glow` | Short examples for commands, Markdown in the terminal |
+| `tldr` (`tealdeer`), `glow` | Short examples for commands, Markdown in the terminal |
 | `just`, `entr`, `hyperfine` | Run project commands, run something when files change, compare running times |
 | `tree`, `rsync`, `fastfetch`, `nano` | Directory trees, copying, system overview, a simple editor |
 | `ffmpeg`, `imagemagick` | Convert videos, sound and images |
 | `wl-clipboard`, `xclip` | The clipboard for Neovim and scripts |
+| `git`, `unzip`, `bzip2`, `gnupg`, `ca-certificates`, `python3` | What the setup itself needs: clones, archives, signatures and encrypted connections |
+| `lsb-release`, `uuid-runtime` | Say which Ubuntu this is, and make unique names; some installers and scripts expect them |
 
 ## Editors
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Neovim with LazyVim | Default editor, also for Git | LazyVim defaults plus extras for the languages in use; language servers, linters, formatters and debuggers are installed right away. `languages.lua` uses `csharp-ls`, like Claude Code, and turns on the Rust tools only where `rust-analyzer` exists, as in a container. Spelling is US English. PostgreSQL is the default SQL dialect |
-| `tree-sitter` | Compiles the grammars for Neovim | Ubuntu's version is too old for that |
+| Neovim with LazyVim | Default editor, also for Git | LazyVim defaults plus the extras below; language servers, linters, formatters and debuggers are installed right away, so that nothing is missing without a network. CSV files are shown in columns. Spelling is US English. Git has more time for a slow connection |
+| `tree-sitter`, `build-essential` | Compile the grammars for Neovim | Ubuntu's version of `tree-sitter` is too old for that |
 | Visual Studio Code | Editor with a window, for notebooks and Dev Containers | No settings: its own Settings Sync brings them, and the extensions |
-| JetBrains Toolbox | Installs and updates the JetBrains IDEs | None |
+| JetBrains Toolbox | Installs the JetBrains IDEs, and updates them by hand | None |
+
+The extras of LazyVim, each with the tools it needs. All of them keep their defaults; what they leave open for these languages is in [`languages.lua`](../linux/ubuntu/2604-dev/config/nvim/languages.lua).
+
+| Extras | What for |
+|--------|----------|
+| `lang.python`, `lang.typescript`, `lang.angular`, `lang.tailwind`, `linting.eslint` | Python, TypeScript and React, Angular, Tailwind CSS, ESLint. The last three only in projects that use them |
+| `lang.dotnet`, `lang.rust`, `lang.solidity` | C#, Rust, Solidity. `csharp-ls` takes the place of the language server of the extra, because Claude Code uses it too. Without `rust-analyzer`, only highlighting and the versions in `Cargo.toml` work. A project for Solana is not checked with all features at once, because they exclude each other |
+| `lang.sql` | A database browser and `sqlfluff`, which goes by the `.sqlfluff` of a project or else by PostgreSQL |
+| `lang.docker`, `lang.json`, `lang.yaml`, `lang.toml`, `lang.markdown`, `util.dot` | Data and configuration files, with schemas for the well-known ones, and a preview for Markdown |
+| `formatting.prettier` | Formats web files, JSON and YAML the way the projects do |
+| `dap.core`, `test.core` | Debugger and tests, with the same keys in every language |
+| `ai.copilot` | Suggestions of GitHub Copilot, after a login |
+| `coding.yanky`, `editor.dial`, `editor.inc-rename` | A history for copied text, counting up dates and versions, renaming with a preview |
+| `editor.snacks_explorer`, `editor.snacks_picker` | Explorer and search. They are the default; naming them keeps it that way |
+| `util.mini-hipatterns` | Shows colour codes in their colour |
 
 ## Containers
 
@@ -61,10 +86,10 @@ Projects are built, run and tested in containers. That keeps the machine small a
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Docker with Compose and Buildx | Containers | From Docker's own package source. The logs of a container are limited to about 100 MB, because the default lets them fill the disk. You can use it without `sudo`, which amounts to root rights. `docker login` stores passwords in the GNOME keyring, because Docker would otherwise write them almost readable into a file. That needs a session on the desktop; elsewhere, as over SSH, Docker works without your logins |
+| Docker with Compose and Buildx | Containers | From Docker's own package source. The logs of a container are limited to about 100 MB, because the default lets them fill the disk. You can use it without `sudo`, which amounts to root rights. `docker login` stores passwords in the GNOME keyring, because Docker would otherwise write them almost readable into a file. `golang-docker-credential-helpers` and `gnome-keyring` do that. It needs a session on the desktop; elsewhere, as over SSH, Docker works without your logins |
 | `lazydocker`, `dive` | Manage containers, look into the layers of an image | Defaults |
 | `hadolint` | Checks Dockerfiles | Neovim uses it as well |
-| Dev Containers CLI | Starts the container of a project from the terminal | Uses the same `devcontainer.json` as Visual Studio Code |
+| Dev Containers CLI (`@devcontainers/cli`) | Starts the container of a project from the terminal | Uses the same `devcontainer.json` as Visual Studio Code |
 | Images, optional | Ubuntu 26.04, PostgreSQL 18, Jupyter with SciPy and with PyTorch | About 3 GB, so the scripts ask before they pull or update them |
 
 Two limits for programs that watch files are raised: 1024 programs instead of 128, and 524,288 files and directories instead of 65,536, which a project with `node_modules` can exceed. Containers share them with the machine, and the errors rarely name the cause.
@@ -75,36 +100,48 @@ Only what editors and agents need runs on the machine itself.
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Node.js LTS with `nvm` | Runs Codex, OpenCode and the language servers | `nvm` is only loaded when it is used, so a new terminal opens quickly |
-| `prettier`, `markdownlint-cli2`, `markdown-tree-parser` | Format web files, check Markdown, split long Markdown files | From npm |
-| `pyright`, `typescript-language-server` | Language servers for the agents | TypeScript stays on version 6, because the server does not work with 7 |
+| Node.js LTS with `nvm` | Runs Codex, OpenCode and the language servers | `nvm` is only loaded when it is used, so a new terminal opens quickly. Node.js is never compiled: if the finished package cannot be downloaded, `nvm install` fails, and you try again later |
+| `prettier`, `markdownlint-cli2`, `@kayvan/markdown-tree-parser` | Format web files, check Markdown, split long Markdown files | From npm. The last one brings the command `md-tree` |
+| `pyright`, `typescript-language-server`, `typescript` | Language servers for the agents | `typescript` stays on version 6, because the server does not work with 7 |
 | `uv` | Python packages, environments and versions | Replaces `pip`, `venv` and `pyenv` in daily use |
 | `ruff` | Checks and formats Python | A `uv` tool, so that editors find it |
 | `nbdime`, `nbstripout` | Readable diffs of notebooks, commits without their outputs | `nbstripout` does nothing until you turn it on in a repository |
-| .NET SDK, `csharp-ls` | Language server for C# | Only the newest SDK, straight from Microsoft, because the server needs it. Usage data is turned off |
-| `gcc`, `cmake`, Python, SSL, ICU | Build and run other tools | From Ubuntu |
+| .NET SDK, `csharp-ls` | Language server for C# | One SDK, the newest, straight from Microsoft, because the server needs it. When a new major version comes out, the older one stays, because a project may need it; within a version, only the newest is kept. Usage data is turned off |
+| `build-essential`, `pkg-config`, `cmake`, `python3-venv`, and the libraries `lib*` | Build and run other tools | From Ubuntu |
 
 ## AI agents
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Claude Code | Coding agent | Its sandbox is on, see [the guide](ubuntu.md#the-sandbox-of-the-agents). 13 official plugins, among them language servers, code review and commits, and `codex-debate`, which lets Claude and Codex discuss a question |
-| Codex, OpenCode | Two more agents | Defaults. Codex turns its sandbox on by itself |
-| Orca ADE | Several agents side by side, each in its own copy of the project | Its skills are installed for all three agents |
+| Claude Code | Coding agent | Its sandbox is on, and it asks before it uses Docker, see [the guide](ubuntu.md#the-sandbox-of-the-agents). Its plugins are in the next table |
+| Codex (`@openai/codex`), OpenCode (`opencode-ai`) | Two more agents | Defaults. Codex turns its sandbox on by itself. Without `opencode-ai` in the list, nothing is set up for OpenCode |
+| Orca ADE | Several agents side by side, each in its own copy of the project | Its skills are installed for all agents: `orca-cli` lets them use its terminals and copies, `orchestration` hand work to each other, and `orca-computer-use` operate windows |
 | `find-skills` | Lets the agents find and install more skills | |
 | `bubblewrap`, `socat` | Needed by the sandboxes | |
+
+The plugins of Claude Code are the official ones, except for `codex-debate`. They keep their defaults:
+
+| Plugin | What for |
+|--------|----------|
+| `csharp-lsp`, `pyright-lsp`, `typescript-lsp` | Let Claude use the language servers: definitions, references and errors instead of searching for text |
+| `feature-dev`, `code-simplifier`, `security-guidance` | Plan and build a feature, simplify code, warn about risky patterns |
+| `commit-commands` | Commits and pull requests with one command |
+| `frontend-design`, `playground` | Design web pages, and try things out in a page of their own |
+| `context7` | Current documentation of libraries |
+| `claude-code-setup`, `hookify`, `skill-creator` | Suggest settings for a project, write hooks and skills |
+| `codex-debate` | Has Claude and Codex discuss a question. `/review-setup` in this repository needs it |
 
 ## Git, cloud and databases
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
 | Git | Version control | See the next table |
-| `delta` | Shows diffs | Line numbers, and `n` and `N` jump between files |
-| `lazygit` | Git in the terminal | Shows diffs with `delta` as well |
+| `delta` (`git-delta`) | Shows diffs | Line numbers that link to the file, and `n` and `N` jump between files |
+| `lazygit` | Git in the terminal | Shows diffs with `delta` as well, which it does not take from the Git settings; `Shift` and the key for the vertical bar switches to its own display. See [`config.yml`](../linux/ubuntu/2604-dev/config/lazygit/config.yml) |
 | `git-absorb`, `git-lfs` | Put small corrections into the right commit, store large files | LFS is registered, or a clone would have placeholders instead of the files |
 | `pre-commit`, `gitleaks`, `shellcheck`, `shfmt` | Checks before a commit: secrets and shell scripts | Set up per repository |
 | GitHub CLI, Azure CLI | Work with GitHub and Azure | From their own package sources. The logins are optional |
-| `psql`, `pgcli`, `sqlcmd`, `sqlite3` | PostgreSQL, SQL Server and SQLite | Neovim's database browser uses all but `pgcli` |
+| `psql` (`postgresql-client`), `pgcli`, `sqlcmd`, `sqlite3` | PostgreSQL, SQL Server and SQLite | Neovim's database browser uses all but `pgcli` |
 
 | Git setting | Reason |
 |-------------|--------|
@@ -123,24 +160,37 @@ Only what editors and agents need runs on the machine itself.
 
 | What | Settings and reasons |
 |------|----------------------|
-| Language | English interface, so that error messages can be searched for, with German formats and a German keyboard |
+| Language | English interface, so that error messages can be searched for, with German formats and a German keyboard. `locales` brings both |
 | Google Chrome | Default browser, because the logins of the tools open it. Firefox stays unless you ask for its removal |
-| GIMP, Extension Manager, GNOME Tweaks | Images, extensions, more settings |
-| Caffeine | Extension that keeps the screen on when you want |
-| Tiling Shell | Extension that arranges windows in areas; one layout with narrow gaps |
+| GIMP (`gimp`), Extension Manager (`gnome-shell-extension-manager`), GNOME Tweaks (`gnome-tweaks`) | Images, extensions, more settings |
+| `gnome-shell-extensions` | More extensions of GNOME, all of them off until you turn one on |
+| Caffeine (`caffeine`) | Extension that keeps the screen on when you want. It remembers its state after a restart, and has a command to switch it |
+| Tiling Shell (`tilingshell`) | Extension that arranges windows in areas. There are six layouts with narrow gaps; the first, with a wide area in the middle, is selected |
 | Look | Dark style with green accents, a dock at the bottom that hides behind windows and holds the installed programs |
-| Behaviour | `Alt+Tab` switches windows instead of applications. No locking or sleep by itself, since the host does that for a virtual machine. Break reminders are on. Location, recent files and problem reports are off |
-| VMware guest tools | Adapt the resolution and share the clipboard. On a PC, the recommended drivers are installed instead |
+| Behaviour | `Alt+Tab` switches windows instead of applications. No locking or sleep by itself, since the host does that for a virtual machine. Reminders to take a break are prepared, but off; turn them on in the GNOME settings under Wellbeing. Location, recent files and problem reports are off |
+| VMware guest tools | Adapt the resolution and share the clipboard. On a PC, `ubuntu-drivers-common` finds the recommended drivers, and they are installed instead |
+| `dconf-cli`, `desktop-file-utils`, `fontconfig`, `mesa-utils` | Load the GNOME settings, register Alacritty as a program and the fonts, show whether graphics are accelerated (`glxinfo -B`) |
 
 ## Where the downloads are checked
 
-Packages from apt are signed. The scripts compare the keys of the additional package sources with known fingerprints. Everything else is checked before it is installed, and is not installed if the check fails or is not possible:
+Packages from apt are signed, and snaps too. The scripts compare the keys of the additional package sources with known fingerprints. These downloads are checked as well, and not installed if the check fails or is not possible:
 
 | What | Check |
 |------|-------|
-| Tools and fonts from GitHub, Neovim, Orca, the installer of `uv` | SHA-256 from GitHub or the project |
-| .NET SDK, JetBrains Toolbox, `rustup` | Checksum of the publisher |
-| `nvm`, Alacritty | Signature of the maintainers |
-| Claude Code, herdr, `uv`, Node.js | Their installers do it |
+| Tools and fonts from GitHub, Neovim, Orca | SHA-256 from GitHub or the project |
+| `uv`, also when it is updated | SHA-256 of its installer from GitHub; the installer then compares the program |
+| .NET SDK, JetBrains Toolbox, `rustup`, the Rust toolchain for Alacritty | Checksum of the publisher |
+| `nvm`, Alacritty | Signature of the maintainers. The libraries Alacritty is built with have their checksums in its source code |
+| Claude Code, herdr, Node.js | Their installers, or `nvm`, compare a checksum. For Claude Code, nobody compares the signature that Anthropic publishes for its list of checksums |
+| Packages from npm, the `uv` tools | npm and `uv` compare them with the checksum in the registry |
+| Docker images | Docker compares the content with the checksum the registry names |
 
-For the installer scripts of Oh My Zsh, Claude Code and herdr, the GNOME extensions, and what is cloned with Git without a signature (Zsh plugins, themes, the LazyVim starter and the Neovim plugins), nothing is published to compare. They come over an encrypted connection from their publisher.
+For the rest, nobody compares anything. It comes over an encrypted connection from its publisher:
+
+- the installer scripts of Oh My Zsh, Claude Code and herdr, and the GNOME extensions;
+- what is cloned with Git without a signature: the Zsh plugins, the themes, the LazyVim starter, the Neovim plugins and what they download themselves, such as the program for the Markdown preview;
+- the parsers of Neovim, which are compiled here from their source code;
+- the tools Mason installs in Neovim, except for those from npm and PyPI;
+- `csharp-ls` from NuGet: `dotnet tool` does not check the signature of a package;
+- the agent skills and the plugins of Claude Code, which are text and scripts from GitHub;
+- the tldr pages. Their checksums are published, but the pages are only shown and never run.

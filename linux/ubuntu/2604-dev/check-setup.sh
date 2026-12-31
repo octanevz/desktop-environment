@@ -5,7 +5,8 @@ set -uo pipefail
 # =============================================================================
 # This script checks whether what the setup scripts installed works. A
 # completion marker only says that a script reached its end.
-# - Asks a new Zsh and a new Bash for their PATH, aliases and integrations
+# - Asks a new Zsh for its PATH, aliases and integrations, and login shells of
+#   Zsh and Bash for their PATH
 # - Starts every command line tool from that PATH and shows its version
 # - Checks the packages, language, fonts and applications
 # - Checks Docker, its log settings, where it keeps logins, and the limits for
@@ -19,17 +20,22 @@ set -uo pipefail
 # - Lists the problems, each with the script that solves it, and then exits
 #   with 1
 #
-# It installs and changes nothing, needs no sudo and can run at any time. What
-# may well be intended, such as a configuration file of your own, is shown as
-# a note and does not count as a problem.
+# It installs nothing, changes no settings, needs no sudo and can run at any
+# time. The tools it starts may write to their own logs and caches. What may
+# well be intended, such as a configuration file of your own, is shown as a
+# note and does not count as a problem.
 #
 # What has to be there is in lists.sh, which the setup scripts install from.
 #
-# There is an alias for it, see config/shell/interactive.sh.
+# There is an alias for it, see config/shell/zsh.zsh.
 # =============================================================================
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+refuse_arguments "$@"
+
+# The Azure CLI writes a log for every call, and deletes older ones for it.
+export AZURE_LOGGING_ENABLE_LOG_FILE=false
 
 # No project's settings, such as an .npmrc or .envrc, may influence the checks.
 cd / || exit 1
@@ -97,6 +103,14 @@ check_tools() {
     done
 }
 
+# check_optional SOLUTION ENTRY COMMAND LIST... - the same for the COMMAND of
+# an optional ENTRY, but only while that is on its LIST from lists.sh.
+check_optional() {
+    if listed "$2" "${@:4}"; then
+        check_tools "$1" "$3"
+    fi
+}
+
 # check_list GOOD BAD SOLUTION WANTED INSTALLED - both are lists with one entry
 # per line; says GOOD, or reports what is missing as one problem.
 check_list() {
@@ -140,10 +154,9 @@ new_shell() {
         timeout 30 "$@" 2> /dev/null < /dev/null
 }
 
-# Works in both. Prints one line for each thing that is there, and @ lines with
-# values.
-# shellcheck disable=SC2016 # expands in the shells
-SHELL_PROBE='
+# Prints one line for each thing that is there, and @ lines with values.
+# shellcheck disable=SC2016 # expands in the Zsh
+ZSH_STATE="$(new_shell zsh -ic '
     for name in l lf ld cls update-sys update-all clean-tmp check-setup; do
         if alias "$name" > /dev/null 2>&1; then echo "$name"; fi
     done
@@ -156,18 +169,14 @@ SHELL_PROBE='
     echo "@path $PATH"
     echo "@editor $EDITOR"
     echo "@scripts $DEV_WORKSTATION"
-'
-SHELL_WANTED="$(lines l lf ld cls "${ALIAS_SCRIPTS[@]}" z nvm _direnv_hook FZF_CTRL_T_COMMAND MANPAGER ATUIN_SESSION)"
-# shellcheck disable=SC2016 # expands in the Zsh
-ZSH_STATE="$(new_shell zsh -ic "$SHELL_PROBE"'
     echo "@plugins $plugins"
     echo "@search $(bindkey "^R")"
     echo "@files $(bindkey "^T")"')"
-BASH_STATE="$(new_shell bash -ic "$SHELL_PROBE")"
+SHELL_WANTED="$(lines l lf ld cls "${ALIAS_SCRIPTS[@]}" z nvm _direnv_hook FZF_CTRL_T_COMMAND MANPAGER ATUIN_SESSION)"
 
-# state NAME [STATE] - the value of an @ line.
+# state NAME - the value of an @ line.
 state() {
-    sed -n "s/^@$1 //p" <<< "${2-$ZSH_STATE}" | tail -n 1
+    sed -n "s/^@$1 //p" <<< "$ZSH_STATE" | tail -n 1
 }
 
 USER_PATH="$(state path)"
@@ -178,17 +187,20 @@ if [ -n "$USER_PATH" ]; then
 else
     problem "Zsh does not start with this .zshrc" "run: zsh -i"
 fi
-if [ -n "$(state path "$BASH_STATE")" ]; then
-    ok "Bash starts"
-    check_list "Bash has all aliases and integrations" "Missing in Bash" "update-all" "$SHELL_WANTED" "$BASH_STATE"
-else
-    problem "Bash does not start with this .bashrc" "run: bash -i"
+# What the programs of the desktop get, because GNOME starts its session
+# through the login shell. One that is not interactive only reads ~/.zprofile,
+# or ~/.profile in Bash. Without nvm, they only find a default Node.js that is
+# an exact version, which is what the scripts set.
+LOGIN_WANTED=(nvim claude uv dotnet)
+if grep -qxE 'v?[0-9]+\.[0-9]+\.[0-9]+' "$NVM_DIR/alias/default" 2> /dev/null; then
+    LOGIN_WANTED+=(node)
 fi
-# A login shell that is not interactive only reads ~/.profile.
-# shellcheck disable=SC2016 # expands in the Bash
-check_list "A Bash login finds the tools in your home directory" "A Bash login does not find" "update-all" \
-    "$(lines nvim claude uv node dotnet)" \
-    "$(new_shell bash -lc 'for name in nvim claude uv node dotnet; do command -v "$name" > /dev/null && echo "$name"; done')"
+for shell_name in zsh bash; do
+    # shellcheck disable=SC2016 # expands in the login shell
+    check_list "A login with ${shell_name^} finds the tools in your home directory" \
+        "A login with ${shell_name^} does not find" "update-all" "$(lines "${LOGIN_WANTED[@]}")" \
+        "$(new_shell "$shell_name" -lc 'for name in nvim claude uv node dotnet; do command -v "$name" > /dev/null && echo "$name"; done')"
+done
 
 SHELL_DIFFERENT=""
 for file in "$SETUP_DIR"/config/shell/*.{sh,zsh}; do
@@ -236,8 +248,7 @@ else
 fi
 COMPLETIONS=""
 for name in yq uv uvx ruff herdr; do
-    [ -s "$ZSH_COMPLETIONS/_$name" ] || COMPLETIONS+=" $name (Zsh)"
-    [ -s "$BASH_COMPLETIONS/$name" ] || COMPLETIONS+=" $name (Bash)"
+    [ -s "$ZSH_COMPLETIONS/_$name" ] || COMPLETIONS+=" $name"
 done
 if [ -z "$COMPLETIONS" ]; then
     ok "The completions are there"
@@ -257,11 +268,27 @@ check_list "All ${#APT_PACKAGES[@]} packages of setup-00-packages.sh are install
     "setup-00-packages.sh --force" "$(lines "${APT_PACKAGES[@]}")" "$(installed "${APT_PACKAGES[@]}")"
 check_tools "setup-00-packages.sh --force" \
     git delta git-lfs gitleaks pre-commit shellcheck shfmt \
-    bat btop eza fd fzf jq rg xh zoxide atuin direnv tldr psql pgcli
+    bat eza fd fzf jq rg zoxide atuin direnv tldr
+for entry in "btop|btop" "xh|xh" "postgresql-client|psql" "pgcli|pgcli"; do
+    check_optional "setup-00-packages.sh --force" "${entry%%|*}" "${entry#*|}" "${APT_PACKAGES[@]}"
+done
+check "tldr has its pages" "tldr has no pages" "run: tldr --update" tldr --list
 check_tools "setup-01-devtools.sh --force" \
     nvim code google-chrome gh az "${GITHUB_TOOLS[@]}" \
-    node npm pyright tsc typescript-language-server prettier markdownlint-cli2 devcontainer \
-    uv ruff nbstripout dotnet csharp-ls herdr
+    node npm pyright tsc typescript-language-server prettier markdownlint-cli2 \
+    uv ruff dotnet csharp-ls herdr
+check_optional "setup-01-devtools.sh --force" nbstripout nbstripout "${UV_TOOLS[@]}"
+check_optional "setup-01-devtools.sh --force" @devcontainers/cli devcontainer "${NPM_PACKAGES[@]}"
+# The language server does not work with every major version of TypeScript.
+for entry in "node|Node.js|$NODE_MAJOR" "tsc|TypeScript|$TYPESCRIPT_MAJOR"; do
+    IFS='|' read -r tool name major <<< "$entry"
+    version="$(timeout 30 "$tool" --version 2> /dev/null < /dev/null | grep -Eo '[0-9]+' | sed -n 1p)"
+    if [ "$version" = "$major" ]; then
+        ok "$name has the major version $major"
+    elif [ -n "$version" ]; then
+        problem "$name has the major version $version, not $major" "update-all"
+    fi
+done
 # "nbdime --version" exits with 1, see setup-01-devtools.sh.
 check_tools "setup-01-devtools.sh --force" nbshow
 # By its path: Ubuntu brings an older one along.
@@ -289,8 +316,13 @@ for name in "$UI_LOCALE" "$FORMATS_LOCALE"; do
 done
 for entry in "${NERD_FONTS[@]}"; do
     IFS='|' read -r _ name _ <<< "$entry"
+    # .release is written last, see install_nerd_font in common.sh.
     if [ -n "$(find "$FONTS_DIR/$name" -name '*.ttf' -print -quit 2> /dev/null)" ]; then
-        ok "The font $name is installed"
+        if [ -s "$FONTS_DIR/$name/.release" ]; then
+            ok "The font $name is installed"
+        else
+            problem "The font $name is not completely installed" "setup-00-packages.sh --force"
+        fi
     else
         problem "The font $name is missing" "setup-00-packages.sh --force"
     fi
@@ -301,10 +333,16 @@ if [ -x "$HOME/.local/share/JetBrains/Toolbox/bin/jetbrains-toolbox" ] &&
 else
     problem "JetBrains Toolbox is missing" "setup-01-devtools.sh --force"
 fi
-if [ "$(systemd-detect-virt 2> /dev/null)" = "vmware" ]; then
-    check "The VMware tools are installed" "The VMware tools are missing" "setup-00-packages.sh --force" \
-        dpkg-query -W open-vm-tools-desktop
-fi
+case "$(systemd-detect-virt 2> /dev/null)" in
+    vmware)
+        check_list "The VMware tools are installed" "The VMware tools are missing" "setup-00-packages.sh --force" \
+            open-vm-tools-desktop "$(installed open-vm-tools-desktop)"
+        ;;
+    none)
+        check_list "nvtop is installed" "The monitor for the graphics card is missing" "setup-00-packages.sh --force" \
+            nvtop "$(installed nvtop)"
+        ;;
+esac
 
 # -----------------------------------------------------------------------------
 # Check Docker
@@ -326,15 +364,27 @@ check "Docker Buildx works" "Docker Buildx does not work" "setup-01-devtools.sh 
 DOCKER_CONFIG_FILE="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
 DOCKER_STORE="$(jq -r '.credsStore // ""' "$DOCKER_CONFIG_FILE" 2> /dev/null)"
 DOCKER_LOGINS="$(jq -r "$DOCKER_FILE_LOGINS" "$DOCKER_CONFIG_FILE" 2> /dev/null)"
-if [ -n "$DOCKER_LOGINS" ]; then
+DOCKER_HELPERS="$(jq -r '(.credHelpers // {}) | keys | join(", ")' "$DOCKER_CONFIG_FILE" 2> /dev/null)"
+# For a file with helpers for single registries only. The setup leaves it as it
+# is, so its --force would not help.
+DOCKER_ADVICE='"credsStore": "keyring" in that file prevents this'
+if [ -n "$DOCKER_LOGINS" ] && [ -z "$DOCKER_STORE" ] && [ -n "$DOCKER_HELPERS" ]; then
+    note "Docker logins are readable in $DOCKER_CONFIG_FILE: $DOCKER_LOGINS. Only $DOCKER_HELPERS has a helper, and docker login to any other registry writes the password there. Run docker logout for each; then $DOCKER_ADVICE"
+elif [ -n "$DOCKER_LOGINS" ]; then
     note "Docker logins are readable in $DOCKER_CONFIG_FILE: $DOCKER_LOGINS. Run docker logout for each, then setup-01-devtools.sh --force"
 elif [ "$DOCKER_STORE" = "keyring" ]; then
     check "Docker keeps logins in the keyring" "The helper for Docker logins is missing" "setup-01-devtools.sh --force" \
         test -x /usr/local/bin/docker-credential-keyring -a -x /usr/bin/docker-credential-secretservice
-elif [ -n "$DOCKER_STORE" ] || jq -e '(.credHelpers // {}) != {}' "$DOCKER_CONFIG_FILE" > /dev/null 2>&1; then
+elif [ -z "$DOCKER_STORE" ] && [ -n "$DOCKER_HELPERS" ]; then
+    note "Only $DOCKER_HELPERS has a helper for Docker logins. docker login to any other registry writes the password almost readable into $DOCKER_CONFIG_FILE; $DOCKER_ADVICE"
+elif [ -n "$DOCKER_STORE" ]; then
     note "Docker logins are kept where $DOCKER_CONFIG_FILE says, not in the keyring"
 else
     problem "Docker would write logins into $DOCKER_CONFIG_FILE" "setup-01-devtools.sh --force"
+fi
+if [ -e /usr/local/bin/docker-credential-keyring ]; then
+    check "The helper for Docker logins is current" "The helper for Docker logins is not the current one" "update-all" \
+        cmp -s "$SETUP_DIR/config/docker/docker-credential-keyring" /usr/local/bin/docker-credential-keyring
 fi
 LOW_LIMITS=""
 for entry in "${INOTIFY_LIMITS[@]}"; do
@@ -366,6 +416,13 @@ else
     check_list "All Neovim plugins are there" "Missing Neovim plugins" "open nvim, or update-all" \
         "$(jq -r 'keys[]' "$NVIM_LOCK" 2> /dev/null || echo "lazy-lock.json")" \
         "$(ls "$NVIM_DATA/lazy" 2> /dev/null)"
+    # Only a note, and nothing replaces the file: a configuration of your own
+    # can have a lazyvim.json too, and changes of your own to this file.
+    if cmp -s "$SETUP_DIR/config/nvim/languages.lua" "$NVIM_CONFIG/lua/plugins/languages.lua"; then
+        ok "The settings for the languages are current"
+    else
+        note "$NVIM_CONFIG/lua/plugins/languages.lua is missing or differs from the repository. To take it over: cp $SETUP_DIR/config/nvim/languages.lua $NVIM_CONFIG/lua/plugins/"
+    fi
     # config/nvim/mason-sync.lua writes down what the configuration asks for.
     MASON_BROKEN="$(find "$NVIM_DATA/mason/bin" -xtype l -printf ' %f' 2> /dev/null)"
     if [ ! -s "$NVIM_DATA/mason/wanted-tools" ]; then
@@ -416,23 +473,44 @@ check "Notebook diffs are set up" "Notebook diffs are not set up" "setup-07-git.
 # Check the agents
 # -----------------------------------------------------------------------------
 step "Agents"
-check_tools "setup-01-devtools.sh --force" claude codex opencode
+check_tools "setup-01-devtools.sh --force" claude codex
+check_optional "setup-01-devtools.sh --force" opencode-ai opencode "${NPM_PACKAGES[@]}"
 # Not started: Orca is an application with a window.
 check_present "setup-01-devtools.sh --force" orca-ide
 check_list "All plugins of Claude Code are installed" "Missing plugins of Claude Code" "setup-agents.sh" \
     "$(lines "${CLAUDE_PLUGINS[@]}")" "$(timeout 30 claude plugin list --json 2> /dev/null < /dev/null | jq -r '.[].id')"
 check_list "All agent skills are installed" "Missing agent skills" "setup-agents.sh" \
-    "$(lines find-skills "${ORCA_SKILLS[@]}")" "$(ls "$HOME/.agents/skills" 2> /dev/null)"
+    "$(lines find-skills "${ORCA_SKILLS[@]}")" \
+    "$(find -L "$HOME/.agents/skills" -mindepth 2 -maxdepth 2 -name SKILL.md -size +0 -printf '%h\n' 2> /dev/null | sed 's|.*/||')"
 check_list "The herdr integrations are installed" "Missing herdr integrations" "setup-agents.sh" \
-    "$(lines "${HERDR_AGENTS[@]}")" \
+    "$(herdr_agents)" \
     "$(timeout 30 herdr integration status 2> /dev/null < /dev/null | awk -F: '!/: not installed/ { print $1 }')"
 check_present "setup-00-packages.sh --force" socat
 check "The sandboxes can start" "The sandboxes cannot start" "setup-agents.sh says more" \
     bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net true
-if [ "$(jq -r '.sandbox.enabled' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" 2> /dev/null)" = "true" ]; then
+CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+if [ "$(jq -r '.sandbox.enabled' "$CLAUDE_SETTINGS" 2> /dev/null)" = "true" ]; then
     ok "The sandbox of Claude Code is on"
 else
     note "The sandbox of Claude Code is off; setup-agents.sh turns it on unless the settings say no"
+fi
+# Outside of the sandbox, because Docker does not work in it, and only after a
+# question. "deny" goes before "ask", and "ask" before "allow". A rule of your
+# own that refuses or allows Docker is a decision.
+claude_docker() {
+    jq -e --arg kind "$1" '[.permissions[$kind][]?] |
+        any(. == "Bash(docker *)" or . == "Bash(docker:*)")' "$CLAUDE_SETTINGS" > /dev/null 2>&1
+}
+if claude_docker deny; then
+    ok "Claude Code may not use Docker, by a rule of your own"
+elif ! jq -e '[.sandbox.excludedCommands[]?] | index("docker *")' "$CLAUDE_SETTINGS" > /dev/null 2>&1; then
+    note "Claude Code runs Docker in its sandbox, where it fails; setup-agents.sh changes that"
+elif claude_docker ask; then
+    ok "Claude Code asks before it uses Docker"
+elif claude_docker allow; then
+    note "Claude Code uses Docker without a question, by a rule of your own in $CLAUDE_SETTINGS. That gives it the rights of root"
+else
+    note "Claude Code has no rule to ask before it uses Docker, which gives it the rights of root; setup-agents.sh adds it"
 fi
 
 # -----------------------------------------------------------------------------
@@ -451,7 +529,19 @@ compare() {
 }
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 compare alacritty/alacritty.toml "$CONFIG_HOME/alacritty/alacritty.toml"
+# The theme config/alacritty/alacritty.toml imports. Alacritty does not say on
+# the screen that it is missing.
+ALACRITTY_THEME="$ALACRITTY_THEME_DIR/themes/horizon_dark.toml"
+if [ -s "$ALACRITTY_THEME" ]; then
+    ok "The theme of Alacritty is there"
+else
+    problem "The theme of Alacritty is missing: $ALACRITTY_THEME" "setup-06-configs.sh --force"
+fi
 compare herdr/config.toml "$CONFIG_HOME/herdr/config.toml"
+if [ -e "$CONFIG_HOME/herdr/config.toml" ]; then
+    check "herdr accepts its configuration" "herdr does not accept its configuration" "run: herdr config check" \
+        herdr config check
+fi
 compare lazygit/config.yml "$CONFIG_HOME/lazygit/config.yml"
 compare xdg-terminals.list "$CONFIG_HOME/xdg-terminals.list"
 compare bin/file-picker "$HOME/.local/bin/file-picker"
@@ -496,10 +586,22 @@ if [ -z "$BROWSER" ]; then
 else
     note "Chrome is not the default for:$BROWSER"
 fi
+# application_installed FILE - whether a program has its desktop entry. The
+# setup only pins those that have one.
+application_installed() {
+    local dir dirs
+    IFS=: read -r -a dirs <<< "${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/var/lib/snapd/desktop"
+    for dir in "${dirs[@]}"; do
+        [ ! -f "$dir/applications/$1" ] || return 0
+    done
+    return 1
+}
 DOCK="$(dconf read /org/gnome/shell/favorite-apps 2> /dev/null)"
 DOCK_MISSING=""
 for name in "${DOCK_FAVORITES[@]}"; do
-    [[ "$DOCK" == *"'$name'"* ]] || DOCK_MISSING+=" ${name%.desktop}"
+    if [[ "$DOCK" != *"'$name'"* ]] && application_installed "$name"; then
+        DOCK_MISSING+=" ${name%.desktop}"
+    fi
 done
 if [ -z "$DOCK_MISSING" ]; then
     ok "All programs are in the dock"
@@ -507,13 +609,20 @@ else
     note "Not in the dock:$DOCK_MISSING"
 fi
 
-# Needs the running desktop, so there is nothing to say over SSH.
+# Needs the running desktop, so there is nothing to say over SSH. An extension
+# can be enabled and still not run, for example because it does not know a new
+# version of GNOME.
 if ENABLED_EXTENSIONS="$(timeout 10 gnome-extensions list --enabled 2> /dev/null)"; then
+    ACTIVE_EXTENSIONS="$(timeout 10 gnome-extensions list --active 2> /dev/null)"
     for uuid in "${EXTENSION_UUIDS[@]}"; do
-        if grep -qxF "$uuid" <<< "$ENABLED_EXTENSIONS"; then
-            ok "The extension $uuid is enabled"
+        if grep -qxF "$uuid" <<< "$ACTIVE_EXTENSIONS"; then
+            ok "The extension $uuid runs"
+        elif grep -qxF "$uuid" <<< "$ENABLED_EXTENSIONS"; then
+            problem "The extension $uuid is enabled but does not run" \
+                "log out and in again; if that does not help, look into Extension Manager"
         else
-            problem "The extension $uuid is not enabled" "setup-05-gnome-extensions.sh --force"
+            problem "The extension $uuid is not enabled" \
+                "look in Extension Manager whether extensions are turned off altogether; if not, setup-05-gnome-extensions.sh --force, which loads the settings again"
         fi
     done
 else
@@ -535,7 +644,23 @@ login() {
         note "$name: not logged in, or not reachable. Run: $how"
     fi
 }
-login GitHub "gh auth login" gh auth status
+# Newer versions of gh renew a login that is about to expire. The time limit
+# could cut that off and lose the login, so it is turned off where it exists.
+GH_STATUS=(gh auth status --active --hostname github.com)
+if [[ "$(gh auth status --help 2> /dev/null)" == *--no-refresh* ]]; then
+    GH_STATUS+=(--no-refresh)
+fi
+if timeout 30 "${GH_STATUS[@]}" > /dev/null 2>&1 < /dev/null; then
+    ok "GitHub"
+    # What "gh auth setup-git" in setup-07-git.sh writes.
+    if git config --global --get-all credential.https://github.com.helper 2> /dev/null | grep -q 'gh auth git-credential'; then
+        ok "Git uses the login to GitHub"
+    else
+        problem "Git does not use the login to GitHub" "run: gh auth setup-git --hostname github.com"
+    fi
+else
+    note "GitHub: cannot be reached, or the login is missing or has expired. \"gh auth status\" says more, and renews the login if that is possible. Check the connection before you log in again with \"gh auth login\": gh also calls a login invalid when GitHub has a fault"
+fi
 login Azure "az login" az account get-access-token --output none
 login "Claude Code" "claude auth login" bash -c 'claude auth status | grep "\"loggedIn\": *true"'
 login Codex "codex login" codex login status

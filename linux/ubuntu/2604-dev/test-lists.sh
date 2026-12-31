@@ -5,8 +5,10 @@ set -uo pipefail
 # =============================================================================
 # This script checks that the setup, update and check scripts still go by
 # lists.sh, so that nothing is installed that nobody updates or checks:
-# - Every list is used by a setup script and by check-setup.sh
+# - Every list is used by a setup script and by check-setup.sh, and by an
+#   update script where the update does not come by itself
 # - No script installs a package by name that is on no list
+# - No script needs an optional entry
 # - The names in the lists fit what the scripts, config/ and docs/tools.md have
 #
 # It reads the scripts and runs none of them, so it can run on any machine. The
@@ -30,13 +32,14 @@ code() {
 }
 CHECK="$(code check-setup.sh)"
 SETUP="$(code setup-*.sh common.sh)"
+UPDATE="$(code update-*.sh)"
 
 # -----------------------------------------------------------------------------
 # Every list is used
 # -----------------------------------------------------------------------------
 # Two are used in another way: TYPESCRIPT_MAJOR in NPM_PACKAGES, and the tools
 # in GITHUB_TOOLS have a step each, see below. Not in check-setup.sh are the
-# versions, which show in what it prints, and the keys, which update-sys needs.
+# keys, which update-sys needs. HERDR_AGENTS goes through a function.
 mapfile -t LISTS < <(sed -n 's/^\([A-Z_]*\)=.*/\1/p' lists.sh)
 for list in "${LISTS[@]}"; do
     case "$list" in
@@ -44,7 +47,8 @@ for list in "${LISTS[@]}"; do
         *) grep -qw "$list" <<< "$SETUP" || wrong "$list is used by no setup script." ;;
     esac
     case "$list" in
-        NODE_MAJOR | TYPESCRIPT_MAJOR | APT_KEYS) ;;
+        APT_KEYS) ;;
+        HERDR_AGENTS) grep -qw herdr_agents <<< "$CHECK" || wrong "herdr_agents is not used by check-setup.sh." ;;
         *) grep -qw "$list" <<< "$CHECK" || wrong "$list is not used by check-setup.sh." ;;
     esac
     # Only arrays can hold an entry twice.
@@ -55,6 +59,32 @@ for list in "${LISTS[@]}"; do
         done < <(printf '%s\n' "${entries[@]}" | sort | uniq -d)
         unset -n entries
     fi
+done
+
+# What has to be in an update script: list|what. These need a step of their
+# own there. The others come along: APT_PACKAGES with apt, UV_TOOLS with "uv
+# tool upgrade --all". ZSH_PLUGINS and NERD_FONTS go through functions of
+# common.sh, which read the list. NPM_PACKAGES, CLAUDE_PLUGINS, ORCA_SKILLS and
+# HERDR_AGENTS are updated by what is installed. GNOME updates the extensions.
+# The rest are settings, limits and versions.
+UPDATERS=(
+    "GITHUB_TOOLS|install_github_tool"
+    "GITHUB_TOOLS|GITHUB_TOOLS"
+    "APT_PACKAGES|apt upgrade"
+    "APT_KEYS|renew_apt_keys"
+    "NODE_MAJOR|install_node"
+    "TYPESCRIPT_MAJOR|TYPESCRIPT_MAJOR"
+    "NPM_PACKAGES|npm update -g"
+    "UV_TOOLS|uv tool upgrade --all"
+    "ZSH_PLUGINS|ZSH_PLUGINS"
+    "NERD_FONTS|install_nerd_fonts"
+    "CLAUDE_PLUGINS|claude plugin update"
+    "ORCA_SKILLS|orca-ide skills update"
+    "HERDR_AGENTS|herdr integration install"
+)
+for entry in "${UPDATERS[@]}"; do
+    grep -qF -- "${entry#*|}" <<< "$UPDATE" ||
+        wrong "No update script has \"${entry#*|}\", which updates ${entry%%|*}."
 done
 
 # -----------------------------------------------------------------------------
@@ -74,9 +104,9 @@ OWN_STEPS=(
     "gh|gh"
     "azure-cli|az"
     "open-vm-tools-desktop|open-vm-tools-desktop"
+    "nvtop|nvtop"
     "csharp-ls|csharp-ls"
     "software-properties-common|" # only needed by setup-00-packages.sh itself
-    "nvtop|"                      # only on a PC
 )
 for entry in "${OWN_STEPS[@]}"; do
     IFS='|' read -r name in_check <<< "$entry"
@@ -88,12 +118,43 @@ while read -r name; do
         wrong "A script installs $name by name: put it on a list, or into OWN_STEPS here."
 done < <(
     # Without setup-03-alacritty.sh, which installs in a container. Options,
-    # variables and anything after the command are not names.
+    # variables and anything after the command are not names, and neither is
+    # what a message or the name of a step says: a quote is open there.
     code setup-0[0-24-9]-*.sh setup-agents.sh common.sh update-*.sh |
-        grep -oE '^[^"]*\b(apt|npm|uv tool|dotnet tool) install .*' |
-        sed 's/.* install //; s/[;|&)].*//' | tr ' ' '\n' |
+        grep -oE '^([^"]|"[^"]*")*\b(apt|npm|uv tool|dotnet tool) install .*' |
+        sed 's/.* install //; s/[;|&)].*//' | tr -d "\"'" | tr ' ' '\n' |
         grep -E '^[a-z@][a-z0-9@/.+-]*$' | sort -u
 )
+
+# -----------------------------------------------------------------------------
+# Nothing needs an optional entry
+# -----------------------------------------------------------------------------
+# The entries below the comment "Optional" of each list, and the commands
+# check_optional has for them. They can be removed, so check-setup.sh may only
+# expect them through that function, and a setup script install them through
+# install_tool, which looks at the list.
+GROUPED=(APT_PACKAGES GITHUB_TOOLS NPM_PACKAGES UV_TOOLS CLAUDE_PLUGINS)
+for list in "${GROUPED[@]}"; do
+    sed -n "/^$list=(/,/^)/p" lists.sh | grep "^ *# Needed by other parts" > /dev/null ||
+        wrong "$list has no group \"Needed by other parts\" in lists.sh."
+done
+optional() {
+    local list
+    for list in "${GROUPED[@]}"; do
+        sed -n "/^$list=(/,/^)/p" lists.sh | sed -n '/^ *# Optional/,$p' |
+            sed -n 's/^ *"\{0,1\}\([a-z@][^ "$]*\).*/\1/p'
+    done
+    grep -oE 'check_optional "[^"]*" [a-z@][^ ]* [a-z-]+' <<< "$CHECK" | awk '{ print $NF }'
+    sed -n 's/^for entry in \("[a-z-]*|.*\); do$/\1/p' <<< "$CHECK" | tr -d '"' | tr ' ' '\n' | sed 's/.*|//'
+}
+# The names in the calls, which can go over several lines.
+NEEDED="$(sed -e ':a' -e '/\\$/{N;s/\\\n//;ba' -e '}' <<< "$CHECK" | sed -n 's/^ *check_tools "[^"]*"//p')
+$(grep -oE 'install_github_tool [a-z-]+' <<< "$SETUP" | awk '{ print $2 }')"
+while read -r name; do
+    if grep -qxF -- "$name" <<< "${NEEDED// /$'\n'}"; then
+        wrong "$name is optional in lists.sh, but a script needs it."
+    fi
+done < <(optional | sort -u)
 
 # -----------------------------------------------------------------------------
 # The names fit
@@ -103,19 +164,39 @@ for name in "${GITHUB_TOOLS[@]}"; do
     grep -q "^ *$name) repo=" <<< "$KNOWN" || wrong "install_github_tool does not know $name."
     grep -qE "install_(github_)?tool $name\$" <<< "$SETUP" || wrong "No setup script installs $name."
 done
+# install_tool is not looked at: an optional one may have been removed.
 while read -r name; do
     [[ " ${GITHUB_TOOLS[*]} " == *" $name "* ]] || wrong "$name is not in GITHUB_TOOLS."
-done < <(grep -oE 'install_(github_)?tool [a-z-]+$' <<< "$SETUP" | awk '{ print $2 }' | sort -u)
+done < <(grep -oE 'install_github_tool [a-z-]+$' <<< "$SETUP" | awk '{ print $2 }' | sort -u)
 
 for name in "${ALIAS_SCRIPTS[@]}"; do
     [ -x "$name.sh" ] || wrong "There is no script $name.sh for the alias."
-    grep -q "alias $name=" config/shell/interactive.sh || wrong "config/shell has no alias $name."
+    grep -q "alias $name=" config/shell/zsh.zsh || wrong "config/shell has no alias $name."
 done
 for entry in "${DCONF_SETTINGS[@]}"; do
     [ -f "config/dconf/${entry#*|}" ] || wrong "config/dconf/${entry#*|} is missing."
 done
 
-for name in "${GITHUB_TOOLS[@]}" "${UV_TOOLS[@]}" "${ZSH_PLUGINS[@]%%|*}" "${GIT_SETTINGS[@]%%|*}"; do
+# The guide has every name in backticks. Not the libraries, which only serve
+# other programs. HERDR_AGENTS names programs from other lists, and the rest
+# are keys, limits, settings and versions.
+DOCUMENTED=(
+    "${GITHUB_TOOLS[@]}" "${UV_TOOLS[@]}" "${ORCA_SKILLS[@]}"
+    "${ZSH_PLUGINS[@]%%|*}" "${GIT_SETTINGS[@]%%|*}"
+    "${CLAUDE_PLUGINS[@]%%@*}" "${EXTENSION_UUIDS[@]%%@*}"
+)
+for name in "${APT_PACKAGES[@]}"; do
+    [[ "$name" == lib* ]] || DOCUMENTED+=("$name")
+done
+# Without the version; the first character can be the @ of a scope.
+for name in "${NPM_PACKAGES[@]}"; do
+    DOCUMENTED+=("${name:0:1}$(cut -d@ -f1 <<< "${name:1}")")
+done
+for entry in "${NERD_FONTS[@]}"; do
+    IFS='|' read -r _ name _ <<< "$entry"
+    DOCUMENTED+=("$name")
+done
+for name in "${DOCUMENTED[@]}"; do
     grep -qF "\`$name\`" "$DOCS" || wrong "docs/tools.md does not mention $name."
 done
 

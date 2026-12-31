@@ -7,6 +7,17 @@
 # them and check-setup.sh checks against them, so a line added here is enough
 # for all three. How something is installed, and why, is in the scripts.
 # test-lists.sh checks that none of them has gone its own way.
+#
+# Some lists have two groups. What is "needed by other parts" has to stay: a
+# script, a file in config/ or a commit hook uses it. What is "optional" can be
+# removed before the setup, and nothing else notices. Removing it later
+# uninstalls nothing. test-lists.sh reads the comments of the groups.
+#
+# Not in this file are the large applications, which are always installed:
+# Google Chrome, Visual Studio Code, Orca, JetBrains Toolbox, the GitHub CLI
+# (gh) and the Azure CLI (az). The Docker images are in DOCKER_IMAGES of
+# setup-02-docker-images.sh, and the extras of LazyVim in enable_extras of
+# setup-04-lazyvim.sh.
 # =============================================================================
 
 # The versions that are held. NODE_MAJOR is the current Node.js LTS line.
@@ -32,52 +43,36 @@ FORMATS_LOCALE="de_DE.UTF-8"
 #   libwayland-client0, libxcb-xfixes0 and libxkbcommon*: Alacritty
 # - dconf-cli: the GNOME settings; git-delta: the pager of Git
 # - gnupg: checks the keys of package sources and the signatures of releases
-# - ble.sh: lets atuin record the commands in Bash
 # - golang-docker-credential-helpers: keeps the logins of Docker in the keyring
+# - pre-commit, gitleaks, shellcheck and shfmt: the commit hooks here
 #
 # Ubuntu has the names of the 64-bit time_t transition, such as libfuse2t64
 # instead of libfuse2. libicu-dev brings the matching libicu version along.
 APT_PACKAGES=(
+    # Needed by other parts
     atuin
-    bash-completion
     bat
-    ble.sh
-    btop
     bubblewrap
-    bzip2
     build-essential
+    bzip2
     ca-certificates
-    cmake
     curl
     dconf-cli
     desktop-file-utils
     direnv
-    duf
-    entr
     eza
-    fastfetch
     fd-find
-    ffmpeg
     fontconfig
-    fonts-jetbrains-mono
     fzf
-    gimp
     git
-    git-absorb
     git-delta
     git-lfs
     gitleaks
-    glow
     gnome-keyring
     gnome-shell-extension-manager
-    gnome-shell-extensions
-    gnome-tweaks
     gnupg
     golang-docker-credential-helpers
-    hyperfine
-    imagemagick
     jq
-    just
     libfontconfig1
     libfreetype6
     libfuse2t64
@@ -85,13 +80,45 @@ APT_PACKAGES=(
     libjpeg-turbo8
     liblttng-ust1t64
     libsecret-1-0
-    libsecret-1-dev
     libssl3t64
     libwayland-client0
     libxcb-xfixes0
     libxkbcommon0
     libxkbcommon-x11-0
     locales
+    pre-commit
+    python3
+    python3-venv
+    ripgrep
+    shellcheck
+    shfmt
+    socat
+    tealdeer
+    ubuntu-drivers-common
+    unzip
+    wl-clipboard
+    xclip
+    zoxide
+    zsh
+
+    # Optional. The database browser of Neovim runs psql and sqlite3, which
+    # postgresql-client and sqlite3 bring.
+    btop
+    cmake
+    duf
+    entr
+    fastfetch
+    ffmpeg
+    fonts-jetbrains-mono
+    gimp
+    git-absorb
+    glow
+    gnome-shell-extensions
+    gnome-tweaks
+    hyperfine
+    imagemagick
+    just
+    libsecret-1-dev
     lsb-release
     lsof
     mesa-utils
@@ -100,26 +127,12 @@ APT_PACKAGES=(
     pgcli
     pkg-config
     postgresql-client
-    pre-commit
-    python3
-    python3-venv
-    ripgrep
     rsync
-    shellcheck
-    shfmt
-    socat
     sqlite3
-    tealdeer
     tree
-    ubuntu-drivers-common
-    unzip
     uuid-runtime
     wget
-    wl-clipboard
-    xclip
     xh
-    zoxide
-    zsh
 )
 
 # The plugins of Oh My Zsh: name|repository. They are turned on in this order.
@@ -160,24 +173,52 @@ INOTIFY_LIMITS=(
 )
 
 # The tools install_github_tool knows.
-GITHUB_TOOLS=(lazygit lazydocker dive yq tree-sitter hadolint sqlcmd)
+GITHUB_TOOLS=(
+    # Needed by other parts
+    lazygit
+    tree-sitter
+    yq
 
-NPM_PACKAGES=(
-    @openai/codex
-    opencode-ai
-    @kayvan/markdown-tree-parser
-    prettier
-    markdownlint-cli2
-    pyright
-    typescript-language-server
-    @devcontainers/cli
-    "typescript@$TYPESCRIPT_MAJOR"
+    # Optional. The database browser of Neovim runs sqlcmd for SQL Server.
+    dive
+    hadolint
+    lazydocker
+    sqlcmd
 )
 
-UV_TOOLS=(ruff nbdime nbstripout)
+# The language servers are for the plugins of Claude Code.
+NPM_PACKAGES=(
+    # Needed by other parts
+    @openai/codex
+    markdownlint-cli2
+    prettier
+    pyright
+    typescript-language-server
+    "typescript@$TYPESCRIPT_MAJOR"
+
+    # Optional. Without opencode-ai, setup-agents.sh leaves OpenCode out.
+    @devcontainers/cli
+    @kayvan/markdown-tree-parser
+    opencode-ai
+)
+
+UV_TOOLS=(
+    # Needed by other parts
+    nbdime
+    ruff
+
+    # Optional
+    nbstripout
+)
 
 # setup-agents.sh. find-skills comes from the skills CLI, the others from Orca.
 CLAUDE_PLUGINS=(
+    # Needed by other parts: /review-setup in this repository has Claude and
+    # Codex discuss their findings with it. No script needs it, so it is only
+    # installed when it is here.
+    codex-debate@octanevz
+
+    # Optional
     claude-code-setup@claude-plugins-official
     code-simplifier@claude-plugins-official
     commit-commands@claude-plugins-official
@@ -191,9 +232,9 @@ CLAUDE_PLUGINS=(
     security-guidance@claude-plugins-official
     skill-creator@claude-plugins-official
     typescript-lsp@claude-plugins-official
-    codex-debate@octanevz
 )
 ORCA_SKILLS=(orca-cli orca-computer-use orchestration)
+# opencode only counts when opencode-ai is in NPM_PACKAGES.
 HERDR_AGENTS=(claude codex opencode)
 
 # setup-05-gnome-extensions.sh.
@@ -303,5 +344,5 @@ DELTA_SETTINGS=(
     "delta.hyperlinks|true"
 )
 
-# The scripts that get an alias, see config/shell/interactive.sh.
+# The scripts that get an alias, see config/shell/zsh.zsh.
 ALIAS_SCRIPTS=(update-sys update-all clean-tmp check-setup)

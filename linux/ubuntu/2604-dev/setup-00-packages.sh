@@ -8,12 +8,14 @@ set -euo pipefail
 # - Installs Oh My Zsh with the autosuggestions, syntax highlighting and
 #   fzf-tab plugins
 # - Sets Zsh as the default shell
-# - Sets up Zsh and Bash with the files in config/shell: PATH, the aliases,
-#   atuin as the Ctrl-R history, zoxide as the z directory jumper, the keys of
-#   fzf, direnv, nvm and bat for man pages
+# - Sets up Zsh with the files in config/shell: PATH, the aliases, atuin as the
+#   Ctrl-R history, zoxide as the z directory jumper, the keys of fzf, direnv,
+#   nvm and bat for man pages. Login shells, also of Bash, get the same PATH
 # - Installs the LazyVim prerequisites (ripgrep, fd, fzf, the Nerd Font
 #   symbols and friends)
-# - Installs MesloLGM Nerd Font Mono, the terminal font
+# - Installs MesloLGM Nerd Font Mono, the terminal font. A font that is there
+#   already is only moved to a newer release after a question, which
+#   UPDATE_FONTS=1 or 0 answers beforehand
 # - Shims fdfind as fd and batcat as bat in ~/.local/bin
 # - Downloads the tldr pages
 # - Installs the VMware guest tools for the desktop (open-vm-tools-desktop)
@@ -29,6 +31,14 @@ setup_begin "$@"
 log_run "$@"
 stop_at_failure
 need_desktop
+
+# Only the fonts that are complete are asked about. The others are installed
+# in any case. On a fresh system there is neither a font nor curl.
+if is_there curl; then
+    offer FONTS "the Nerd Fonts" "$(nerd_fonts_version complete)" ryanoasis/nerd-fonts "over 100 MB"
+else
+    UPDATE_FONTS="${UPDATE_FONTS:-0}"
+fi
 sudo_keepalive
 
 # Nothing between here and the end leaves the machine untouched - it installs
@@ -361,17 +371,20 @@ EOF
     atuin --version
 }
 
-# Imports the histories of Zsh and Bash into a new database for atuin, next to
-# its DIRECTORY, and moves that in when both are in it. So one that broke off
-# leaves nothing that the next run would take for complete.
+# Imports the histories of Zsh and Bash into a new database for atuin, in a
+# temporary folder of its DIRECTORY, and moves that in when both are in it. So
+# one that broke off leaves nothing that the next run would take for complete.
+# A subshell with a trap, as clone_into in common.sh.
 #
 # "atuin import auto" is deliberately not used - it picks the importer from
 # $SHELL, which is whatever shell this script was started from, and the chsh
 # above has just made that stale.
-import_history() {
-    local dir="$1" stage="$1.import" shell_name file
-    rm -rf "$stage"
-    mkdir -p "$dir" "$stage"
+import_history() (
+    dir="$1"
+    mkdir -p "$dir"
+    stage="$(mktemp -d "$dir/.import.dev-workstation.XXXXXX")"
+    trap 'rm -rf "$stage"' EXIT
+    trap 'exit 130' INT
     for shell_name in zsh bash; do
         if [ -s "$HOME/.${shell_name}_history" ]; then
             log "  Importing the $shell_name history..."
@@ -384,14 +397,13 @@ import_history() {
             mv "$stage/atuin/$file" "$dir/$file"
         fi
     done
-    rm -rf "$stage"
-}
+)
 attempt "atuin" configure_atuin
 
 # -----------------------------------------------------------------------------
-# Set up Zsh and Bash
+# Set up the shells
 # -----------------------------------------------------------------------------
-# Everything the two need is in config/shell, with the reasons; common.sh's
+# Everything they need is in config/shell, with the reasons; common.sh's
 # install_shell_config copies it and has the shells read it. That includes what
 # setup-01-devtools.sh installs: a line for a program that is not there yet
 # does nothing.
@@ -400,8 +412,8 @@ attempt "atuin" configure_atuin
 # the best match, "zi" asks. cd is left alone. direnv loads the variables of a
 # project from its .envrc, but only after "direnv allow", so a repository
 # cloned from anywhere cannot change the environment behind one's back.
-step "Set up Zsh and Bash"
-attempt "the settings of Zsh and Bash" install_shell_config "$SETUP_DIR"
+step "Set up the shells"
+attempt "the settings of the shells" install_shell_config "$SETUP_DIR"
 
 # -----------------------------------------------------------------------------
 # Install Nerd Fonts

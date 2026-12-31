@@ -1,12 +1,12 @@
 {
+  "permissions": {
+    "ask": ["Bash(docker *)"]
+  },
   "sandbox": {
     "enabled": true,
+    "excludedCommands": ["docker *"],
     "filesystem": {
-      "allowWrite": [
-        "~/.cache/uv",
-        "~/.npm/_cacache",
-        "~/.nuget/packages"
-      ]
+      "allowWrite": ["~/.cache/uv", "~/.npm/_cacache", "~/.nuget/packages"]
     }
   }
 }

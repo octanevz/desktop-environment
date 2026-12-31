@@ -11,11 +11,6 @@
 --
 -- Ends Neovim itself, with 1 when a plugin failed.
 
--- Their build steps cannot succeed here: mason.nvim is ended before it has
--- its list of packages, which mason-sync.lua gets afterwards, and copilot.lua
--- needs somebody who signs in.
-local needs_no_build = { ["mason.nvim"] = true, ["copilot.lua"] = true }
-
 local failures = {}
 local ok, err = pcall(function()
   local config = require("lazy.core.config")
@@ -41,10 +36,8 @@ local ok, err = pcall(function()
   -- Called after each pass, because the next one forgets the tasks.
   local function note_builds()
     for name, plugin in pairs(config.plugins) do
-      for _, task in ipairs(plugin._.tasks or {}) do
-        if task.name == "build" and task:has_errors() and not needs_no_build[name] then
-          failures[name .. " (its build step)"] = true
-        end
+      if _G.dev_workstation.build_failed(plugin) then
+        failures[name .. " (its build step)"] = true
       end
     end
   end
@@ -69,20 +62,10 @@ local ok, err = pcall(function()
   for _, name in ipairs(plugins(false)) do
     failures[name] = true
   end
-  -- A build step can leave a job running that lazy.nvim does not wait for:
-  -- markdown-preview.nvim downloads its program that way, and half of it would
-  -- be left if Neovim ended now. Processes that are no jobs are not waited
-  -- for, because the server of Copilot is one and does not end.
-  local ended = vim.wait(900000, function()
-    for _, channel in ipairs(vim.api.nvim_list_chans()) do
-      if channel.stream == "job" then
-        return false
-      end
-    end
-    return true
-  end, 200)
-  if not ended then
+  if not _G.dev_workstation.wait_for_jobs() then
     failures["a build step that does not end"] = true
+  elseif not _G.dev_workstation.check_markdown_preview() then
+    failures["markdown-preview.nvim (the download of its program)"] = true
   end
   -- Without its configuration, lazy.nvim does not know the plugin at all.
   if vim.env.PLUGIN and not config.plugins[vim.env.PLUGIN] then

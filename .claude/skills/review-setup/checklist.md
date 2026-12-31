@@ -11,7 +11,7 @@ Several checks compare the same things. First list everything the setup scripts 
 - which script installs it, whether a failure stops the script (C6), whether the download is retried (C7), and whether the download is verified (C9)
 - what updates it (C5, C12)
 - whether `check-setup.sh` covers it (C11)
-- whether it works in Bash and in Zsh (C4)
+- whether it works in Zsh, and Bash scripts find it (C4)
 - where the documentation names it, with its settings and their reasons (C14)
 
 A gap in this list is a finding.
@@ -26,7 +26,7 @@ A gap in this list is a finding.
 
 ## Scripts
 
-**C4, Bash as well as Zsh:** Can everything that is installed be used from Bash just as from Zsh, in case the user switches back for a while? That includes `PATH`, environment variables, aliases, key bindings, completions, prompt hooks and the history. Look at login and non-login shells, each in a real terminal (`script -qec`), because the settings for Bash depend on one. Name what Bash cannot do at all.
+**C4, Zsh, and the `PATH` of Bash scripts:** Zsh is the shell to work in, and Bash only runs scripts. Does everything that is installed work in Zsh: `PATH`, environment variables, aliases, key bindings, completions, prompt hooks and the history? Look at login and non-login shells, interactive ones in a real terminal (`script -qec`). Do Bash scripts, a Bash login (`bash -lc`) and the programs of the desktop session, which starts through the login shell, find the tools too?
 
 **C5, `update-all.sh` updates everything:** Does each installed tool really end up on a newer version when there is one? Look for pinned versions, updaters that only report, steps that are skipped without a word, and tools nobody updates. For what is left out on purpose, check that the reason still holds.
 

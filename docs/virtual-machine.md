@@ -77,7 +77,7 @@ Choose **Try or Install Ubuntu** in the boot menu. The installer asks for the fo
 3. **Type of installation:** **Install Ubuntu**, then **Interactive installation**.
 4. **Applications:** the **Default selection** is enough, since the setup scripts install the rest.
 5. **Third-party software:** turn on both options.
-6. **Disk setup:** **Erase disk and install Ubuntu**. Encryption is not needed for the scripts. If you turn it on, keep the passphrase safe.
+6. **Disk setup:** **Erase disk and install Ubuntu**. The scripts work with and without encryption. It protects your keys and logins in the virtual disk and in its backups; if you turn it on, keep the passphrase safe.
 7. **Your account:** choose a name for the computer, a user name and a password. This user gets `sudo` rights.
 8. **Time zone:** choose yours, check the summary and click **Install**.
 
@@ -125,11 +125,18 @@ Keep the archive on another drive if you can.
 
 ### Back up the finished setup
 
-When the setup scripts are done and everything works, a second backup saves you from repeating them. Follow the same steps, but **give the archive another name**. With the same name, 7-Zip would change the first backup:
+When the setup scripts are done and everything works, a second backup saves you from repeating them. Another one before a big update saves you from a bad surprise.
+
+> [!WARNING]
+> From now on, the virtual machine holds your SSH keys and logins. Whoever gets the archive can use those that no passphrase protects. So give the archive a password, or keep it on an encrypted drive.
+
+Follow the same steps as above, with two differences. **Give each archive a name of its own,** for example with the date; with the same name, 7-Zip would change the earlier backup. And add `-p`, which asks for a password, and `-mhe=on`, which also hides the names of the files:
 
 ```powershell
-& "C:\Program Files\7-Zip\7z.exe" a -mx=1 "D:\Backup\ubuntu-2604-ready.7z" "C:\VMware\NZ-UBUNTU-2604"
+& "C:\Program Files\7-Zip\7z.exe" a -mx=1 -p -mhe=on "D:\Backup\ubuntu-2604-2026-12-31.7z" "C:\VMware\NZ-UBUNTU-2604"
 ```
+
+Keep the password somewhere else than in this virtual machine. Without it, the backup is lost.
 
 ### Restore the backup
 

@@ -6,7 +6,9 @@ set -euo pipefail
 # - Installs Docker Engine and Containerd, with a size limit on container logs
 #   and the logins in the GNOME keyring
 # - Raises the limits for file watchers (inotify)
-# - Installs Neovim and the tree-sitter CLI
+# - Installs Neovim and the tree-sitter CLI. A Neovim that works already is
+#   only moved to a newer version after a question, which UPDATE_NEOVIM=1 or 0
+#   answers beforehand
 # - Installs lazygit, lazydocker and dive
 # - Installs yq (the Go one)
 # - Installs hadolint, the Dockerfile linter
@@ -28,7 +30,8 @@ set -euo pipefail
 # - Installs the csharp-ls language server and the latest .NET SDK it needs
 # - Installs Claude Code
 # - Installs herdr
-# - Writes the completions of these tools for Zsh and Bash
+# - Writes the completions of these tools for Zsh
+# - Leaves out the optional tools that have been removed from lists.sh
 #
 # PATH, the variables and the aliases for them are in config/shell, which
 # setup-00-packages.sh has set up.
@@ -49,6 +52,7 @@ need_from setup-00-packages curl docker-credential-secretservice git gpg jq
 
 # For JetBrains Toolbox, which has to be started once.
 need_desktop
+offer NEOVIM Neovim "$(neovim_version)" neovim/neovim "a new version can break plugins"
 sudo_keepalive
 
 # Nothing between here and the end leaves the machine untouched - it writes an
@@ -82,10 +86,13 @@ update_source() {
         -o APT::Get::List-Cleanup=0
 }
 
-# For the tools that need nothing but common.sh's install_github_tool.
+# For the tools that need nothing but common.sh's install_github_tool. One that
+# has been removed from the list is left out without a word.
 install_tool() {
-    step "Install $1"
-    install_github_tool "$1"
+    if listed "$1" "${GITHUB_TOOLS[@]}"; then
+        step "Install $1"
+        install_github_tool "$1"
+    fi
 }
 
 # -----------------------------------------------------------------------------
@@ -109,7 +116,7 @@ install_docker() {
     # too. Docker publishes per-Ubuntu-release suites; if the repo does not
     # carry this release yet, pin the previous LTS codename here.
     # shellcheck disable=SC1091 # /etc/os-release is read on the target machine
-    sudo tee /etc/apt/sources.list.d/docker.sources << EOF
+    replace_file --root /etc/apt/sources.list.d/docker.sources << EOF
 Types: deb
 URIs: https://download.docker.com/linux/ubuntu
 Suites: $(. /etc/os-release && echo "$UBUNTU_CODENAME")
@@ -176,7 +183,7 @@ store_docker_logins() {
     local config="${DOCKER_CONFIG:-$HOME/.docker}/config.json" content='{}' logins backup
     need docker-credential-secretservice jq
     log "Keeping the logins of Docker in the keyring..."
-    sudo install -m 755 "$SETUP_DIR/config/docker/docker-credential-keyring" /usr/local/bin/docker-credential-keyring
+    install_docker_helper
     if [ -s "$config" ]; then
         content="$(cat "$config")"
     fi
@@ -236,7 +243,7 @@ raise_watcher_limits() {
         log "The limits are high enough already."
         return
     fi
-    printf '%s\n' "${lines[@]}" | sudo tee "$file" > /dev/null
+    printf '%s\n' "${lines[@]}" | replace_file --root "$file"
     sudo sysctl -q -w "${raise[@]}"
     log "Raised ${raise[*]}."
 }
@@ -245,8 +252,9 @@ attempt "the limits for file watchers" raise_watcher_limits
 # -----------------------------------------------------------------------------
 # Install Neovim
 # -----------------------------------------------------------------------------
-# From its GitHub releases, with common.sh's install_neovim. update-all.sh asks
-# before it moves it to a newer one, which can break the LazyVim plugins.
+# From its GitHub releases, with common.sh's install_neovim. Moving to a newer
+# one can break the LazyVim plugins, hence the question at the start. Without a
+# yes, one that works stays as it is.
 install_neovim_step() {
     step "Install Neovim"
     install_neovim
@@ -333,7 +341,7 @@ install_yq() {
 
     install_github_tool yq
 
-    write_completion yq yq shell-completion @
+    write_completion yq yq shell-completion zsh
 }
 attempt "yq" install_yq
 
@@ -354,7 +362,7 @@ install_chrome() {
     log "Installing the Google signing key and repository..."
     install_apt_key google-chrome.asc
 
-    sudo tee /etc/apt/sources.list.d/google-chrome.sources << EOF
+    replace_file --root /etc/apt/sources.list.d/google-chrome.sources << EOF
 Types: deb
 URIs: http://dl.google.com/linux/chrome/deb/
 Suites: stable
@@ -391,7 +399,7 @@ install_vscode() {
     install_apt_key microsoft.asc
 
     # Add the VS Code repository to the sources list
-    sudo tee /etc/apt/sources.list.d/vscode.sources << EOF
+    replace_file --root /etc/apt/sources.list.d/vscode.sources << EOF
 Types: deb
 URIs: https://packages.microsoft.com/repos/code
 Suites: stable
@@ -499,7 +507,7 @@ install_github_cli() {
     log "Installing the GitHub CLI signing key and repository..."
     install_apt_key githubcli-archive-keyring.gpg
 
-    sudo tee /etc/apt/sources.list.d/github-cli.sources << EOF
+    replace_file --root /etc/apt/sources.list.d/github-cli.sources << EOF
 Types: deb
 URIs: https://cli.github.com/packages
 Suites: stable
@@ -525,7 +533,7 @@ install_azure_cli() {
     # The key is the one Visual Studio Code's repository is signed with.
     install_apt_key microsoft.asc
 
-    sudo tee /etc/apt/sources.list.d/azure-cli.sources << EOF
+    replace_file --root /etc/apt/sources.list.d/azure-cli.sources << EOF
 Types: deb
 URIs: https://packages.microsoft.com/repos/azure-cli/
 Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
@@ -614,15 +622,9 @@ attempt "the npm packages" install_npm_packages
 # anything first. Ruff, below, is installed properly rather than run that way,
 # because an editor has to find it on PATH.
 #
-# Installed with the Astral installer rather than from apt: it is a single
-# static binary that updates itself with "uv self update", which update-all.sh
-# runs, while the archive version would be frozen for the life of the release.
-#
-# The installer compares the checksum of uv itself.
-# INSTALLER_NO_MODIFY_PATH=1 because the installer would otherwise append its
-# own PATH line to the shell profile. It installs into ~/.local/bin, which
-# config/shell/env.sh already puts on PATH, so that line would be a
-# duplicate entry pointing at the same directory.
+# Installed with the Astral installer rather than from apt, whose version would
+# be frozen for the life of the release. common.sh's install_uv_release checks
+# the installer before it runs, and update-all.sh updates uv the same way.
 install_uv() {
     local version
     step "Install uv"
@@ -630,16 +632,15 @@ install_uv() {
     # is installed again.
     if uv --version > /dev/null 2>&1 && uvx --version > /dev/null 2>&1; then
         log "uv is already installed ($(uv --version)). Skipping the installer."
-        log "Update it with: uv self update"
+        log "update-all moves it to a newer version."
     else
         log "Installing uv..."
         version="$(github_latest astral-sh/uv)"
-        github_download astral-sh/uv "$version" uv-installer.sh "$TMP_DIR/uv-installer.sh"
-        INSTALLER_NO_MODIFY_PATH=1 sh "$TMP_DIR/uv-installer.sh"
+        install_uv_release "$version"
     fi
 
-    write_completion uv uv generate-shell-completion @
-    write_completion uvx uvx --generate-shell-completion @
+    write_completion uv uv generate-shell-completion zsh
+    write_completion uvx uvx --generate-shell-completion zsh
 
     uv --version
 }
@@ -674,7 +675,7 @@ install_uv_tool() {
         uv tool install "$tool"
     fi
     if [ "$tool" = "ruff" ]; then
-        write_completion ruff ruff generate-shell-completion @
+        write_completion ruff ruff generate-shell-completion zsh
     fi
 }
 for tool in "${UV_TOOLS[@]}"; do
@@ -684,12 +685,11 @@ done
 # -----------------------------------------------------------------------------
 # Install the .NET SDK and csharp-ls
 # -----------------------------------------------------------------------------
-# Microsoft's own download rather than the archive's dotnet-sdk-10.0: Ubuntu
-# tracks the 1xx SDK feature band, while this is the newest band of the newest
-# .NET (currently 4xx for .NET 10), so the latest tooling is available the day
-# Microsoft publishes it. The price is that apt knows nothing about it -
-# update-all.sh re-runs the same install to keep up. Which version, and what it
-# is for, is in common.sh.
+# Microsoft's own download rather than a package of the archive: Ubuntu tracks
+# the 1xx SDK feature band, while this is the newest band of the newest .NET,
+# so the latest tooling is available the day Microsoft publishes it. The price
+# is that apt knows nothing about it - update-all.sh re-runs the same install
+# to keep up. Which version, and what it is for, is in common.sh.
 #
 # Everything lands under ~/.dotnet, which is why config/shell/env.sh sets
 # DOTNET_ROOT and PATH. libicu and libssl, which the runtime needs, come
@@ -766,7 +766,7 @@ install_herdr() {
         run_installer sh https://herdr.dev/install.sh
     fi
 
-    write_completion herdr herdr completion @
+    write_completion herdr herdr completion zsh
 
     herdr --version
     log "herdr installation completed successfully!"

@@ -8,14 +8,25 @@ The scripts are in [`linux/ubuntu/2604-dev/`](../linux/ubuntu/2604-dev/). Back t
 - Make a backup of the fresh installation, so that you can return to it.
 - Leave room on the disk, see [what you need](../README.md#what-you-need-and-what-changes). Docker images alone can take tens of gigabytes.
 - The interface is set to English, with German formats and a German keyboard. To change that, edit `UI_LOCALE` and `FORMATS_LOCALE` in `lists.sh` and `input-sources` in `config/dconf/gnome-settings.ini`.
-- `lists.sh` holds everything that gets installed. Remove what you don't want before you start; [the tools guide](tools.md) says what each is for.
+- You can leave out some of the tools, see [Choose what gets installed](#choose-what-gets-installed).
+- Start the scripts as your normal user, without `sudo`; they ask for the password themselves. They refuse to run on another system, and when a variable such as `GIT_DIR` is set in the terminal, because Git would then change another repository. They say which one and how to go on.
 - Some choices can be made up front with environment variables:
 
 | Variable | Script | Effect |
 |----------|--------|--------|
 | `REMOVE_FIREFOX_SNAP=1` | `setup-00-packages.sh` | Removes the Firefox snap (kept by default) |
 | `PULL_DOCKER_IMAGES=1` or `0` | `setup-02-docker-images.sh`, `update-all.sh` | Pulls the Docker images or not, without asking |
+| `UPDATE_FONTS`, `UPDATE_NEOVIM`, `UPDATE_ALACRITTY`, each `1` or `0` | The scripts 00, 01 and 03, `update-all.sh` | Replaces an older version that is installed or not, without asking. What is missing is always installed |
 | `GIT_USER_NAME`, `GIT_USER_EMAIL` | `setup-07-git.sh` | Sets the Git identity without asking |
+
+### Choose what gets installed
+
+[`lists.sh`](../linux/ubuntu/2604-dev/lists.sh) has the lists of what is installed, and [the tools guide](tools.md) says what each entry is for. Remove what you don't want **before** you start. Removing an entry later uninstalls nothing.
+
+- **Lists with two groups:** remove only what is under "Optional". What is under "Needed by other parts" is used by the scripts, the settings or the commit hooks. Without `opencode-ai`, nothing is set up for OpenCode.
+- **Docker images:** the list is `DOCKER_IMAGES` in `setup-02-docker-images.sh`.
+- **Languages and extras of Neovim:** the list is in `enable_extras` in `setup-04-lazyvim.sh`.
+- **Always installed:** Google Chrome, Visual Studio Code, Orca, JetBrains Toolbox, the GitHub CLI (`gh`) and the Azure CLI (`az`). They are not in `lists.sh`.
 
 ## Installation
 
@@ -27,12 +38,14 @@ When a step fails, the script stops there and says which one it was, because the
 
 This installs Git first. HTTPS works without an SSH key. `--branch` is needed until the Ubuntu scripts are on `main`.
 
+**With a fork,** replace the first `octanevz` in `https://github.com/octanevz/dev-workstation.git` with your GitHub name. The folder at the end stays the same, because all commands in this guide use it. Your fork needs the branch behind `--branch`: when you create the fork, turn off **Copy the `main` branch only**.
+
 ```bash
 sudo apt update --error-on=any && sudo apt install -y git &&
   git clone --branch octanevz/ubuntu https://github.com/octanevz/dev-workstation.git ~/github/octanevz/dev-workstation
 ```
 
-If Git says that the folder already exists, an earlier attempt got that far. If its clone had succeeded, just go on. If it had failed or was interrupted, delete `~/github/octanevz/dev-workstation` and run the block again.
+If Git says that the folder already exists, an earlier attempt got that far. If its clone had succeeded, just go on. If it had failed or was interrupted, rename the folder, for example with `mv ~/github/octanevz/dev-workstation ~/dev-workstation-old`, and run the block again. Delete the old one only when there are no changes of your own in it.
 
 Then put a link to the cheatsheet on the desktop:
 
@@ -96,22 +109,26 @@ Skip what you don't use. The order matters only for the first and the last step.
 
 ### 1. SSH keys
 
-Copy your keys from your backup into `~/.ssh`. SSH refuses private keys that others can read, so set the permissions:
+Copy your keys from your backup into `~/.ssh`. SSH refuses private keys that others can read, so set the permissions. The second command only changes files that start like a private key:
 
 ```bash
-chmod 700 ~/.ssh && chmod 600 ~/.ssh/* && chmod 644 ~/.ssh/*.pub
+chmod 700 ~/.ssh
+find ~/.ssh -maxdepth 1 -type f -exec sh -c 'head -n 1 "$1" | grep -qxE -e "-----BEGIN ([A-Z]+ )?PRIVATE KEY-----"' sh {} \; -exec chmod 600 {} +
 ```
 
 If you have no key yet, create one with `ssh-keygen -t ed25519` and [add the public key to GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account).
 
-Add the key to the SSH agent, so that you enter its passphrase only once, and test the connection. GitHub answers with your user name. If `ssh-add` finds no agent, log out and in once.
+Add the key to the SSH agent, so that you enter its passphrase only once, and test the connection. Use the name of your own key if it is another one. If `ssh-add` finds no agent, log out and in once.
 
 ```bash
 ssh-add ~/.ssh/id_ed25519
 ssh -T git@github.com
 ```
 
-Then switch this clone to SSH:
+- The first time, SSH asks whether the key of the server is right. Compare it with [the fingerprints GitHub publishes](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints), and answer `yes` only if it is one of them.
+- `Hi <your name>! You've successfully authenticated, but GitHub does not provide shell access.` is the right answer. The command still ends with exit code 1, which your prompt may show as an error.
+
+Then switch this clone to SSH. With a fork, put your GitHub name after the colon here too, or the clone would no longer lead to your fork:
 
 ```bash
 git -C ~/github/octanevz/dev-workstation remote set-url origin git@github.com:octanevz/dev-workstation.git
@@ -128,7 +145,7 @@ Click the gear at the bottom left, choose **Backup and Sync Settings** and sign 
 ### 4. JetBrains Toolbox and the IDEs
 
 1. Open **JetBrains Toolbox** and log in with your JetBrains account.
-2. Install the IDEs you need from its list, for example Rider or PyCharm. Toolbox keeps them up to date.
+2. Install the IDEs you need from its list, for example Rider or PyCharm. Later, update them there by hand as well.
 3. Turn on settings sync in the first IDE you start.
 
 If the icon of Toolbox is missing in the dock, open it from the application list, right-click its icon and pin it. Don't run `setup-06-configs.sh --force` for that: it replaces the whole dock.
@@ -136,17 +153,20 @@ If the icon of Toolbox is missing in the dock, open it from the application list
 ### 5. Orca
 
 1. Start **Orca** and add a repository from your disk.
-2. Choose the agent it starts by default. It finds Claude Code, Codex and OpenCode, and uses their logins.
+2. Choose the agent it starts by default. It finds Claude Code, Codex and, if you kept it, OpenCode, and uses their logins.
 
 ### 6. Logins in the terminal
 
 | What | Command |
 |------|---------|
 | Claude Code and Codex, if you skipped them | `claude auth login`, `codex login` |
-| OpenCode | `opencode auth login` |
+| Codex, to let it run the hook of herdr | `codex`, then `/hooks` |
+| OpenCode, if you kept it | `opencode auth login` |
 | GitHub Copilot in Neovim | `nvim`, then `:Copilot auth` |
 | Azure, if you skipped it | `az login` |
 | Docker Hub or another registry, for private images | `docker login`, for example `docker login ghcr.io` |
+
+`setup-agents.sh` adds a hook to Codex with which herdr reopens its conversations after a restart. Codex only runs it once you have approved it under `/hooks`. After an update has changed the hook, it can ask again.
 
 ### 7. Check the result
 
@@ -180,26 +200,36 @@ Two limits you should know:
 - **If the sandbox cannot start, Claude Code runs the commands without it.** `/status` and `check-setup` tell you. If you would rather have Claude Code refuse to start then, set `"failIfUnavailable": true` under `"sandbox"` in `~/.claude/settings.json`.
 - **Some permission modes do not ask before using the network.** With `bypassPermissions`, a command connects to any address. In `auto` mode, a classifier decides instead of you.
 
-Docker does not work in the sandbox of Claude Code, so it asks each time. That is intended: whoever may use Docker is as good as root. To have Compose always run outside the sandbox in one project, where only the usual permissions apply, add this to its `.claude/settings.local.json`:
+### Claude Code and Docker
 
-```json
-{ "sandbox": { "excludedCommands": ["docker compose *"] } }
-```
+Docker does not work in the sandbox. So `setup-agents.sh` has Claude Code run `docker` commands outside of it, and **ask you each time**. This also holds in `auto` mode and with `--dangerously-skip-permissions`. In the mode `dontAsk`, which never asks, Claude Code refuses these commands instead.
+
+> [!WARNING]
+> Whoever may use Docker is as good as root on this machine, because a container can mount the whole disk. So look at the command before you say yes, and at what it starts, such as a Compose file that Claude has just changed.
+
+The question is no complete protection: the rule only knows commands that are written as `docker …`, not `/usr/bin/docker` or a script that calls Docker. Those start in the sandbox and fail there. Claude Code can then try them again outside, and whether it asks before that depends on the permission mode.
+
+A call with `cd` in it, such as `cd <folder> && docker compose up -d`, asks as well, but still starts in the sandbox and fails there. `docker compose --project-directory <folder> up -d` runs outside at once.
+
+**Without the question:** in `~/.claude/settings.json`, take `"Bash(docker *)"` out of `"ask"` under `"permissions"` and put it into `"allow"` there. `setup-agents.sh` then leaves it that way. Claude Code has the rights of root after that, also when a malicious repository misleads it. A rule under `"allow"` alone changes nothing, not even for a single command such as `docker ps`, because `"ask"` goes first.
+
+### Turning the sandbox off
 
 `/sandbox` in Claude Code turns it off for one project. With `"enabled": false` in `~/.claude/settings.json` it stays off everywhere, also after `setup-agents.sh` runs again.
 
 ## If something goes wrong
 
-Run `check-setup`. It starts every tool, compares the settings and lists the problems, each with the script that solves it. It changes nothing.
+Run `check-setup`. It starts every tool, compares the settings and lists the problems, each with the script that solves it. It changes no settings; the tools it starts may write to their own logs and caches.
 
 - **"This failed: …":** a setup script has stopped at this step; the error is further up. Fix what it says, or just try again if it was the network, with the command it names. Until everything is there, the script does not count as completed.
 - **"(… is missing)":** a program from an earlier script is not there. Run that script again first, with `--force`, because it does nothing otherwise once it has completed.
 - **"There is no usable checksum" or "does not match its checksum":** the file was not installed. Usually the network or GitHub had a problem; try again later.
 - **"has a key that is not known here":** a vendor signs its packages with a new key. Check on its website that the key is real, then add its fingerprint to `APT_KEYS` in `lists.sh`.
-- **What happened?** The scripts 00 to 04, `run-setup.sh`, `update-sys` and `update-all` record each run in `~/.local/state/dev-workstation/logs/`; show one with `less -R`. What `run-setup.sh` starts is in its own log. The last ten of each are kept.
+- **What happened?** The scripts 00 to 04, `run-setup.sh`, `update-sys` and `update-all` record a run in `~/.local/state/dev-workstation/logs/` when you start it in a terminal; show one with `less -R`. What one of them starts is in its log too. A completed script that you start without `--force` ends without a log, and without the program `script` there is none. The last ten of each are kept.
+- **"… is running already":** only one setup, update or `clean-tmp` runs at a time. Wait until the other one has finished.
 - **"already completed":** a finished script does nothing when run again. Use `--force` to repeat it.
-- **A setting was replaced:** the old file is next to the new one as `<name>.bak-<timestamp>`. Backups of GNOME settings are in `~/.local/state/dev-workstation/`, where completed scripts are recorded as well.
-- **Nothing helps:** go back to the [backup of the fresh installation](virtual-machine.md#4-back-up-the-fresh-installation).
+- **A setting was replaced:** the old file is next to the new one as `<name>.bak-<timestamp>`. Backups of GNOME settings are in `~/.local/state/dev-workstation/`, where completed scripts are recorded as well. There is no backup of the Git settings, of the language and formats, and of the files in `~/.config/dev-workstation`, see [what `--force` replaces](updating.md#after-git-pull-in-this-repository).
+- **Nothing helps:** [go back to a backup](virtual-machine.md#restore-the-backup).
 
 ## The scripts
 
@@ -207,16 +237,16 @@ The comments at the top of each script describe in detail what it does and why. 
 
 | Script | What it does |
 |--------|--------------|
-| `setup-00-packages.sh` | System update, packages, locale, Zsh and Bash with their tools and aliases, fonts; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
+| `setup-00-packages.sh` | System update, packages, locale, Zsh with its tools and aliases, fonts; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
 | `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools |
 | `setup-02-docker-images.sh` | Asks once whether to pull the Docker images (about 3 GB) |
 | `setup-03-alacritty.sh` | Builds Alacritty in a container and installs it |
 | `setup-04-lazyvim.sh` | LazyVim with its plugins, language servers, linters, formatters and debuggers |
 | `setup-05-gnome-extensions.sh` | The Caffeine and Tiling Shell extensions with their settings |
 | `setup-06-configs.sh` | Deploys `config/`: Alacritty, herdr, lazygit, GNOME settings and the dock; makes Chrome the default browser |
-| `run-setup.sh` | Runs 02 to 06 one after the other and stops when one fails |
+| `run-setup.sh` | Runs 02 to 06 one after the other and stops when one fails; hands `--force` on to them |
 | `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS; asks whether to log in to GitHub |
 | `setup-08-azure.sh` | Asks whether to log in to Azure |
-| `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, and the sandbox of Claude Code; can be repeated at any time |
-| `check-setup.sh` | Checks whether everything works; changes nothing |
+| `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, and the sandbox of Claude Code with its rules for Docker; can be repeated at any time |
+| `check-setup.sh` | Checks whether everything works; changes no settings |
 | `update-sys.sh`, `update-all.sh`, `clean-tmp.sh` | See [Updating](updating.md) |

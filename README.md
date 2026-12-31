@@ -6,7 +6,7 @@ An opinionated setup that turns a fresh Ubuntu or Debian installation into a com
 
 Different folks, different needs. These scripts install the tools one developer likes, configured the way that developer likes them. Check thoroughly whether that suits you before you run anything. There are two good ways to use this repository:
 
-- **Fork it** and change it to fit your needs. This is the recommended way.
+- **Fork it** and change it to fit your needs. This is the recommended way. [The guide](docs/ubuntu.md#1-clone-the-repository) says what to change in its commands then.
 - **Build your own** and use this one as inspiration.
 
 > [!WARNING]
@@ -18,7 +18,7 @@ Different folks, different needs. These scripts install the tools one developer 
 
 | | Ubuntu 26.04 LTS | Debian 13 (Trixie) |
 |---|---|---|
-| **Shell** | Zsh with Oh My Zsh, `atuin`, `fzf`, `zoxide`, `direnv` and many terminal tools; Bash with the same settings | Zsh with Oh My Zsh |
+| **Shell** | Zsh with Oh My Zsh, `atuin`, `fzf`, `zoxide`, `direnv` and many terminal tools | Zsh with Oh My Zsh |
 | **Terminal** | Alacritty, herdr | The one Debian ships |
 | **Editors** | Neovim with LazyVim, Visual Studio Code, JetBrains Toolbox | Visual Studio Code, JetBrains Toolbox (optional) |
 | **Containers** | Docker with Compose, `lazydocker`, `dive`, `hadolint` | Docker with Compose |
@@ -47,17 +47,18 @@ The Ubuntu setup also changes defaults you may be used to:
 
 1. [Create a virtual machine](docs/virtual-machine.md), install Ubuntu or Debian in it and back it up. Skip this if you already have one.
 2. Run the setup scripts: [Ubuntu 26.04 LTS](docs/ubuntu.md) or [Debian 13 (Trixie)](docs/debian.md).
-3. Do [what remains to be done by hand](docs/ubuntu.md#what-remains-to-be-done-by-hand): SSH keys, logins and the first start of some applications.
+3. Do what remains to be done by hand, such as SSH keys, logins and the first start of some applications. [The guide for Ubuntu](docs/ubuntu.md#what-remains-to-be-done-by-hand) lists it. On Debian, its steps for the SSH keys, Chrome, Visual Studio Code and JetBrains Toolbox apply as well; the others are for Ubuntu.
 
 ## Daily use
 
-- `update-all` [keeps everything up to date](docs/updating.md), `clean-tmp` frees disk space.
+- **Ubuntu:** `update-all` [keeps everything up to date](docs/updating.md#ubuntu), `clean-tmp` frees disk space.
+- **Debian:** `updall` [does the updates](docs/updating.md#debian).
 - [`cheatsheet.html`](cheatsheet.html) lists the shortcuts and commands of the Ubuntu setup. Open it in a browser; it works offline.
 - Projects are [developed in containers](docs/ubuntu.md#developing-in-containers).
 
 ## If something goes wrong
 
-Run `check-setup`. It lists what does not work and which script solves it. [More help](docs/ubuntu.md#if-something-goes-wrong) is in the guide.
+On Ubuntu, run `check-setup`. It lists what does not work and which script solves it. [More help](docs/ubuntu.md#if-something-goes-wrong) is in the guide. Debian has no such command; there, the output of the script that failed says what is wrong.
 
 ## Development
 
