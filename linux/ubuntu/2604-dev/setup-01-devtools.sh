@@ -9,7 +9,7 @@ set -euo pipefail
 # - Installs Neovim and the tree-sitter CLI. A Neovim that works already is
 #   only moved to a newer version after a question, which UPDATE_NEOVIM=1 or 0
 #   answers beforehand
-# - Installs lazygit, lazydocker and dive
+# - Installs lazygit, lazydocker, dive and ast-grep
 # - Installs yq (the Go one)
 # - Installs hadolint, the Dockerfile linter
 # - Installs Google Chrome
@@ -104,12 +104,17 @@ Signed-By: /etc/apt/keyrings/$3
 EOF
 }
 
-# For the tools that need nothing but common.sh's install_github_tool. One that
-# has been removed from the list is left out without a word.
+# install_tool NAME [ARGUMENT...] - for the tools that need nothing but
+# common.sh's install_github_tool. With the arguments, the tool prints its
+# completions for Zsh. One that has been removed from the list is left out
+# without a word.
 install_tool() {
     if listed "$1" "${GITHUB_TOOLS[@]}"; then
         step "Install $1"
         install_github_tool "$1"
+        if [ $# -gt 1 ]; then
+            write_completion "$1" "$@"
+        fi
     fi
 }
 
@@ -292,6 +297,8 @@ install_tree_sitter() {
     fi
 
     install_github_tool tree-sitter
+
+    write_completion tree-sitter tree-sitter complete --shell zsh
 }
 attempt "the tree-sitter CLI" install_tree_sitter
 
@@ -321,7 +328,16 @@ attempt "lazydocker" install_tool lazydocker
 # The release carries a .deb as well, but the tarball is used for the same
 # reason it is for the other two: nothing else here needs dpkg to know about
 # the binary, and /usr/local/bin keeps all three together.
-attempt "dive" install_tool dive
+attempt "dive" install_tool dive completion zsh
+
+# -----------------------------------------------------------------------------
+# Install ast-grep
+# -----------------------------------------------------------------------------
+# Searches and changes code by its structure, where rg only sees text. From its
+# GitHub releases like the tools above; update-all.sh refreshes it. Not from
+# npm: that package also installs the short form sg, which on Ubuntu is a
+# command for groups, and runs a script when it is installed.
+attempt "ast-grep" install_tool ast-grep
 
 # -----------------------------------------------------------------------------
 # Install yq
@@ -559,7 +575,10 @@ done
 # Go version from its GitHub releases, a single binary, rather than the older
 # mssql-tools18 package, which needs the ODBC driver. update-all.sh refreshes
 # it.
-attempt "sqlcmd" install_tool sqlcmd
+#
+# Its completion has the options but not the subcommands, such as "create":
+# sqlcmd answers for the older program, which has none.
+attempt "sqlcmd" install_tool sqlcmd completion zsh
 
 # -----------------------------------------------------------------------------
 # Install Codex
@@ -570,6 +589,8 @@ attempt "sqlcmd" install_tool sqlcmd
 install_codex_step() {
     step "Install Codex"
     install_codex
+
+    write_completion codex codex completion zsh
 }
 attempt "Codex" install_codex_step
 drop_npm_codex
@@ -726,6 +747,8 @@ install_dotnet_sdk() {
     install_dotnet
 
     dotnet --list-sdks
+
+    write_completion dotnet dotnet completions script zsh
 }
 attempt "the .NET SDK" install_dotnet_sdk
 

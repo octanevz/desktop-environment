@@ -30,6 +30,9 @@ return {
         -- Only in Angular projects, not in every TypeScript or HTML file.
         angularls = { workspace_required = true },
 
+        -- HTML, which the extras only format.
+        html = {},
+
         -- CSS and SCSS, which no extra covers outside of Tailwind. The rules
         -- of Tailwind, such as @apply, are unknown to this server and would
         -- all be marked as mistakes.

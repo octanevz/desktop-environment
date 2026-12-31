@@ -925,6 +925,26 @@ use_local_docker() {
     export DOCKER_CONTEXT=default
 }
 
+# Says how much space is free where Docker keeps its images, for the question
+# whether to download some. In a new installation that is the folder of
+# containerd, in an older one the folder of Docker. When Docker does not answer
+# or the folder is not clear, it says nothing, because the question works
+# without it.
+say_docker_space() {
+    local info driver address dir free
+    info="$(timeout 10 docker info --format '{{range .DriverStatus}}{{if eq (index . 0) "driver-type"}}{{index . 1}}{{end}}{{end}}|{{with .Containerd}}{{.Address}}{{end}}|{{.DockerRootDir}}' 2> /dev/null)" || return 0
+    IFS='|' read -r driver address dir <<< "$info"
+    if [ "$driver" = "io.containerd.snapshotter.v1" ]; then
+        # Another containerd than that of the system has another folder.
+        [ "$address" = "/run/containerd/containerd.sock" ] || return 0
+        dir="$(containerd config dump 2> /dev/null | sed -n "s/^root = ['\"]\(.*\)['\"]\$/\1/p")" || return 0
+    fi
+    [ -n "$dir" ] || return 0
+    free="$(df -B1 --output=avail -- "$dir" 2> /dev/null | tail -n 1 |
+        LC_ALL=C numfmt --to=si --round=down 2> /dev/null)" || return 0
+    echo "Free space for images: ${free%?} ${free: -1}B (unpacked, they take several times the download)"
+}
+
 # For jq: the registries whose login is in Docker's config.json itself.
 # shellcheck disable=SC2034 # used by the scripts that source this
 DOCKER_FILE_LOGINS='[(.auths // {}) | to_entries[] | select([.value | .auth, .identitytoken, .registrytoken] | any((. // "") != "")) | .key] | join(", ")'
@@ -1591,7 +1611,11 @@ install_docker_helper() {
 # Installs the latest release of one of the tools below into /usr/local/bin, or
 # moves the one there to it. Called with the tool's name. Every one of them is
 # a single binary, on its own or in an archive, that neither apt nor the tool
-# itself keeps current. %s in the file name stands for the version.
+# itself keeps current. %s in the file name stands for the version, and in the
+# tag, which is v%s for most of them.
+#
+# Only the program with the tool's name is taken out of an archive. The one of
+# ast-grep also has its short form sg, a name Ubuntu uses for something else.
 #
 # A tool that is current is left alone, so a run with nothing to do downloads
 # nothing. The installed version is the first number with a dot in what
@@ -1600,7 +1624,7 @@ install_docker_helper() {
 # installed again. Asked by the full path, because another copy, such as an
 # older one from the archive, may come first on PATH or be the only one.
 install_github_tool() {
-    local name="$1" target="/usr/local/bin/$1" repo asset latest installed
+    local name="$1" target="/usr/local/bin/$1" repo asset tag="v%s" latest installed
     case "$name" in
         lazygit) repo=jesseduffield/lazygit asset=lazygit_%s_linux_x86_64.tar.gz ;;
         lazydocker) repo=jesseduffield/lazydocker asset=lazydocker_%s_Linux_x86_64.tar.gz ;;
@@ -1609,6 +1633,7 @@ install_github_tool() {
         tree-sitter) repo=tree-sitter/tree-sitter asset=tree-sitter-linux-x64.gz ;;
         hadolint) repo=hadolint/hadolint asset=hadolint-linux-x86_64 ;;
         sqlcmd) repo=microsoft/go-sqlcmd asset=sqlcmd-linux-amd64.tar.bz2 ;;
+        ast-grep) repo=ast-grep/ast-grep asset=app-x86_64-unknown-linux-gnu.zip tag=%s ;;
         *)
             echo "install_github_tool does not know $name." >&2
             return 1
@@ -1624,10 +1649,14 @@ install_github_tool() {
     log "Installing $name $latest (installed: ${installed:-none})..."
     asset="${asset//%s/$latest}"
     need_root
-    github_download "$repo" "v$latest" "$asset" "$TMP_DIR/$asset"
+    github_download "$repo" "${tag//%s/$latest}" "$asset" "$TMP_DIR/$asset"
     mkdir -p "$TMP_DIR/github-tool"
     case "$asset" in
         *.tar.*) tar -C "$TMP_DIR/github-tool" -xf "$TMP_DIR/$asset" "$name" ;;
+        *.zip)
+            need unzip
+            unzip -q "$TMP_DIR/$asset" "$name" -d "$TMP_DIR/github-tool"
+            ;;
         *.gz) gunzip -c "$TMP_DIR/$asset" > "$TMP_DIR/github-tool/$name" ;;
         *) cp "$TMP_DIR/$asset" "$TMP_DIR/github-tool/$name" ;;
     esac
@@ -1635,6 +1664,26 @@ install_github_tool() {
     rm -rf "$TMP_DIR/github-tool" "${TMP_DIR:?}/$asset"
     # Ends the caller when the new one does not start.
     "$target" --version > /dev/null
+}
+
+# Prints what became of the copy of config/nvim/languages.lua that
+# setup-04-lazyvim.sh has made: "current", "old" for an earlier version that
+# nobody has changed, "changed" or "missing". Unchanged is what Git has in its
+# history as a version of the file. Without that history, as in a shallow
+# clone, an old one counts as changed, and so stays as it is.
+languages_state() {
+    local file="${XDG_CONFIG_HOME:-$HOME/.config}/nvim/lua/plugins/languages.lua" version versions
+    if [ ! -e "$file" ]; then
+        echo missing
+    elif cmp -s "$SETUP_DIR/config/nvim/languages.lua" "$file"; then
+        echo current
+    elif version="$(git hash-object --no-filters -- "$file" 2> /dev/null)" &&
+        versions="$(git -C "$SETUP_DIR" rev-list --all --objects -- config/nvim/languages.lua 2> /dev/null)" &&
+        grep -q "^$version " <<< "$versions"; then
+        echo old
+    else
+        echo changed
+    fi
 }
 
 # Prints the version of the installed Neovim, or nothing.

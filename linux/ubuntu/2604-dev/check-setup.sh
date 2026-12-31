@@ -269,7 +269,13 @@ else
     note "EDITOR is \"$(state editor)\", not nvim"
 fi
 COMPLETIONS=""
-for name in yq uv uvx ruff herdr; do
+COMPLETIONS_WANTED=(yq uv uvx ruff herdr codex dotnet tree-sitter)
+for name in dive sqlcmd; do
+    if listed "$name" "${GITHUB_TOOLS[@]}"; then
+        COMPLETIONS_WANTED+=("$name")
+    fi
+done
+for name in "${COMPLETIONS_WANTED[@]}"; do
     [ -s "$ZSH_COMPLETIONS/_$name" ] || COMPLETIONS+=" $name"
 done
 if [ -z "$COMPLETIONS" ]; then
@@ -478,13 +484,13 @@ else
     SQLFLUFF_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/sqlfluff/.sqlfluff"
     check_file "The configuration of sqlfluff" "$SQLFLUFF_CONFIG" \
         "run: mkdir -p $(printf '%q' "$(dirname "$SQLFLUFF_CONFIG")") && printf '[sqlfluff]\\ndialect = postgres\\n' > $(printf '%q' "$SQLFLUFF_CONFIG")"
-    # Only a note, and nothing replaces the file: a configuration of your own
-    # can have a lazyvim.json too, and changes of your own to this file.
-    if cmp -s "$SETUP_DIR/config/nvim/languages.lua" "$NVIM_CONFIG/lua/plugins/languages.lua"; then
-        ok "The settings for the languages are current"
-    else
-        note "$NVIM_CONFIG/lua/plugins/languages.lua is missing or differs from the repository. To take it over: cp $SETUP_DIR/config/nvim/languages.lua $NVIM_CONFIG/lua/plugins/"
-    fi
+    # Only a note when it differs: a configuration of your own can have a
+    # lazyvim.json too, and changes of your own to this file.
+    case "$(languages_state)" in
+        current) ok "The settings for the languages are current" ;;
+        old) problem "The settings for the languages are not the current version" "update-all" ;;
+        *) note "$NVIM_CONFIG/lua/plugins/languages.lua is missing or has changes of your own, so update-all leaves it alone. To take over the one of the repository: cp $SETUP_DIR/config/nvim/languages.lua $NVIM_CONFIG/lua/plugins/" ;;
+    esac
     # config/nvim/mason-sync.lua writes down what the configuration asks for.
     MASON_BROKEN="$(find "$NVIM_DATA/mason/bin" -xtype l -printf ' %f' 2> /dev/null)"
     if [ ! -s "$NVIM_DATA/mason/wanted-tools" ]; then

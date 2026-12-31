@@ -735,6 +735,7 @@ const data = [
       ]},
       { title: 'Search and view', label: 'rg · fd · bat', rows: [
         ['Search in files', '`rg text`', '$ rg -t py "def main"   # Python files\n$ rg -l TODO            # file names only\n$ rg -uu text           # hidden, ignored too'],
+        ['Search code by its structure', '`ast-grep`', "$ ast-grep -l py -p 'open($A, $B)'     # calls with two arguments\n$ ast-grep -l py -p 'open($A, $B)' -r 'read($B, $A)' -i\n# -r shows the change, -i asks before each one"],
         ['Find files by name', '`fd name`', '$ fd -e ipynb        # by extension\n$ fd -H -t d cache   # directories, hidden too'],
         ['Show a file with highlighting', '`bat file`'],
         ['Render Markdown', '`glow README.md`'],
@@ -1072,6 +1073,7 @@ const data = [
       { title: 'Stash, tags, worktrees', label: 'side work', rows: [
         ['Put changes aside', '`git stash -u`', '# -u includes new files'],
         ['Get them back / list', '`git stash pop` · `list`'],
+        ['List tags, highest version first', '`git tag`'],
         ['Tag and push it', '`git tag -a v1.0 -m "…"`', '$ git push origin v1.0'],
         ['Second checkout next to this one', '`git worktree add ../x branch`'],
         ['List / remove worktrees', '`git worktree list` · `remove ../x`'],
@@ -1083,6 +1085,7 @@ const data = [
       ]},
       { title: 'Per repository', label: 'setup', rows: [
         ['Different email for one repository', '`git config user.email x`'],
+        ['Different name and email for all in a folder', '`includeIf`', '# in ~/.gitconfig, below [user], because the last value counts:\n[includeIf "gitdir:~/work/"]\n    path = ~/.gitconfig-work\n\n# in ~/.gitconfig-work:\n[user]\n    name = Your Name\n    email = you@work.example'],
         ['Where a setting comes from', '`git config --show-origin -l`'],
         ['Turn on the commit hooks', '`pre-commit install`'],
         ['Check all files now', '`pre-commit run --all-files`'],

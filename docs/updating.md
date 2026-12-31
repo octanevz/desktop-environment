@@ -27,6 +27,8 @@ PULL_DOCKER_IMAGES=0 UPDATE_NEOVIM=1 update-all
 
 ### When a Neovim plugin breaks
 
+`./test-languages.sh`, in the folder of the scripts, opens an example file for each language and says which language server, parser or formatter is missing. The plugins themselves can be put back to earlier versions.
+
 Before each update that changes something, `update-all` saves the versions of all plugins. The last five of these files are kept, with date and time in the name. A file holds the versions from **before** the update at that time.
 
 1. List them:
@@ -99,7 +101,7 @@ Log out and in again for the extensions.
 
 When `check-setup` only notes that a configuration file differs, compare it with the one in `config/` and take over by hand what you like.
 
-**`languages.lua` of Neovim** is such a file: it has the settings for the languages, and nothing replaces it, because it may have lines of your own. After a change in the repository, such as the support for CSS:
+**`languages.lua` of Neovim** has the settings for the languages. As long as you have not changed your copy, `update-all` replaces it with the current version and installs the language servers that are new in it. Start Neovim afterwards, which installs the parsers for the colours. A copy you have changed stays as it is, and `update-all` says so at the end. Then:
 
 1. Compare the two, in the folder of the scripts:
 
@@ -107,8 +109,10 @@ When `check-setup` only notes that a configuration file differs, compare it with
    diff ~/.config/nvim/lua/plugins/languages.lua config/nvim/languages.lua
    ```
 
-2. If you have changed nothing yourself, copy the new one with the command `check-setup` prints. Otherwise, take over the new lines by hand. For CSS, these are `cssls` under `servers` and the block for `nvim-treesitter`.
-3. Run `update-all`, which installs the language server, and start Neovim, which installs the parser for the colours.
+2. Take over the new lines by hand, or the whole file with the command `check-setup` prints, which drops your changes.
+3. Run `update-all` again.
+
+To keep your own settings apart from it, put them into another file in `~/.config/nvim/lua/plugins/`. LazyVim reads them all.
 
 **If the setup is from before Bash was dropped:** `update-all` removes the settings for the interactive Bash, which now only runs scripts. The line in `~/.bashrc` does nothing any more and can stay. `sudo apt remove ble.sh` removes the package that is no longer needed.
 

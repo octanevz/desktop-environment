@@ -189,7 +189,17 @@ Open a new terminal and run:
 check-setup
 ```
 
-It lists what does not work yet. After that, make [a second backup](virtual-machine.md#back-up-the-finished-setup), and see [Updating](updating.md) for keeping it all current.
+It lists what does not work yet, and what solves it.
+
+Optionally, try out the updates as well. Right after the setup there is little to update, so this mostly shows that they work on your machine:
+
+```bash
+update-all
+```
+
+It asks a few questions first; no is fine for all of them. At the end it lists every step, and none should be red. [Updating](updating.md) says more, also about keeping it all current later.
+
+Then make [a second backup](virtual-machine.md#back-up-the-finished-setup).
 
 ## Developing in containers
 
@@ -292,7 +302,7 @@ The comments at the top of each script describe in detail what it does and why. 
 |--------|--------------|
 | `setup-00-packages.sh` | System update, packages, locale, Zsh with its tools and aliases, fonts; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
 | `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools |
-| `setup-02-docker-images.sh` | Asks once whether to pull the Docker images (about 3 GB) |
+| `setup-02-docker-images.sh` | Asks once whether to pull the Docker images (about 3 GB), and shows the free space |
 | `setup-03-alacritty.sh` | Builds Alacritty in a container and installs it |
 | `setup-04-lazyvim.sh` | LazyVim with its plugins, language servers, linters, formatters and debuggers |
 | `setup-05-gnome-extensions.sh` | The Caffeine and Tiling Shell extensions with their settings |
@@ -303,4 +313,5 @@ The comments at the top of each script describe in detail what it does and why. 
 | `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, and the sandbox of Claude Code with its rules for Docker; can be repeated at any time |
 | `setup-ssh.sh` | Permissions, passphrases, configuration and test of the SSH keys in `~/.ssh`, and SSH for this clone; can be repeated at any time |
 | `check-setup.sh` | Checks whether everything works; changes no settings |
+| `test-languages.sh` | Opens an example file for each language in Neovim, and says which language server, parser or formatter is missing. Started by hand, for example after an update of the plugins |
 | `update-sys.sh`, `update-all.sh`, `clean-tmp.sh` | See [Updating](updating.md) |

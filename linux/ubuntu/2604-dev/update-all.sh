@@ -26,10 +26,12 @@ set -euo pipefail
 # - Updates Neovim, Alacritty and the Nerd Fonts, if the answer was yes
 # - Updates the tools of GITHUB_TOOLS in lists.sh, such as lazygit, yq and the
 #   tree-sitter CLI
+# - Replaces languages.lua of Neovim with the current version, unless you have
+#   changed it
 # - Updates the LazyVim plugins, and the language servers, linters, formatters
 #   and debuggers Neovim uses
-# - Regenerates the completions of yq, uv, uvx, Ruff and herdr, so they
-#   never lag the version just installed
+# - Regenerates the completions of the tools that print their own, such as uv,
+#   herdr and Codex, so they never lag the version just installed
 # - Pulls the Docker images of setup-02-docker-images.sh, if the answer was yes
 # - Shows the disk space Docker uses
 # - Says whether a reboot is needed and a newer Node.js LTS is out
@@ -67,6 +69,9 @@ export NVIM_APPNAME=nvim
 # break plugins, Alacritty is built for some minutes, and the fonts are over
 # 100 MB. offer in common.sh sets NEWER_<name> to the version that is out, and
 # UPDATE_<name> to the answer.
+if [ -z "${PULL_DOCKER_IMAGES:-}" ]; then
+    say_docker_space
+fi
 ask_once PULL_DOCKER_IMAGES "Update the Docker images too (can be several GB)?"
 offer NEOVIM Neovim "$(neovim_version)" neovim/neovim "a new version can break plugins"
 offer ALACRITTY Alacritty "$(alacritty_version)" alacritty/alacritty "it is built for some minutes"
@@ -248,6 +253,7 @@ update_dotnet() {
     done
 }
 run_step "the .NET SDK" "" update_dotnet
+completion_step dotnet dotnet completions script zsh
 
 # -----------------------------------------------------------------------------
 # Update Codex
@@ -257,6 +263,7 @@ run_step "the .NET SDK" "" update_dotnet
 # drop_npm_codex in common.sh.
 run_step "Codex" "" install_codex
 drop_npm_codex
+completion_step codex codex completion zsh
 
 # -----------------------------------------------------------------------------
 # Update nvm and Node.js
@@ -579,6 +586,12 @@ for tool in "${GITHUB_TOOLS[@]}"; do
     run_step "$tool" "" install_github_tool "$tool"
 done
 completion_step yq yq shell-completion zsh
+completion_step tree-sitter tree-sitter complete --shell zsh
+for tool in dive sqlcmd; do
+    if listed "$tool" "${GITHUB_TOOLS[@]}"; then
+        completion_step "$tool" "$tool" completion zsh
+    fi
+done
 
 # -----------------------------------------------------------------------------
 # Update the LazyVim plugins
@@ -641,10 +654,27 @@ say_if_too_long() {
         echo "Neovim was ended, because it took longer than 45 minutes." >&2
     fi
 }
+# The copy of config/nvim/languages.lua. Before the two others, which install
+# what it asks for. One with changes of your own stays, and one you have
+# deleted does not come back.
+update_languages() {
+    local file="$NVIM_CONFIG/lua/plugins/languages.lua"
+    case "$(languages_state)" in
+        current) log "languages.lua is up to date." ;;
+        old)
+            replace_file "$file" < "$SETUP_DIR/config/nvim/languages.lua"
+            log "Replaced $file with the current version."
+            ;;
+        changed) left_out "languages.lua of Neovim, because you have changed it (docs/updating.md says how to compare it)" ;;
+        missing) left_out "languages.lua of Neovim, because it is not there" ;;
+    esac
+}
+
 # The file setup-04-lazyvim.sh leaves there until all plugins are in.
 if [ -e "$NVIM_CONFIG/.setup-04-unfinished" ]; then
     failed "LazyVim, which is not completely installed - $(setup_command setup-04-lazyvim)"
 elif [ -f "$NVIM_CONFIG/lazyvim.json" ]; then
+    run_step "the settings for the languages of Neovim" "" update_languages
     run_step "the LazyVim plugins" "" update_lazyvim
     run_step "the tools Neovim installs" "" update_nvim_tools
 else

@@ -175,7 +175,7 @@ done < <(optional | sort -u)
 KNOWN="$(code common.sh | sed -n '/^install_github_tool()/,/^}/p')"
 for name in "${GITHUB_TOOLS[@]}"; do
     grep -q "^ *$name) repo=" <<< "$KNOWN" || wrong "install_github_tool does not know $name."
-    grep -qE "install_(github_)?tool $name\$" <<< "$SETUP" || wrong "No setup script installs $name."
+    grep -qE "install_(github_)?tool $name( |\$)" <<< "$SETUP" || wrong "No setup script installs $name."
 done
 # install_tool is not looked at: an optional one may have been removed.
 while read -r name; do

@@ -9,8 +9,9 @@ set -euo pipefail
 # - Enables the LazyVim extras for Python, C#, Rust, TypeScript, React,
 #   Angular, Tailwind, SQL, Solidity, Docker, JSON, YAML, TOML and Markdown,
 #   the debugger, ESLint and Prettier, and the ones LazyVim recommends
-# - Installs config/nvim/languages.lua: csharp-ls for C#, CSS, Rust without its
-#   toolchain on this machine, SQL dialects, and CSV files shown as columns
+# - Installs config/nvim/languages.lua: csharp-ls for C#, HTML, CSS, Rust
+#   without its toolchain on this machine, SQL dialects, and CSV files shown as
+#   columns
 # - Makes PostgreSQL the default SQL dialect of sqlfluff
 # - Sets spelllang to en_us
 # - Sets a longer git timeout and a lower headless concurrency in lazy.nvim,

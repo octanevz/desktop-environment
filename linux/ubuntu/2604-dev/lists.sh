@@ -214,6 +214,7 @@ GITHUB_TOOLS=(
     yq
 
     # Optional. The database browser of Neovim runs sqlcmd for SQL Server.
+    ast-grep
     dive
     hadolint
     lazydocker
@@ -354,6 +355,10 @@ GIT_SETTINGS=(
     # Branches are listed most recently worked on first rather than
     # alphabetically.
     "branch.sort|-committerdate"
+
+    # Tags are listed by version, the highest first: v1.10 comes before v1.9.
+    # A prerelease such as v2.0-rc1 comes before v2.0.
+    "tag.sort|-version:refname"
 
     # Conflict resolutions are recorded and replayed, so the same conflict in a
     # rebased or repeatedly merged branch only has to be solved once. A

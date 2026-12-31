@@ -45,6 +45,7 @@ Passwords and tokens do not belong on the command line. What you type there is k
 | Tool | What for |
 |------|----------|
 | `rg` (`ripgrep`), `fd` (`fd-find`) | Search in files, and for files. Fast, and they respect `.gitignore` |
+| `ast-grep` | Searches and changes code by its structure, such as every call of a function with two arguments. Without its short form `sg`, because Ubuntu has another command with that name |
 | `jq`, `yq` | Read and change JSON and YAML. This is the Go version of `yq`, which most instructions mean |
 | `xh`, `curl`, `wget` | Web requests and downloads |
 | `btop`, `ncdu`, `duf`, `lsof` | Processes, disk use, free space, open files and ports. On a PC also `nvtop` for the graphics card |
@@ -69,7 +70,7 @@ The extras of LazyVim, each with the tools it needs. All of them keep their defa
 
 | Extras | What for |
 |--------|----------|
-| None, only `languages.lua` | CSS and SCSS, with completion and checks. Rules the language server does not know are not marked, because Tailwind has its own, such as `@apply` |
+| None, only `languages.lua` | HTML, CSS and SCSS, with completion and checks. CSS rules the language server does not know are not marked, because Tailwind has its own, such as `@apply` |
 | `lang.python`, `lang.typescript`, `lang.angular`, `lang.tailwind`, `linting.eslint` | Python, TypeScript and React, Angular, Tailwind CSS, ESLint. The last three only in projects that use them |
 | `lang.dotnet`, `lang.rust`, `lang.solidity` | C#, Rust, Solidity. `csharp-ls` takes the place of the language server of the extra, because Claude Code uses it too. Without `rust-analyzer`, only highlighting and the versions in `Cargo.toml` work. A project for Solana is not checked with all features at once, because they exclude each other |
 | `lang.sql` | A database browser and `sqlfluff`, which goes by the `.sqlfluff` of a project or else by PostgreSQL |
@@ -80,6 +81,13 @@ The extras of LazyVim, each with the tools it needs. All of them keep their defa
 | `coding.yanky`, `editor.dial`, `editor.inc-rename` | A history for copied text, counting up dates and versions, renaming with a preview |
 | `editor.snacks_explorer`, `editor.snacks_picker` | Explorer and search. They are the default; naming them keeps it that way |
 | `util.mini-hipatterns` | Shows colour codes in their colour |
+
+For a project with SQL Server, put a file `.sqlfluff` into its folder. Without it, `sqlfluff` reads T-SQL such as `SELECT TOP 5 name` as PostgreSQL and reports mistakes that are none:
+
+```ini
+[sqlfluff]
+dialect = tsql
+```
 
 ## Containers
 
@@ -158,7 +166,7 @@ The plugins of Claude Code are the official ones, except for `codex-debate`. The
 | `rerere.enabled` | A conflict you have solved once is solved the same way again |
 | `merge.conflictstyle` `zdiff3` | A conflict also shows the original text |
 | `diff.algorithm` `histogram`, `diff.colorMoved`, `diff.renames` | More readable diffs; moved and copied code is recognised |
-| `fetch.prune`, `branch.sort` | Deleted remote branches disappear, the newest branches come first |
+| `fetch.prune`, `branch.sort`, `tag.sort` | Deleted remote branches disappear, the newest branches come first, and so does the highest version in `git tag` |
 | `commit.verbose`, `help.autocorrect` `prompt` | Shows the diff while you write the message, asks when a command is mistyped |
 | `init.defaultBranch` `main`, `core.editor` `nvim`, `log.date` `iso`, `column.ui` | Conventions of this setup |
 

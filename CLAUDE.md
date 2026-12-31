@@ -15,6 +15,9 @@ Run these after changing the files they cover:
   It only reads, so it is safe on any machine
 - `common.sh` or `run-setup.sh`: `test-failures.sh` in the same directory. It
   runs in a throwaway container, needs Docker and takes half a minute
+- `languages.lua` or the extras of LazyVim: `test-languages.sh` in the same
+  directory, where Neovim is set up. It opens example files, installs nothing
+  and takes less than a minute
 - Markdown: `markdownlint-cli2 <file>`; the config is `.markdownlint-cli2.yaml`
 
 ## Rules

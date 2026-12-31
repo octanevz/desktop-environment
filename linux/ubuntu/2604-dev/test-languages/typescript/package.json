@@ -1,0 +1,5 @@
+{
+  "name": "example-typescript",
+  "private": true,
+  "type": "module"
+}

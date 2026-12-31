@@ -7,7 +7,7 @@ For AI agents and contributors: what is not obvious from the code. The comments 
 - Setup scripts that turn a fresh Linux into a development workstation, with as little manual work as possible. The machine is a VMware virtual machine without a GPU.
 - **Ubuntu 26.04** is the main system (`linux/ubuntu/2604-dev/`). **Debian 13** stays as a second option with little maintenance; its scripts are older and not formatted yet.
 - **The machine edits and controls, containers build, run and test.** Small tools are fine on it. A toolchain of several gigabytes belongs into an image: no Rust, Solana or Ethereum tools.
-- **Neovim supports all languages in use,** as far as that works without their toolchains: Python, C#, TypeScript, React, Angular, CSS, SQL and T-SQL, Rust, Solidity, and the usual data and config formats.
+- **Neovim supports all languages in use,** as far as that works without their toolchains: Python, C#, TypeScript, React, Angular, HTML, CSS, SQL and T-SQL, Rust, Solidity, and the usual data and config formats.
 - **`update-all` updates everything** the scripts installed, or asks about it.
 - Somebody else can do the same setup with the guides, starting with the virtual machine.
 
@@ -49,7 +49,7 @@ The comments at the top of `common.sh` explain how the scripts handle failures, 
 - `clean-tmp.sh` reads the processes of other users, which root may not do in a container: start it with `--cap-add SYS_PTRACE --cap-add CHECKPOINT_RESTORE`.
 - Questions need a terminal: `script -qec "<command>" <log>` provides one.
 - Without the package `gsettings-desktop-schemas`, `setup-00-packages.sh` fails at the locale, as on a system without GNOME: install it first.
-- Neovim is tested headlessly, `cheatsheet.html` in headless Chrome.
+- Neovim is tested headlessly, its languages with `test-languages.sh` after a first start in a terminal, which installs the parsers. `cheatsheet.html` is tested in headless Chrome.
 - GNOME, reboots, logins and starting Docker need a real virtual machine.
 
 ## Open points
