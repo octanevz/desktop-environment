@@ -70,7 +70,7 @@ export NVIM_APPNAME=nvim
 ask_once PULL_DOCKER_IMAGES "Update the Docker images too (can be several GB)?"
 offer NEOVIM Neovim "$(neovim_version)" neovim/neovim "a new version can break plugins"
 offer ALACRITTY Alacritty "$(alacritty_version)" alacritty/alacritty "it is built for some minutes"
-offer FONTS "the Nerd Fonts" "$(nerd_fonts_version all)" ryanoasis/nerd-fonts "over 100 MB"
+offer FONTS "the Nerd Fonts" "$(nerd_fonts_version)" ryanoasis/nerd-fonts "over 100 MB"
 
 # Without the password, the steps that need it are skipped, see need_root.
 if ! sudo_keepalive; then
@@ -162,7 +162,7 @@ pull_clone() {
 # where it is called from.
 update_system() {
     need_root
-    DEV_WORKSTATION_CALLER=update-all "$SETUP_DIR/update-sys.sh"
+    run_script "$SETUP_DIR/update-sys.sh"
 }
 run_step "the system packages" "update-sys" update_system
 
@@ -178,9 +178,11 @@ run_step "the settings of the shells" "" install_shell_config
 # Update the helper for the logins of Docker
 # -----------------------------------------------------------------------------
 # setup-01-devtools.sh copies it from config/docker.
-if command -v docker > /dev/null 2>&1; then
-    run_step "the helper for the logins of Docker" "" install_docker_helper
-fi
+update_docker_helper() {
+    need docker
+    install_docker_helper
+}
+run_step "the helper for the logins of Docker" "$(setup_command setup-01-devtools --force)" update_docker_helper
 
 # -----------------------------------------------------------------------------
 # Update the tldr pages
@@ -275,7 +277,7 @@ update_node() {
 run_step "nvm and Node.js" "" update_node
 
 # The step may have moved the default, which the npm and npx calls below use.
-load_node || failed "the default Node.js version"
+load_node || failed "the default Node.js version - $(setup_command setup-01-devtools --force)"
 drop_npm_codex last
 
 # -----------------------------------------------------------------------------
@@ -356,23 +358,25 @@ completion_step ruff ruff generate-shell-completion zsh
 # Update csharp-ls
 # -----------------------------------------------------------------------------
 # A .NET global tool, which apt knows nothing about.
-update_csharp_ls() {
-    need dotnet
-    dotnet tool update --global csharp-ls
-}
-run_step "csharp-ls" "" update_csharp_ls
+run_step "csharp-ls" "" install_csharp_ls
 
 # -----------------------------------------------------------------------------
 # Update the extensions of the Azure CLI
 # -----------------------------------------------------------------------------
 # The Azure CLI itself comes from apt. An extension that is missing is
 # installed.
-if command -v az > /dev/null 2>&1; then
-    for extension in "${AZ_EXTENSIONS[@]}"; do
-        run_step "the extension $extension of the Azure CLI" "az extension add --upgrade --name $extension" \
-            install_az_extension "$extension"
-    done
+AZ_RETRY=""
+if ! command -v az > /dev/null 2>&1; then
+    AZ_RETRY="$(setup_command setup-01-devtools --force)"
 fi
+update_az_extension() {
+    need az
+    install_az_extension "$1"
+}
+for extension in "${AZ_EXTENSIONS[@]}"; do
+    run_step "the extension $extension of the Azure CLI" "${AZ_RETRY:-az extension add --upgrade --name $extension}" \
+        update_az_extension "$extension"
+done
 
 # -----------------------------------------------------------------------------
 # Update Claude Code
@@ -502,8 +506,15 @@ update_oh_my_zsh() {
     ZSH="$HOME/.oh-my-zsh" zsh -f "$HOME/.oh-my-zsh/tools/upgrade.sh" -v minimal
 }
 run_step "Oh My Zsh" "" update_oh_my_zsh
+update_zsh_plugin() {
+    if [ -e "$ZSH_CUSTOM_PLUGINS/$1" ] && ! zsh_plugin_installed "$1"; then
+        failed "$1, which is not completely installed - $(setup_command setup-00-packages --force)"
+        return
+    fi
+    pull_clone "$1" "$ZSH_CUSTOM_PLUGINS/$1"
+}
 for plugin in "${ZSH_PLUGINS[@]%%|*}"; do
-    run_step "$plugin" "" pull_clone "$plugin" "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/$plugin"
+    run_step "$plugin" "" update_zsh_plugin "$plugin"
 done
 
 # -----------------------------------------------------------------------------
@@ -511,7 +522,13 @@ done
 # -----------------------------------------------------------------------------
 # setup-06-configs.sh clones the theme repository alacritty.toml imports from
 # and leaves it tracking master.
-run_step "the Alacritty themes" "" pull_clone "The Alacritty themes" "$ALACRITTY_THEME_DIR"
+update_alacritty_themes() {
+    pull_clone "The Alacritty themes" "$ALACRITTY_THEME_DIR"
+    if [ -d "$ALACRITTY_THEME_DIR" ] && [ ! -s "$ALACRITTY_THEME_DIR/$ALACRITTY_THEME" ]; then
+        failed "the theme of Alacritty, because $ALACRITTY_THEME is not in $ALACRITTY_THEME_DIR - $(setup_command setup-06-configs --force)"
+    fi
+}
+run_step "the Alacritty themes" "" update_alacritty_themes
 
 # -----------------------------------------------------------------------------
 # Update Neovim, Alacritty and the Nerd Fonts
@@ -525,8 +542,7 @@ elif [ -n "$NEWER_NEOVIM" ]; then
 fi
 update_alacritty() {
     need_root
-    DEV_WORKSTATION_CALLER=update-all ALACRITTY_VERSION="v$NEWER_ALACRITTY" \
-        "$SETUP_DIR/setup-03-alacritty.sh" --force
+    run_script env ALACRITTY_VERSION="v$NEWER_ALACRITTY" "$SETUP_DIR/setup-03-alacritty.sh" --force
 }
 if [ "$UPDATE_ALACRITTY" = "1" ]; then
     run_step "Alacritty" "" update_alacritty
@@ -535,10 +551,22 @@ elif [ -n "$NEWER_ALACRITTY" ]; then
 fi
 if [ "$UPDATE_FONTS" = "1" ]; then
     step "Update the Nerd Fonts"
-    install_nerd_fonts
+    install_nerd_fonts outdated
 elif [ -n "$NEWER_FONTS" ]; then
     left_out "the Nerd Fonts $NEWER_FONTS"
 fi
+# This script only updates. One that failed above is in the list already.
+for entry in "${NERD_FONTS[@]}"; do
+    IFS='|' read -r _ name _ <<< "$entry"
+    case "$(font_state "$name")" in
+        complete | unknown) ;;
+        *)
+            if [ "$UPDATE_FONTS" != "1" ] || ! font_outdated "$name"; then
+                left_out "the font $name, which is not completely installed - $(setup_command setup-00-packages --force)"
+            fi
+            ;;
+    esac
+done
 
 # -----------------------------------------------------------------------------
 # Update the tools from GitHub releases
@@ -574,12 +602,13 @@ nvim_headless() {
 update_lazyvim() {
     local saved="" status=0 old
     need "$HOME/.local/bin/nvim"
+    mkdir -p "$STATE_DIR/lazyvim"
     if [ -f "$NVIM_CONFIG/lazy-lock.json" ]; then
-        mkdir -p "$STATE_DIR/lazyvim"
         saved="$STATE_DIR/lazyvim/lazy-lock-$(date +%Y%m%d-%H%M%S).json"
         cp "$NVIM_CONFIG/lazy-lock.json" "$saved"
     fi
-    nvim_headless lazy-update.lua > "$TMP_DIR/lazy.log" 2>&1 || status=$?
+    FAILED_BUILDS="$STATE_DIR/lazyvim/failed-builds" \
+        nvim_headless lazy-update.lua > "$TMP_DIR/lazy.log" 2>&1 || status=$?
     if [ -n "$saved" ] && cmp -s "$saved" "$NVIM_CONFIG/lazy-lock.json"; then
         rm -f "$saved"
     elif [ -n "$saved" ]; then
@@ -632,8 +661,7 @@ fi
 # KEEP_GOING=1, so that an image that fails does not keep the others from being
 # updated.
 update_docker_images() {
-    DEV_WORKSTATION_CALLER=update-all KEEP_GOING=1 PULL_DOCKER_IMAGES=1 \
-        "$SETUP_DIR/setup-02-docker-images.sh" --force
+    run_script env KEEP_GOING=1 PULL_DOCKER_IMAGES=1 "$SETUP_DIR/setup-02-docker-images.sh" --force
 }
 if [ "$PULL_DOCKER_IMAGES" = "1" ]; then
     run_step "the Docker images" "" update_docker_images

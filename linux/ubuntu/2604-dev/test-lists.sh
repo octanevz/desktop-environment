@@ -39,7 +39,8 @@ UPDATE="$(code update-*.sh)"
 # -----------------------------------------------------------------------------
 # Two are used in another way: TYPESCRIPT_MAJOR in NPM_PACKAGES, and the tools
 # in GITHUB_TOOLS have a step each, see below. Not in check-setup.sh are the
-# keys, which update-sys needs. HERDR_AGENTS goes through a function.
+# keys, which update-sys needs. APT_SOURCES and HERDR_AGENTS go through a
+# function.
 mapfile -t LISTS < <(sed -n 's/^\([A-Z_]*\)=.*/\1/p' lists.sh)
 for list in "${LISTS[@]}"; do
     case "$list" in
@@ -48,6 +49,7 @@ for list in "${LISTS[@]}"; do
     esac
     case "$list" in
         APT_KEYS) ;;
+        APT_SOURCES) grep -qw missing_sources <<< "$CHECK" || wrong "missing_sources is not used by check-setup.sh." ;;
         HERDR_AGENTS) grep -qw herdr_agents <<< "$CHECK" || wrong "herdr_agents is not used by check-setup.sh." ;;
         *) grep -qw "$list" <<< "$CHECK" || wrong "$list is not used by check-setup.sh." ;;
     esac
@@ -71,6 +73,7 @@ UPDATERS=(
     "GITHUB_TOOLS|install_github_tool"
     "GITHUB_TOOLS|GITHUB_TOOLS"
     "APT_PACKAGES|apt upgrade"
+    "APT_SOURCES|missing_sources"
     "APT_KEYS|renew_apt_keys"
     "NODE_MAJOR|install_node"
     "TYPESCRIPT_MAJOR|TYPESCRIPT_MAJOR"
@@ -126,6 +129,15 @@ done < <(
         sed 's/.* install //; s/[;|&)].*//' | tr -d "\"'" | tr ' ' '\n' |
         grep -E '^[a-z@][a-z0-9@/.+-]*$' | sort -u
 )
+
+# Each package source is written by the setup, and each it writes is on the
+# list.
+for entry in "${APT_SOURCES[@]}"; do
+    grep -qE "^ *write_source ${entry%%|*} " <<< "$SETUP" || wrong "No setup script writes the source of ${entry%%|*}."
+done
+while read -r name; do
+    [[ " ${APT_SOURCES[*]%%|*} " == *" $name "* ]] || wrong "The source of $name is not in APT_SOURCES."
+done < <(sed -n 's/^ *write_source \([a-z][a-z-]*\) .*/\1/p' <<< "$SETUP")
 
 # -----------------------------------------------------------------------------
 # Nothing needs an optional entry

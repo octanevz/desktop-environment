@@ -38,7 +38,7 @@ Passwords and tokens do not belong on the command line. What you type there is k
 | Alacritty | Default terminal, fast and configured in one file | Built from source in a container, because there is no binary for Linux and Ubuntu's version is older. No title bar, which saves space; move it with `Super` and the mouse. Selecting copies. The bell flashes instead of making a sound, the cursor is hollow while another window is active, and changes to [`alacritty.toml`](../linux/ubuntu/2604-dev/config/alacritty/alacritty.toml) apply at once. The theme is Horizon Dark, from a clone of the Alacritty themes, so another one only takes a different name |
 | MesloLGM Nerd Font Mono (`MesloLGMNerdFontMono`) | Font of the terminal | Has the icons that `eza`, Neovim and lazygit show |
 | Nerd Font symbols (`SymbolsNerdFont`), JetBrains Mono (`fonts-jetbrains-mono`) | Fonts for the editors | The symbols add the icons to any other font |
-| herdr | Several terminals in one window, made for AI agents | The only terminal multiplexer here; it reopens the conversations of the agents after a restart. Prefix `Ctrl+Space`, which is free in the shell and in Neovim, movement with `h`, `j`, `k`, `l` as in Vim, a file picker on `Ctrl+F`. It uses the colours of the terminal, puts agents that wait for you first, names them on their borders and makes no sound. See [`config.toml`](../linux/ubuntu/2604-dev/config/herdr/config.toml) |
+| herdr | Several terminals in one window, made for AI agents | The only terminal multiplexer here; it reopens the conversations of the agents after a restart. Prefix `Ctrl+Space`: Zsh sets a mark with it and Neovim selects by syntax, both rarely needed. Pressed twice, the keys go to the program inside. Movement with `h`, `j`, `k`, `l` as in Vim, a file picker on `Ctrl+F`. It uses the colours of the terminal, puts agents that wait for you first, names them on their borders and makes no sound. See [`config.toml`](../linux/ubuntu/2604-dev/config/herdr/config.toml) |
 
 ## Command line tools
 
@@ -60,7 +60,7 @@ Passwords and tokens do not belong on the command line. What you type there is k
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Neovim with LazyVim | Default editor, also for Git | LazyVim defaults plus the extras below; language servers, linters, formatters and debuggers are installed right away, so that nothing is missing without a network. CSV files are shown in columns. Spelling is US English. Git has more time for a slow connection |
+| Neovim with LazyVim | Default editor, also for Git | LazyVim defaults plus the extras below; language servers, linters, formatters and debuggers are installed right away, so that none is missing without a network. The parsers for the highlighting are only downloaded at the first start, so start it once while you have one. CSV files are shown in columns. Spelling is US English. Git has more time for a slow connection |
 | `tree-sitter`, `build-essential` | Compile the grammars for Neovim | Ubuntu's version of `tree-sitter` is too old for that |
 | Visual Studio Code | Editor with a window, for notebooks and Dev Containers | No settings: its own Settings Sync brings them, and the extensions |
 | JetBrains Toolbox | Installs the JetBrains IDEs, and updates them by hand | None |
@@ -141,12 +141,12 @@ The plugins of Claude Code are the official ones, except for `codex-debate`. The
 |------|----------|----------------------|
 | Git | Version control | See the next table |
 | `delta` (`git-delta`) | Shows diffs | Line numbers that link to the file, and `n` and `N` jump between files |
-| `lazygit` | Git in the terminal | Shows diffs with `delta` as well, which it does not take from the Git settings; `Shift` and the key for the vertical bar switches to its own display. See [`config.yml`](../linux/ubuntu/2604-dev/config/lazygit/config.yml) |
+| `lazygit` | Git in the terminal | Shows diffs with `delta` as well, which it does not take from the Git settings; the character `\|` switches to its own display. See [`config.yml`](../linux/ubuntu/2604-dev/config/lazygit/config.yml) |
 | `git-absorb`, `git-lfs` | Put small corrections into the right commit, store large files | LFS is registered, or a clone would have placeholders instead of the files |
 | `pre-commit`, `gitleaks`, `shellcheck`, `shfmt` | Checks before a commit: secrets and shell scripts | Set up per repository |
 | `openssh-client`, `gcr4` | SSH, and the agent of GNOME for its keys | The agent keeps the passphrases in the GNOME keyring, so that you enter each of them once. `setup-ssh.sh` sets up the keys you copy into `~/.ssh`, and tells SSH which one is for GitHub and which for Azure DevOps, which refuses the repository when it is offered the wrong one first. The keys of the two servers come from [GitHub](https://api.github.com/meta) and [Microsoft](https://learn.microsoft.com/en-us/azure/devops/repos/git/use-ssh-keys-to-authenticate) |
 | GitHub CLI, Azure CLI | Work with GitHub and Azure | From their own package sources. The logins are optional |
-| `azure-devops` | Extension of the Azure CLI for pull requests in Azure DevOps (`az repos pr`) | Installed right away, because the Azure CLI would ask at the first command, which an agent cannot answer. It uses the login of `az login`, so no access token is stored, and takes the organization, project and repository from `origin` |
+| `azure-devops` | Extension of the Azure CLI for pull requests in Azure DevOps (`az repos pr`) | Installed right away, because the Azure CLI would ask at the first command, which an agent cannot answer. It uses the login of `az login`, so you need no personal access token; [guest users may need one](https://learn.microsoft.com/en-us/azure/devops/cli/log-in-via-pat). The Azure CLI keeps that login in `~/.azure`, [unencrypted on Linux](https://learn.microsoft.com/en-us/cli/azure/msal-based-azure-cli). The extension takes the organization, project and repository from `origin` |
 | `psql` (`postgresql-client`), `pgcli`, `sqlcmd`, `sqlite3` | PostgreSQL, SQL Server and SQLite | Neovim's database browser uses all but `pgcli` |
 
 | Git setting | Reason |
@@ -172,14 +172,21 @@ The plugins of Claude Code are the official ones, except for `codex-debate`. The
 | `gnome-shell-extensions` | More extensions of GNOME, all of them off until you turn one on |
 | Caffeine (`caffeine`) | Extension that keeps the screen on when you want. It remembers its state after a restart, and has a command to switch it |
 | Tiling Shell (`tilingshell`) | Extension that arranges windows in areas. There are six layouts with narrow gaps; the first, with a wide area in the middle, is selected |
-| Look | Dark style with green accents, a dock at the bottom that hides behind windows and holds the installed programs |
-| Behaviour | `Alt+Tab` switches windows instead of applications. No locking or sleep by itself, since the host does that for a virtual machine. Reminders to take a break are prepared, but off; turn them on in the GNOME settings under Wellbeing. Location, recent files and problem reports are off |
+| Look | Dark style with green accents, a wallpaper of Ubuntu, a dock at the bottom that hides behind windows and holds the installed programs |
+| Behaviour | `Alt+Tab` switches windows instead of applications, and `Ctrl+Super` with the left or right arrow switches workspaces, which leaves `Ctrl+Alt` and the arrows to the JetBrains IDEs. No locking or sleep by itself, since the host does that for a virtual machine. Reminders to take a break are prepared, but off; turn them on in the GNOME settings under Wellbeing. Location, recent files and problem reports are off, and notifications do not show on the lock screen. The night light, if you turn it on, goes by fixed times, since the location is off. A touchpad scrolls with two fingers |
+| Calendar and file dialogs | Weeks start on Monday and have their numbers. Folders come before files |
+| Terminal Ptyxis, which Ubuntu brings | **Its profiles are replaced by a single one** with the colours Horizon, as in Alacritty. |
+| Text editor | Line numbers, an overview map, a line at the right margin, the current line highlighted, the colours Cobalt, four spaces instead of a tab. No spell check and no line wrapping |
+| Calculator | Starts in the advanced mode |
+| Desktop icons | Large and sorted by name; no icons for the home folder, the trash and drives, which the file manager shows |
 | VMware guest tools | Adapt the resolution and share the clipboard. On a PC, `ubuntu-drivers-common` finds the recommended drivers, and they are installed instead |
 | `dconf-cli`, `desktop-file-utils`, `fontconfig`, `mesa-utils` | Load the GNOME settings, register Alacritty as a program and the fonts, show whether graphics are accelerated (`glxinfo -B`) |
 
 ## Where the downloads are checked
 
-Packages from apt are signed, and snaps too. The scripts compare the keys of the additional package sources with known fingerprints. These downloads are checked as well, and not installed if the check fails or is not possible:
+Packages from apt are signed, and snaps too. The scripts compare the keys of the package sources they add with known fingerprints, each time they install or update something. Two programs look after a source and its key themselves, and nobody compares these keys: Chrome, which replaces the source of the setup with its own when it is installed, and Orca, whose package brings one.
+
+These downloads are checked as well, and not installed if the check fails or is not possible:
 
 | What | Check |
 |------|-------|
@@ -190,6 +197,7 @@ Packages from apt are signed, and snaps too. The scripts compare the keys of the
 | Claude Code, Codex, herdr, Node.js | Their installers, or `nvm`, compare a checksum. For Claude Code, nobody compares the signature that Anthropic publishes for its list of checksums |
 | Packages from npm, the `uv` tools | npm and `uv` compare them with the checksum in the registry |
 | The extension of the Azure CLI | The Azure CLI compares it with the SHA-256 in the list of Microsoft |
+| `csharp-ls` | Signature of NuGet, with `dotnet nuget verify`, because `dotnet tool` would install a changed package |
 | Docker images | Docker compares the content with the checksum the registry names |
 
 For the rest, nobody compares anything. It comes over an encrypted connection from its publisher:
@@ -198,6 +206,5 @@ For the rest, nobody compares anything. It comes over an encrypted connection fr
 - what is cloned with Git without a signature: the Zsh plugins, the themes, the LazyVim starter, the Neovim plugins and what they download themselves, such as the program for the Markdown preview;
 - the parsers of Neovim, which are compiled here from their source code;
 - the tools Mason installs in Neovim, except for those from npm and PyPI;
-- `csharp-ls` from NuGet: `dotnet tool` does not check the signature of a package;
 - the agent skills and the plugins of Claude Code, which are text and scripts from GitHub;
 - the tldr pages. Their checksums are published, but the pages are only shown and never run.

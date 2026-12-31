@@ -7,7 +7,7 @@ set -euo pipefail
 # - Downloads Caffeine and Tiling Shell from extensions.gnome.org for exactly
 #   that shell version
 # - Installs them per-user and enables them
-# - Loads their settings from config/dconf with dconf load
+# - Loads their settings from config/dconf
 #
 # Run this AFTER setup-00-packages.sh, which installs curl, python3, dconf-cli
 # and gnome-shell-extension-manager (for managing and configuring the
@@ -20,7 +20,7 @@ set -euo pipefail
 # that is not published for it.
 #
 # The settings for both extensions ARE carried over: they are deployed from
-# config/dconf/*.ini with "dconf load". To capture your own, configure the
+# config/dconf/*.ini. To capture your own, configure the
 # extensions through Extension Manager and re-dump them into the repo:
 #
 #   dconf dump /org/gnome/shell/extensions/caffeine/ \
@@ -28,8 +28,8 @@ set -euo pipefail
 #   dconf dump /org/gnome/shell/extensions/tilingshell/ \
 #       > config/dconf/tiling-shell.ini
 #
-# Whatever is currently in dconf is dumped to a backup before anything is
-# written, so a load never loses settings that were never dumped.
+# Each key that changes is noted before, with its old value, in a file of
+# commands that puts it back, see set_dconf in common.sh.
 #
 # The script stops at the first thing that fails: an extension that has no
 # release for this shell, or a setting dconf rejects. The next plain run
@@ -46,16 +46,8 @@ EGO_URL="https://extensions.gnome.org"
 # application directories.
 EXTENSIONS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions"
 
-TIMESTAMP="$(date +%Y%m%d%H%M%S)"
-
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
-
-# The dumps to load, next to this script; the backups go under the state
-# directory common.sh keeps the completion markers in, like the ones
-# setup-06-configs.sh takes.
-DCONF_DIR="$SETUP_DIR/config/dconf"
-DCONF_BACKUP_DIR="$STATE_DIR/gnome-extension-settings"
 
 # Already-installed extensions are skipped. --force (or FORCE=1), parsed by
 # setup_begin, re-downloads and reinstalls them, which also picks up a newer
@@ -92,13 +84,10 @@ fi
 
 need_desktop
 
-# Extension Manager comes from setup-00-packages.sh; it is not needed to
-# install the extensions, only to configure them afterwards, so this is a
-# warning.
-if ! command -v gnome-extensions-app > /dev/null 2>&1 &&
-    ! command -v extension-manager > /dev/null 2>&1; then
-    log "Warning: Extension Manager was not found."
-    log "setup-00-packages.sh installs gnome-shell-extension-manager for it."
+# Extension Manager, for configuring the extensions afterwards. Its command has
+# had two names.
+if ! is_there gnome-extensions-app; then
+    need_from setup-00-packages extension-manager
 fi
 
 # -----------------------------------------------------------------------------
@@ -131,7 +120,9 @@ setup_invalidate
 install_extension() {
     local uuid="$1"
     METADATA="$EXTENSIONS_DIR/$uuid/metadata.json"
-    if [ -f "$METADATA" ] && [ "$FORCE" != "1" ] &&
+    # What the shell loads. Without it, the installation is not complete.
+    CODE="$EXTENSIONS_DIR/$uuid/extension.js"
+    if [ -f "$METADATA" ] && [ -s "$CODE" ] && [ "$FORCE" != "1" ] &&
         python3 -c '
 import json, sys
 metadata = json.load(open(sys.argv[1]))
@@ -170,7 +161,7 @@ if release:
     download "$EGO_URL/download-extension/$uuid.shell-extension.zip?version_tag=$VERSION_TAG" "$ZIP"
 
     gnome-extensions install --force "$ZIP"
-    need "$METADATA"
+    need "$METADATA" "$CODE"
 
     log "Installed $uuid version $EXTENSION_VERSION."
 }
@@ -189,8 +180,6 @@ done
 # it next starts. The UUIDs are appended to whatever is already enabled and
 # dropped from disabled-extensions, which takes precedence over it.
 #
-# The write goes through dconf rather than gsettings set because gsettings
-# exits 0 even when it could not reach dconf (see setup-00-packages.sh).
 enable_extensions() {
     log "Enabling the extensions..."
     for key in enabled-extensions disabled-extensions; do
@@ -216,9 +205,7 @@ if new != items:
         if [ -z "$WANTED" ]; then
             log "$key is already up to date."
         else
-            dconf write "/org/gnome/shell/$key" "$WANTED" ||
-                failed "the key /org/gnome/shell/$key"
-            log "Updated $key: ${WANTED#@as }"
+            set_dconf "/org/gnome/shell/$key" "$WANTED"
         fi
     done
 }
@@ -227,54 +214,21 @@ attempt "enabling the extensions" enable_extensions
 # -----------------------------------------------------------------------------
 # Load the extension settings
 # -----------------------------------------------------------------------------
-# "dconf load" writes a whole subtree at once: it sets every key the dump names
-# and leaves anything else under that path alone. A load overwrites changes
-# made through Extension Manager since the dump was taken, so the current
-# settings are saved first whenever they differ from the dump - which, for
-# Tiling Shell, is usually: it rewrites some of the dumped keys itself
-# (selected-layouts, last-version-name-installed), so expect a backup and a
-# reload on most re-runs, not a no-op.
+# Only the keys that are in the files; anything else under that path stays. This
+# overwrites changes made through Extension Manager since the files were
+# written. Tiling Shell rewrites some of the keys itself (selected-layouts,
+# last-version-name-installed), so expect changes on most runs.
 #
 # This works with or without a running shell - dconf is only a database, and
 # the extensions read it when the shell next starts them.
 #
 # last-version-name-installed in tiling-shell.ini is written by the extension
 # and suppresses its "what's new" screen; it is carried over as dumped.
-load_settings() {
-    local entry="$1"
-    DCONF_PATH="${entry%%|*}"
-    DUMP_NAME="${entry##*|}"
-    DUMP_FILE="$DCONF_DIR/$DUMP_NAME"
-
-    if [ ! -f "$DUMP_FILE" ]; then
-        echo "Missing $DUMP_FILE - is the repo complete?" >&2
-        return 1
-    fi
-
-    CURRENT="$(dconf dump "$DCONF_PATH")"
-    WANTED="$(cat "$DUMP_FILE")"
-
-    if [ "$CURRENT" = "$WANTED" ]; then
-        log "$DCONF_PATH is already up to date."
-        return
-    fi
-
-    # Nothing to back up on a fresh machine, where the subtree is still empty.
-    if [ -n "$CURRENT" ]; then
-        mkdir -p "$DCONF_BACKUP_DIR"
-        BACKUP="$DCONF_BACKUP_DIR/$DUMP_NAME.bak-$TIMESTAMP"
-        printf '%s\n' "$CURRENT" > "$BACKUP"
-        log "Backed up $DCONF_PATH -> $BACKUP"
-    fi
-
-    dconf load "$DCONF_PATH" < "$DUMP_FILE" ||
-        failed "the settings of $DUMP_FILE in $DCONF_PATH"
-    log "Loaded $DUMP_NAME into $DCONF_PATH."
-}
 log "Loading the extension settings..."
 for entry in "${DCONF_SETTINGS[@]}"; do
-    attempt "the settings in ${entry##*|}" load_settings "$entry"
+    attempt "the settings in ${entry##*|}" apply_dconf_file "${entry##*|}" "${entry%%|*}"
 done
+say_dconf_undo
 
 # -----------------------------------------------------------------------------
 # Verify the installation
@@ -282,14 +236,14 @@ done
 log "Verifying the installation..."
 for uuid in "${EXTENSION_UUIDS[@]}"; do
     METADATA="$EXTENSIONS_DIR/$uuid/metadata.json"
-    if [ -f "$METADATA" ]; then
+    if [ -f "$METADATA" ] && [ -s "$EXTENSIONS_DIR/$uuid/extension.js" ]; then
         INSTALLED="$(python3 -c '
 import json, sys
 print(json.load(open(sys.argv[1])).get("version", "unknown"))
 ' "$METADATA")"
         log "$uuid: version $INSTALLED"
     else
-        failed "the extension $uuid, which is not installed"
+        failed "the extension $uuid, which is not completely installed"
     fi
 done
 
@@ -302,8 +256,15 @@ done
 # That is left to setup-06-configs.sh, the next script, which ends by logging
 # out - so the extensions and the desktop settings arrive in one new session.
 step "Log out to load the extensions"
-log "The extensions load at the next login. setup-06-configs.sh, the next"
-log "script, logs out when it is done - run it now and log back in after it."
+# This can be a choice, so it is not changed.
+if [ "$(gsettings get org.gnome.shell disable-user-extensions)" = "true" ]; then
+    log "GNOME has all extensions switched off, so they do not load at the next login"
+    log "either. To switch them on:"
+    log "  gsettings set org.gnome.shell disable-user-extensions false"
+else
+    log "The extensions load at the next login. setup-06-configs.sh, the next"
+    log "script, logs out when it is done - run it now and log back in after it."
+fi
 log ""
 log "After changing anything in Extension Manager, re-dump it into the repo"
 log "so the next machine gets it - see the comment at the top of this script."

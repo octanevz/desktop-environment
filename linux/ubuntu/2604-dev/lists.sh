@@ -37,6 +37,17 @@ TYPESCRIPT_MAJOR=6
 # calls "Language" and "Formats".
 UI_LOCALE="en_US.UTF-8"
 FORMATS_LOCALE="de_DE.UTF-8"
+# What follows FORMATS_LOCALE. The others stay with the language, see
+# setup-00-packages.sh.
+FORMAT_CATEGORIES=(
+    LC_ADDRESS
+    LC_MEASUREMENT
+    LC_MONETARY
+    LC_NUMERIC
+    LC_PAPER
+    LC_TELEPHONE
+    LC_TIME
+)
 
 # setup-00-packages.sh. Some of them are for the other scripts, which install
 # no packages of their own:
@@ -158,10 +169,29 @@ NERD_FONTS=(
     "NerdFontsSymbolsOnly.zip|SymbolsNerdFont|*.ttf"
 )
 
+# The package sources outside of Ubuntu: package|addresses|suite. Without its
+# source, a package stays at its version, and neither apt nor anything else
+# says so. A release upgrade of Ubuntu switches such sources off. The first
+# address is the one the setup writes. <release> stands for the name of the
+# Ubuntu release, such as resolute.
+#
+# Orca brings a source of its own, see install_orca in common.sh.
+APT_SOURCES=(
+    "docker-ce|https://download.docker.com/linux/ubuntu|<release>"
+    "google-chrome-stable|https://dl.google.com/linux/chrome-stable/deb https://dl.google.com/linux/chrome/deb|stable"
+    "code|https://packages.microsoft.com/repos/code|stable"
+    "gh|https://cli.github.com/packages|stable"
+    "azure-cli|https://packages.microsoft.com/repos/azure-cli|<release>"
+)
+
 # The signing keys of the package sources: file in /etc/apt/keyrings|address|
 # fingerprints of the keys the file may hold. A key that is not listed is not
 # installed: either the vendor has a new one, which it will have announced, or
 # somebody else has put it there.
+#
+# To withdraw a key that is no longer to be trusted, remove its fingerprint,
+# not its line: then update-sys names it, and upgrades nothing while a source
+# still uses it. Without the line, nobody would look at the key any more.
 APT_KEYS=(
     "docker.asc|https://download.docker.com/linux/ubuntu/gpg|9DC858229FC7DD38854AE2D88D81803C0EBFCD88"
     "google-chrome.asc|https://dl.google.com/linux/linux_signing_key.pub|EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796"

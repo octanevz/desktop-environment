@@ -798,7 +798,7 @@ const data = [
         ['Sync a directory', '`rsync -avh --progress src/ host:dst/`', '# the slash after src means: its contents\n# add --dry-run to preview, --delete to mirror'],
         ['Download a file', '`curl -fLO url`'],
         ['Call a JSON API', '`curl -s url | jq`'],
-        ['The same, shorter', '`xh`', '$ xh :8000/items              # GET http://localhost:8000/items\n$ xh post :8000/items name=x   # sends {"name": "x"}\n$ xh api.example.com -A bearer -a "$TOKEN"'],
+        ['The same, shorter', '`xh`', '$ xh :8000/items              # GET http://localhost:8000/items\n$ xh post :8000/items name=x   # sends {"name": "x"}\n$ xh https://api.example.com -A bearer -a "$TOKEN"'],
       ]},
       { title: 'Azure', label: 'az', rows: [
         ['Which account and subscription', '`az account show`'],

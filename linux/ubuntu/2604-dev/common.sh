@@ -21,6 +21,8 @@
 #   script, as in the setup scripts, or not, as in the others
 # - attempt, gather, need, failed, left_out and show_results: run the parts of
 #   a script and say what became of them
+# - run_script: starts another of these scripts as a part, and takes over its
+#   list of what became of the parts
 # - need_root and as_root: the same for the password of sudo
 # - listed: whether something is still on its list
 # - need_from and need_desktop: check at the start of a script what it needs
@@ -34,11 +36,21 @@
 # - take_lock and without_lock: keep two runs of these scripts apart
 # - fetch, fetch_text, download, verify_checksum and run_installer: downloads
 # - clone_into: clones a repository, all of it or nothing
+# - check_link: whether a link leads into the folder it should
+# - move_aside: renames something to its backup
 # - replace_file: writes a configuration file in one step
+# - set_dconf, apply_dconf_file, read_dconf_file and say_dconf_undo: change
+#   GNOME settings, and say how to put them back
+# - git_config, git_effective, git_origin, lfs_registered and notebook_rule:
+#   what the settings of Git are
+# - zsh_plugin_installed, missing_alacritty_files and font_state: whether all
+#   of it is there
 # - github_latest: prints the version of a repository's latest release
 # - github_download: downloads a file of a release and checks it
 # - verify_tag: checks the signature of a Git tag
-# - install_apt_key and renew_apt_keys: the keys of the package sources
+# - apt_source, missing_sources and source_advice: the package sources outside
+#   of Ubuntu
+# - install_apt_key, renew_apt_keys and untrusted_apt_keys: the keys of these
 # - install_github_tool: installs or updates one of the command line tools that
 #   come as a single binary from GitHub
 # - write_completion: writes the completions of a tool for Zsh
@@ -46,8 +58,8 @@
 # - load_node and need_node: select the default Node.js, and check that it is
 # - install_docker_helper, install_neovim, install_nerd_fonts, install_codex,
 #   drop_npm_codex, install_nvm, allow_npm_scripts, install_node,
-#   install_uv_release, install_dotnet, install_orca and install_az_extension:
-#   the steps the setup scripts share with update-all.sh
+#   install_uv_release, install_dotnet, install_csharp_ls, install_orca and
+#   install_az_extension: the steps the setup scripts share with update-all.sh
 # - setup_begin: parses the arguments, then stops the script when it has
 #   already completed, which setup_pending tells
 # - setup_invalidate: drops the script's completion marker at the point it
@@ -62,10 +74,9 @@
 # at once; pass --force (or FORCE=1) to run it again, or delete the file. The
 # numbers are the order to run the scripts in, but no script asks for the file
 # of another one: it tests for the programs it uses. Only run-setup.sh does, to
-# know which of its scripts are still to run. The backups of desktop
-# settings - the dconf keys and the dock - live under STATE_DIR too, each kind
-# in its own subdirectory; a file or directory that is replaced is backed up
-# next to itself as <name>.bak-<timestamp>.
+# know which of its scripts are still to run. The commands that put the GNOME
+# settings back live under STATE_DIR too, in gnome-undo; a file or directory
+# that is replaced is backed up next to itself as <name>.bak-<timestamp>.
 #
 # The scripts that are meant to run repeatedly - setup-agents.sh, setup-ssh.sh,
 # update-sys.sh, update-all.sh, clean-tmp.sh and check-setup.sh - source this
@@ -93,6 +104,11 @@ unset choice
 # environment, so that nothing this script starts can pass the lock by mistake.
 CALLER="${DEV_WORKSTATION_CALLER:-}"
 unset DEV_WORKSTATION_CALLER
+
+# The file in which that script wants to have what became of each part, see
+# run_script.
+HAND_OVER="${DEV_WORKSTATION_RESULTS:-}"
+unset DEV_WORKSTATION_RESULTS
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dev-workstation"
 SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -129,6 +145,13 @@ ALACRITTY_CACHE_VOLUME="alacritty-rust-cache"
 # literal path, and Alacritty expands only "~" in it.
 # shellcheck disable=SC2034 # used by the scripts that source this file
 ALACRITTY_THEME_DIR="$HOME/.config/alacritty/themes/alacritty-theme"
+# The one it imports, as a path in that clone.
+# shellcheck disable=SC2034 # used by the scripts that source this file
+ALACRITTY_THEME=themes/horizon_dark.toml
+
+# Where the Zsh plugins go: under Oh My Zsh's custom directory, wherever
+# ZSH_CUSTOM puts that.
+ZSH_CUSTOM_PLUGINS="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins"
 
 # Set by sudo_keepalive and tmp_dir; the trap below reads them.
 SUDO_KEEPALIVE_PID=""
@@ -143,6 +166,8 @@ STAGE=""
 ON_FAILURE=""
 RESULTS=""
 CURRENT_STEP=""
+# Set by show_results.
+SHOWN=0
 # Set by setup_begin and setup_continues.
 RETRY_FORCED=0
 # The option an update or clean script was started with. Without it, the
@@ -205,6 +230,9 @@ common_cleanup() {
         say_stopped || true
     elif [ "$ON_FAILURE" = "stop" ] && [ "$status" -eq 130 ]; then
         printf '\nInterrupted. To continue:\n  %s\n' "$(own_command)" >&2 || true
+    fi
+    if [ -n "$HAND_OVER" ] && [ -n "$RESULTS" ]; then
+        hand_over || true
     fi
     if [ -n "$TMP_DIR" ]; then
         rm -rf "$TMP_DIR"
@@ -350,7 +378,8 @@ offer() {
 # offer_alacritty - the same for setup-03-alacritty.sh, and for run-setup.sh,
 # which asks before its first script starts. A development version is offered
 # the release as well, because that would replace it. No question when
-# ALACRITTY_VERSION is set: that is the choice already.
+# ALACRITTY_VERSION is set: that is the choice already. Otherwise this sets it,
+# unless the answer is no.
 offer_alacritty() {
     local installed latest
     installed="$(alacritty_version)"
@@ -363,6 +392,10 @@ offer_alacritty() {
     fi
     if [ "$installed" != "$latest" ]; then
         ask_once UPDATE_ALACRITTY "Replace Alacritty $installed with $latest (it is built for some minutes)?"
+    fi
+    # The one that was named, even if another comes out before it is built.
+    if [ "${UPDATE_ALACRITTY:-}" != "0" ]; then
+        ALACRITTY_VERSION="v$latest"
     fi
 }
 # Prints the version of the installed Alacritty, or nothing. One that does not
@@ -722,6 +755,7 @@ as_root() {
 # when there are any.
 show_results() {
     local what failures=0
+    SHOWN=1
     step "Result"
     while IFS= read -r what; do
         printf '  \033[32m✓ %s\033[0m\n' "$what"
@@ -735,6 +769,39 @@ show_results() {
     done < <(results failed)
     echo
     [ "$failures" -eq 0 ]
+}
+
+# run_script COMMAND... - for a part that is another script of this folder. What
+# became of its parts goes into the list of this one, instead of a single line
+# for all of them. That line is still written when the parts do not explain the
+# result: the script has ended before its first one, or was interrupted.
+run_script() {
+    local list="$TMP_DIR/handed-over" status=0 kind what
+    rm -f "$list"
+    DEV_WORKSTATION_RESULTS="$list" DEV_WORKSTATION_CALLER="$SETUP_NAME" "$@" || status=$?
+    if [ -e "$list" ]; then
+        while IFS='|' read -r kind what; do
+            case "$kind" in
+                "done" | left) ;;
+                # A setup script names no command, because it prints that.
+                failed) [[ "$what" == *" - "* ]] || what+=" - $(own_command)" ;;
+                *) continue ;;
+            esac
+            printf '%s|%s\n' "$kind" "$what" >> "$RESULTS"
+        done < "$list"
+        if [ "$status" -ne 130 ] && grep -q '^failed|' "$list" && grep -qx 'complete|' "$list"; then
+            return 0
+        fi
+    fi
+    return "$status"
+}
+# The other side of it: "complete" says that the script has come to its end, or
+# has stopped at the part that is listed as failed.
+hand_over() {
+    cp "$RESULTS" "$HAND_OVER"
+    if [ "$SHOWN" = "1" ] || { [ "$ON_FAILURE" = "stop" ] && [ -n "$(results failed)" ]; }; then
+        echo 'complete|' >> "$HAND_OVER"
+    fi
 }
 
 # Prints the command that runs a script again, with the choices this one was
@@ -860,7 +927,7 @@ use_local_docker() {
 
 # For jq: the registries whose login is in Docker's config.json itself.
 # shellcheck disable=SC2034 # used by the scripts that source this
-DOCKER_FILE_LOGINS='[(.auths // {}) | to_entries[] | select((.value.auth // .value.identitytoken // "") != "") | .key] | join(", ")'
+DOCKER_FILE_LOGINS='[(.auths // {}) | to_entries[] | select([.value | .auth, .identitytoken, .registrytoken] | any((. // "") != "")) | .key] | join(", ")'
 
 # -----------------------------------------------------------------------------
 # Downloads
@@ -942,7 +1009,8 @@ run_installer() {
 # the copy, also after a failure and Ctrl+C. After a power cut, one can stay;
 # nothing goes by it.
 
-# clone_into DIRECTORY URL [OPTION...] - clones a repository.
+# clone_into DIRECTORY URL [OPTION...] - clones a repository. With SIGNED_TAG
+# set, to the TAG ACCOUNT... of verify_tag, only if the signature is valid.
 clone_into() (
     dir="$1" url="$2"
     shift 2
@@ -954,15 +1022,181 @@ clone_into() (
     # umask, like a new folder.
     chmod +rwx "$copy"
     git clone "$@" "$url" "$copy"
+    if [ -n "${SIGNED_TAG:-}" ]; then
+        # shellcheck disable=SC2086 # several words
+        verify_tag "$copy" $SIGNED_TAG
+    fi
     mv -T "$copy" "$dir"
 )
 
-# move_aside PATH - keeps something that is replaced, under a new name.
+# move_aside PATH [FOLDER] - keeps something that is replaced, under a new name,
+# next to it or in FOLDER.
 move_aside() {
     local backup
-    backup="$1.bak-$(date +%Y%m%d%H%M%S)"
+    backup="${2:-$(dirname "$1")}/$(basename "$1").bak-$(date +%Y%m%d%H%M%S)"
     mv -T "$1" "$backup"
     log "  Moved $1 -> $backup"
+}
+
+# check_link LINK ROOT NAME - whether a link in ~/.local/bin may be written: it
+# is not there yet, or points to something in ROOT, the installation of NAME.
+# Anything else is a command of the user. It stays, and this fails.
+check_link() {
+    local target
+    if [ ! -e "$1" ] && [ ! -L "$1" ]; then
+        return
+    fi
+    if [ -L "$1" ]; then
+        target="$(readlink -- "$1")"
+        # A relative one goes by the folder it is in. The links on the way are
+        # not followed, so that one to an installation that is gone still fits.
+        [[ "$target" == /* ]] || target="$(readlink -f -- "$(dirname "$1")")/$target"
+        [[ "$(realpath -ms -- "$target")" != "$(realpath -ms -- "$2")/"* ]] || return 0
+    fi
+    echo "$1 is not from the installation of $3, which would replace it." >&2
+    echo "It stays as it is. Move it to another place, and run this again." >&2
+    return 1
+}
+
+# -----------------------------------------------------------------------------
+# The settings of GNOME
+# -----------------------------------------------------------------------------
+# Through dconf, not "gsettings set", which ends with 0 even when it could not
+# write. What a key was before goes into a file of commands that puts it back,
+# "dconf reset" for one that was not set. One file for each run of a script.
+# Their names sort by date: put back from the newest to the oldest, they lead to
+# what was there before the setup.
+DCONF_UNDO="$STATE_DIR/gnome-undo/$(date +%Y%m%d-%H%M%S)-$SETUP_NAME"
+
+# set_dconf KEY VALUE - in the notation of "dconf read". Leaves a key alone that
+# has the value already.
+set_dconf() {
+    local key="$1" value="$2" current undo
+    current="$(dconf read "$key")"
+    if [ "$current" = "$value" ]; then
+        return
+    fi
+    # Before the write, so that no key changes whose old value is not saved.
+    if [ -n "$current" ]; then
+        undo="dconf write $key '${current//\'/\'\\\'\'}'"
+    else
+        undo="dconf reset $key"
+    fi
+    mkdir -p "$(dirname "$DCONF_UNDO")"
+    printf '%s\n' "$undo" >> "$DCONF_UNDO"
+    dconf write "$key" "$value" || failed "the GNOME setting $key"
+    log "  $key: ${current:-<unset>} -> $value"
+}
+
+# read_dconf_file FILE PATH - prints the settings in a file of config/dconf, a
+# line each: the key below PATH, a tab and the value. The files are in the
+# format of "dconf dump PATH", with comments that dconf itself would not take.
+read_dconf_file() {
+    local line path="$2"
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            "" | "#"*) ;;
+            "[/]") path="$2" ;;
+            "["*"]")
+                path="${line#[}"
+                path="$2${path%]}/"
+                ;;
+            *) printf '%s\t%s\n' "$path${line%%=*}" "${line#*=}" ;;
+        esac
+    done < "$SETUP_DIR/config/dconf/$1"
+}
+
+# apply_dconf_file FILE PATH
+apply_dconf_file() {
+    local key value
+    need "$SETUP_DIR/config/dconf/$1"
+    read_dconf_file "$1" "$2" > "$TMP_DIR/dconf"
+    while IFS=$'\t' read -r key value; do
+        set_dconf "$key" "$value"
+    done < "$TMP_DIR/dconf"
+}
+
+# Says how to undo what this run has changed.
+say_dconf_undo() {
+    if [ -e "$DCONF_UNDO" ]; then
+        log "To put the GNOME settings back that this has changed:"
+        log "  sh $(printf '%q' "$DCONF_UNDO")"
+    fi
+}
+
+# -----------------------------------------------------------------------------
+# What a setup script writes and check-setup.sh looks for
+# -----------------------------------------------------------------------------
+# zsh_plugin_installed NAME - by one of the two files Oh My Zsh knows a plugin
+# by.
+zsh_plugin_installed() {
+    [ -s "$ZSH_CUSTOM_PLUGINS/$1/$1.plugin.zsh" ] || [ -s "$ZSH_CUSTOM_PLUGINS/$1/_$1" ]
+}
+
+# missing_alacritty_files - prints what is missing of all that
+# setup-03-alacritty.sh installs, a line each. The terminfo is checked through
+# infocmp, which finds it wherever tic put it.
+missing_alacritty_files() {
+    local file
+    for file in /usr/local/bin/alacritty \
+        /usr/share/pixmaps/Alacritty.svg \
+        /usr/local/share/applications/Alacritty.desktop \
+        /usr/local/share/man/man1/alacritty.1.gz \
+        /usr/local/share/man/man1/alacritty-msg.1.gz \
+        /usr/local/share/man/man5/alacritty.5.gz \
+        /usr/local/share/man/man5/alacritty-bindings.5.gz \
+        /usr/local/share/man/man7/alacritty-escapes.7.gz \
+        "$ZSH_COMPLETIONS/_alacritty"; do
+        [ -s "$file" ] || printf '%s\n' "$file"
+    done
+    infocmp alacritty > /dev/null 2>&1 || echo "the terminfo of alacritty"
+}
+
+# git_config [OPTION...] KEY - reads a setting from the global configuration,
+# with the files that it includes. In /, so that one for a single folder
+# (includeIf) does not count.
+git_config() {
+    git -C / config --global --includes "$@"
+}
+# git_effective KEY - what Git uses outside of a repository.
+git_effective() {
+    git -C / config --get "$1"
+}
+# git_origin KEY - the file that is from.
+git_origin() {
+    git -C / config --show-origin --get "$1" | sed -n '1s/^file:\([^\t]*\)\t.*/\1/p'
+}
+
+# All four keys "git lfs install" writes: one with clean but no smudge or
+# process would leave the checkout side of the filter unset.
+lfs_registered() {
+    local key
+    for key in clean smudge process required; do
+        [ -n "$(git_config --get "filter.lfs.$key" || true)" ] || return 1
+    done
+}
+
+# git_attributes - prints the path of the global attributes file. 1 means that
+# the key is not set. With anything else, Git may use another file.
+git_attributes() {
+    local file
+    file="$(git_config --type=path --get core.attributesFile)" || [ $? -eq 1 ] || return 1
+    printf '%s\n' "${file:-${XDG_CONFIG_HOME:-$HOME/.config}/git/attributes}"
+}
+# notebook_rule - prints what the global attributes say about the diff of
+# notebooks: "ours", "other" for a rule of the user, or "none". The last rule
+# counts. "git check-attr" only works in a repository.
+notebook_rule() {
+    local file rule
+    file="$(git_attributes)" || return 1
+    rule="$(grep -sE '^[[:space:]]*\*\.ipynb[[:space:]](.*[[:space:]])?[-!]?diff(=|[[:space:]]|$)' "$file" | tail -n 1 || true)"
+    if [ -z "$rule" ]; then
+        echo none
+    elif [[ "$rule" =~ [[:space:]]diff=jupyternotebook([[:space:]]|$) ]]; then
+        echo ours
+    else
+        echo other
+    fi
 }
 
 # replace_file [--root] FILE [MODE] - gives a file the content from standard
@@ -994,7 +1228,8 @@ replace_file() (
 # would end the script that asked.
 github_latest() {
     local url
-    url="$(fetch -I -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")"
+    # The callers put this into a condition, where set -e does not count.
+    url="$(fetch -I -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")" || return 1
     if [[ "$url" != */releases/tag/* ]]; then
         echo "Could not find the latest release of $1 (got $url)." >&2
         return 1
@@ -1059,11 +1294,90 @@ verify_tag() {
     log "  The signature of $tag is valid."
 }
 
+# used_sources FORMAT [OPTION...] - prints the FORMAT of each package source
+# that apt uses, whatever file it is in: it is switched on, and its package
+# lists have been read. With --no-release-info, also those whose lists have not
+# been read yet. The fields are those of "apt-get indextargets".
+used_sources() {
+    apt-get indextargets "${@:2}" --format "$1" 'Created-By: Packages' | sort -u
+}
+
+# apt_source PACKAGE - prints the address and the suite the setup writes for a
+# package of APT_SOURCES.
+apt_source() {
+    local entry urls suite
+    for entry in "${APT_SOURCES[@]}"; do
+        if [ "${entry%%|*}" = "$1" ]; then
+            IFS='|' read -r _ urls suite <<< "$entry"
+            printf '%s %s\n' "${urls%% *}" "${suite/<release>/$(release_name)}"
+            return
+        fi
+    done
+    echo "lists.sh has no package source for $1." >&2
+    return 1
+}
+# UBUNTU_CODENAME rather than VERSION_CODENAME, which a derivative of Ubuntu
+# has a name of its own in.
+release_name() (
+    # shellcheck disable=SC1091 # read on the target machine
+    . /etc/os-release
+    printf '%s\n' "${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}"
+)
+
+# missing_sources - prints the packages of APT_SOURCES that are installed, but
+# whose source apt does not use, a line each: the package, and the suite the
+# source needs where that is the name of the Ubuntu release. A version of the
+# package from Ubuntu itself does not count. http and https are the same here.
+missing_sources() {
+    local entry package urls suite wanted url used found
+    # shellcheck disable=SC2016 # apt replaces these
+    used="$(used_sources '$(REPO_URI) $(RELEASE)' --no-release-info | sed -e 's|^http:|https:|' -e 's|/* | |')" || return 1
+    for entry in "${APT_SOURCES[@]}"; do
+        IFS='|' read -r package urls suite <<< "$entry"
+        if [ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2> /dev/null || true)" != "installed" ]; then
+            continue
+        fi
+        wanted="${suite/<release>/$(release_name)}"
+        found=0
+        for url in $urls; do
+            ! grep -qxF -- "$url $wanted" <<< "$used" || found=1
+        done
+        if [ "$found" = "0" ] && [ "$wanted" = "$suite" ]; then
+            printf '%s\n' "$package"
+        elif [ "$found" = "0" ]; then
+            printf '%s %s\n' "$package" "$wanted"
+        fi
+    done
+}
+
+# source_advice SUITE - what to do about such a package on a system the setup
+# is not for, where setup-01-devtools.sh would refuse to run.
+source_advice() {
+    printf '%s' "switch it on in /etc/apt/sources.list.d by hand${1:+, with the suite $1}"
+}
+
+# unknown_fingerprints FILE FINGERPRINTS - prints the keys in a file that are
+# not among the FINGERPRINTS. Fails when there is no key in it.
+unknown_fingerprints() {
+    local prints print
+    rm -rf "$TMP_DIR/gnupg"
+    mkdir -m 700 "$TMP_DIR/gnupg"
+    prints="$(gpg --homedir "$TMP_DIR/gnupg" --batch --show-keys --with-colons "$1" 2> /dev/null |
+        awk -F: '$1 == "pub" { primary = 1 } $1 == "fpr" && primary { print $10; primary = 0 }' || true)"
+    [ -n "$prints" ] || return 1
+    while IFS= read -r print; do
+        [[ " $2 " == *" $print "* ]] || printf '%s\n' "$print"
+    done <<< "$prints"
+}
+
 # Installs the signing key of a package source, or renews it: the name of the
 # file, as in APT_KEYS of lists.sh. It may only hold keys that are listed
 # there. apt takes armored (.asc) and binary (.gpg) keys alike.
+#
+# The key that is installed is looked at first: one whose fingerprint has been
+# taken off the list is no longer to be trusted, and apt would go on using it.
 install_apt_key() {
-    local entry name url wanted key
+    local entry name url wanted unknown installed="/etc/apt/keyrings/$1" files
     for entry in "${APT_KEYS[@]}"; do
         IFS='|' read -r name url wanted <<< "$entry"
         [ "$name" != "$1" ] || break
@@ -1073,38 +1387,73 @@ install_apt_key() {
         return 1
     fi
     need gpg
+    # One without any key in it is replaced below.
+    if [ -e "$installed" ] && unknown="$(unknown_fingerprints "$installed" "$wanted")" && [ -n "$unknown" ]; then
+        echo "The key $installed is no longer trusted: APT_KEYS in lists.sh does not have" >&2
+        echo "  ${unknown//$'\n'/$'\n'  }" >&2
+        echo "apt goes on using it. This removes it, and the package sources that use it:" >&2
+        # Those that are switched off too.
+        files="$(grep -lsF -- "$installed" /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list | paste -sd ' ' || true)"
+        echo "  sudo rm $installed${files:+ $files}" >&2
+        if grep -qsF -- "$installed" /etc/apt/sources.list; then
+            echo "Also remove the lines with it from /etc/apt/sources.list." >&2
+        fi
+        echo "setup-01-devtools.sh --force sets them up again, once lists.sh has the new key" >&2
+        echo "of the vendor." >&2
+        return 1
+    fi
     download "$url" "$TMP_DIR/$name"
-    if cmp -s "$TMP_DIR/$name" "/etc/apt/keyrings/$name"; then
+    if cmp -s "$TMP_DIR/$name" "$installed"; then
         return
     fi
-    rm -rf "$TMP_DIR/gnupg"
-    mkdir -m 700 "$TMP_DIR/gnupg"
-    entry="$(gpg --homedir "$TMP_DIR/gnupg" --batch --show-keys --with-colons "$TMP_DIR/$name" 2> /dev/null |
-        awk -F: '$1 == "pub" { primary = 1 } $1 == "fpr" && primary { print $10; primary = 0 }')"
-    if [ -z "$entry" ]; then
+    if ! unknown="$(unknown_fingerprints "$TMP_DIR/$name" "$wanted")"; then
         echo "$url did not return a key." >&2
         return 1
     fi
-    while IFS= read -r key; do
-        if [[ " $wanted " != *" $key "* ]]; then
-            echo "$name has a key that is not known here, so it was not installed:" >&2
-            echo "  $key" >&2
-            echo "If the vendor has announced it, add it to APT_KEYS in lists.sh." >&2
-            return 1
-        fi
-    done <<< "$entry"
+    if [ -n "$unknown" ]; then
+        echo "$name has a key that is not known here, so it was not installed:" >&2
+        echo "  ${unknown//$'\n'/$'\n'  }" >&2
+        echo "If the vendor has announced it, add it to APT_KEYS in lists.sh." >&2
+        return 1
+    fi
     need_root
-    sudo install -D -o root -g root -m 644 "$TMP_DIR/$name" "/etc/apt/keyrings/$name"
+    sudo install -D -o root -g root -m 644 "$TMP_DIR/$name" "$installed"
     log "  Installed the key $name."
 }
 
-# Renews the keys that are installed. Before an apt update: with an outdated
-# key, that fails for the source, and nothing else would ever replace it.
+# used_apt_keys - prints the files in /etc/apt/keyrings that a source uses.
+used_apt_keys() {
+    # shellcheck disable=SC2016 # apt replaces it
+    used_sources '$(SIGNED_BY)' | tr ',' '\n' | sed -n 's|^/etc/apt/keyrings/||p' | sort -u
+}
+
+# Renews the keys that a source uses, and puts back one that is missing. Before
+# an apt update: with an outdated key, that fails for the source, and nothing
+# else would ever replace it. Chrome's own source has a key that Chrome looks
+# after, so the one from here is left alone then.
 renew_apt_keys() {
     local entry
+    gather "$TMP_DIR/used-keys" "the list of the keys of the package sources" used_apt_keys
     for entry in "${APT_KEYS[@]}"; do
-        if [ -e "/etc/apt/keyrings/${entry%%|*}" ]; then
+        if grep -qxF -- "${entry%%|*}" "$TMP_DIR/used-keys"; then
             attempt "the key ${entry%%|*} of a package source" install_apt_key "${entry%%|*}"
+        fi
+    done
+}
+
+# untrusted_apt_keys - prints the keys of APT_KEYS that a source uses although
+# they are missing, or not the ones of the list. apt keeps the package lists it
+# has read from such a source before, and would install from them. A source of
+# yours with a key of its own is not looked at.
+untrusted_apt_keys() {
+    local entry name used unknown
+    need gpg || return 1
+    used="$(used_apt_keys)" || return 1
+    for entry in "${APT_KEYS[@]}"; do
+        name="${entry%%|*}"
+        if grep -qxF -- "$name" <<< "$used" &&
+            { ! unknown="$(unknown_fingerprints "/etc/apt/keyrings/$name" "${entry##*|}")" || [ -n "$unknown" ]; }; then
+            printf '%s\n' "$name"
         fi
     done
 }
@@ -1116,7 +1465,13 @@ write_completion() {
     local name="$1"
     shift
     if [ ! -e "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]; then
-        # Its installer would take the directory for an installation.
+        # Not written anyway, because the installer of Oh My Zsh would take the
+        # directory for an installation.
+        if [ -e "$STATE_DIR/setup-00-packages.done" ]; then
+            failed "the completion of $name, because Oh My Zsh is missing - $(setup_command setup-00-packages --force)"
+        else
+            left_out "the completion of $name, because Oh My Zsh is not installed yet"
+        fi
         return
     fi
     if "$@" > "$TMP_DIR/completion" && [ -s "$TMP_DIR/completion" ]; then
@@ -1297,16 +1652,22 @@ neovim_version() {
 # in this place, and with a name from mktemp, each interrupted run would leave
 # hundreds of megabytes that nothing removes.
 #
-# With UPDATE_NEOVIM=0, one that works stays as it is.
+# With UPDATE_NEOVIM=0, one that works stays as it is. After a yes, it is the
+# version that offer named, even if another has come out since.
 #
 # It is linked into ~/.local/bin, next to uv, claude, herdr and the rest: one
 # directory to put on PATH for whatever wants these - a shell, a hook, cron, an
 # editor's settings.
 install_neovim() {
-    local latest="" installed archive=nvim-linux-x86_64.tar.gz
+    local latest="" installed archive=nvim-linux-x86_64.tar.gz link="$HOME/.local/bin/nvim"
+    if ! check_link "$link" "$NVIM_PREFIX" Neovim; then
+        failed "Neovim, because $link is another one"
+        return
+    fi
     installed="$(neovim_version)"
     if [ "${UPDATE_NEOVIM:-}" != "0" ] || [ -z "$installed" ]; then
-        latest="$(github_latest neovim/neovim)"
+        latest="${NEWER_NEOVIM:-}"
+        [ -n "$latest" ] || latest="$(github_latest neovim/neovim)"
     fi
     if [ -z "$latest" ]; then
         log "Neovim stays at $installed."
@@ -1332,72 +1693,117 @@ install_neovim() {
         sudo rm -rf "$NVIM_PREFIX.old"
     fi
     mkdir -p "$HOME/.local/bin"
-    ln -sfn "$NVIM_PREFIX/bin/nvim" "$HOME/.local/bin/nvim"
+    ln -sfn "$NVIM_PREFIX/bin/nvim" "$link"
 }
 
-# Installs the fonts of NERD_FONTS in lists.sh, or moves them to the latest
-# release. The release is noted in the directory of each font, because the
-# files do not say it, in .release. That is written last, so a font without it
-# is not complete.
+# Installs the fonts of NERD_FONTS in lists.sh, or moves them to a newer
+# release. In the folder of each font, .files lists the files it has to have,
+# and .release names the release, which the font files do not say. .release is
+# written last, so a font without it is not complete.
 #
-# nerd_fonts_version prints the oldest release of them, 0 when one is not
-# complete, and nothing when one is missing. That is for "all" of them; with
-# "complete", it only looks at those that are.
-#
-# With UPDATE_FONTS=0, the fonts that are complete stay as they are.
+# With UPDATE_FONTS=1, they are moved to the release that offer named, even if
+# another has come out since. Otherwise a font stays at its release, and is
+# only installed again when it is not complete.
 FONTS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
+
+# font_state NAME - prints "complete", "missing", or one of these:
+# - unknown: installed by a version of the setup that wrote no .files
+# - broken: files are missing, or the installation did not finish
+# - foreign: not from the setup, or from an old one that did not finish
+font_state() {
+    local dir="$FONTS_DIR/$1" file
+    if [ ! -d "$dir" ]; then
+        echo missing
+    elif [ ! -s "$dir/.files" ]; then
+        if [ ! -s "$dir/.release" ]; then
+            echo foreign
+        elif [ -n "$(find "$dir" -name '*.ttf' -print -quit)" ]; then
+            echo unknown
+        else
+            echo broken
+        fi
+    else
+        while IFS= read -r file; do
+            if [ ! -s "$dir/$file" ]; then
+                echo broken
+                return
+            fi
+        done < "$dir/.files"
+        [ -s "$dir/.release" ] && echo complete || echo broken
+    fi
+}
+
+# nerd_fonts_version prints the oldest release of the fonts that are there, and
+# nothing when there is none.
 nerd_fonts_version() {
-    local entry dir versions=""
+    local entry dir
     for entry in "${NERD_FONTS[@]}"; do
         IFS='|' read -r _ dir _ <<< "$entry"
-        if [ -s "$FONTS_DIR/$dir/.release" ]; then
-            versions+="$(cat "$FONTS_DIR/$dir/.release")"$'\n'
-        elif [ "$1" = "complete" ]; then
-            continue
-        elif [ -d "$FONTS_DIR/$dir" ]; then
-            versions+=$'0\n'
-        else
-            return
-        fi
-    done
-    sort -V <<< "${versions%$'\n'}" | sed -n 1p
+        cat "$FONTS_DIR/$dir/.release" 2> /dev/null || true
+    done | sort -V | sed -n 1p
 }
+
+# Puts the new font from TMP_DIR into place. It is copied to the file system of
+# the fonts first, outside of their folder, because programs find fonts in all
+# folders in there. The old font is only removed once the new one has taken its
+# place. A subshell, whose trap puts it back otherwise.
+swap_font() (
+    dir="$1"
+    stage="$(mktemp -d "$(dirname "$FONTS_DIR")/.fonts.dev-workstation.XXXXXX")"
+    trap '{ [ ! -d "$stage/old" ] || [ -e "$dir" ] || mv -T "$stage/old" "$dir"; } && rm -rf "$stage"' EXIT
+    trap 'exit 130' INT
+    cp -r "$TMP_DIR/font" "$stage/new"
+    if [ -e "$dir" ]; then
+        mv -T "$dir" "$stage/old"
+    fi
+    mv -T "$stage/new" "$dir"
+)
 install_nerd_font() {
-    local archive="$1" dir="$FONTS_DIR/$2" files="$3" latest
-    if [ "${UPDATE_FONTS:-}" = "0" ] && [ -s "$dir/.release" ]; then
-        log "$2 stays at $(cat "$dir/.release")."
+    local archive="$1" dir="$FONTS_DIR/$2" files="$3" state installed release
+    state="$(font_state "$2")"
+    installed="$(cat "$dir/.release" 2> /dev/null || true)"
+    release="$installed"
+    if [ "${UPDATE_FONTS:-}" = "1" ] || [ -z "$installed" ]; then
+        release="${NEWER_FONTS:-}"
+        [ -n "$release" ] || release="$(github_latest ryanoasis/nerd-fonts)"
+    fi
+    if [ "$state" = "complete" ] && dpkg --compare-versions "$installed" ge "$release"; then
+        log "$2 stays at $installed."
         return
     fi
     need unzip
-    latest="$(github_latest ryanoasis/nerd-fonts)"
-    if [ "$(cat "$dir/.release" 2> /dev/null)" = "$latest" ]; then
-        log "$2 $latest is up to date."
-        return
-    fi
-    log "Installing $2 $latest..."
-    github_download ryanoasis/nerd-fonts "v$latest" "$archive" "$TMP_DIR/$archive"
+    log "Installing $2 $release..."
+    github_download ryanoasis/nerd-fonts "v$release" "$archive" "$TMP_DIR/$archive"
     rm -rf "$TMP_DIR/font"
     unzip -oq "$TMP_DIR/$archive" "$files" -d "$TMP_DIR/font"
+    (cd "$TMP_DIR/font" && find . -type f -printf '%P\n') > "$TMP_DIR/font-files"
+    mv "$TMP_DIR/font-files" "$TMP_DIR/font/.files"
     mkdir -p "$FONTS_DIR"
-    # Another file system than TMP_DIR, so the files are copied one by one. Not
-    # through a folder next to it: programs find the fonts in that one too.
-    rm -f "$dir/.release"
-    rm -rf "$dir"
-    mv "$TMP_DIR/font" "$dir"
-    replace_file "$dir/.release" <<< "$latest"
-    # The archive has over 100 MB, and a reboot skips the cleanup at the end.
-    rm -f "$TMP_DIR/$archive"
-    fc-cache -f "$FONTS_DIR" > /dev/null
-}
-install_nerd_fonts() {
-    local entry archive dir files retry=""
-    # update-all.sh does not offer a font that is missing.
-    if [ "$ON_FAILURE" = "collect" ]; then
-        retry=" - $(setup_command setup-00-packages --force)"
+    if [ "$state" = "foreign" ]; then
+        move_aside "$dir" "$(dirname "$FONTS_DIR")"
     fi
+    swap_font "$dir"
+    # The archive has over 100 MB, and a reboot skips the cleanup at the end.
+    rm -rf "${TMP_DIR:?}/$archive" "$TMP_DIR/font"
+    fc-cache -f "$FONTS_DIR" > /dev/null
+    replace_file "$dir/.release" <<< "$release"
+}
+
+# font_outdated NAME - whether a font is there in an older release than the one
+# offer has found.
+font_outdated() {
+    [ -s "$FONTS_DIR/$1/.release" ] && [ -n "${NEWER_FONTS:-}" ] &&
+        dpkg --compare-versions "$(cat "$FONTS_DIR/$1/.release")" lt "$NEWER_FONTS"
+}
+
+# install_nerd_fonts all|outdated
+install_nerd_fonts() {
+    local entry archive dir files
     for entry in "${NERD_FONTS[@]}"; do
         IFS='|' read -r archive dir files <<< "$entry"
-        attempt "the font $dir$retry" install_nerd_font "$archive" "$dir" "$files"
+        if [ "$1" = "all" ] || font_outdated "$dir"; then
+            attempt "the font $dir" install_nerd_font "$archive" "$dir" "$files"
+        fi
     done
 }
 
@@ -1405,6 +1811,10 @@ install_nerd_fonts() {
 # alone keeps the version that is active in the terminal. Without a default it
 # fails, and need_node then ends every part that uses npm or npx. They must not
 # fall back to the npm of a project.
+#
+# A default can also be the Node.js of the system, with "nvm alias default
+# system". That one is not in a folder of nvm, which unsets NVM_BIN then, and it
+# does not have the global packages either.
 NODE_READY=""
 load_node() {
     NODE_READY=""
@@ -1414,7 +1824,8 @@ load_node() {
     fi
     # shellcheck disable=SC1091 # created by install_nvm
     \. "$NVM_DIR/nvm.sh" --no-use
-    if ! nvm use default > /dev/null 2>&1; then
+    if ! nvm use default > /dev/null 2>&1 || [ -z "${NVM_BIN:-}" ] ||
+        [ ! -x "$NVM_BIN/node" ] || [ ! -x "$NVM_BIN/npm" ] || [ ! -x "$NVM_BIN/npx" ]; then
         echo "nvm has no default Node.js version - setup-01-devtools.sh sets it." >&2
         return 1
     fi
@@ -1425,8 +1836,8 @@ load_node() {
 }
 need_node() {
     if [ -z "$NODE_READY" ]; then
-        echo "The default Node.js version is missing." >&2
-        printf 'the default Node.js version' > "$TMP_DIR/missing"
+        echo "The default Node.js version is missing. setup-01-devtools.sh sets it." >&2
+        printf 'the default Node.js version of setup-01-devtools.sh' > "$TMP_DIR/missing"
         return 1
     fi
 }
@@ -1445,13 +1856,9 @@ need_node() {
 # Without CODEX_NON_INTERACTIVE, it asks in a terminal whether to start Codex.
 install_codex() {
     local root="${CODEX_HOME:-$HOME/.codex}/packages/standalone" link="$HOME/.local/bin/codex"
-    if [ -e "$link" ] || [ -L "$link" ]; then
-        if [ ! -L "$link" ] || [[ "$(realpath -ms -- "$(readlink -- "$link")")" != "$(realpath -ms -- "$root")/"* ]]; then
-            echo "$link is not from the installer of OpenAI, which would replace it." >&2
-            echo "It stays as it is. Move it to another place to install Codex." >&2
-            failed "Codex, because $link is not from its installer"
-            return
-        fi
+    if ! check_link "$link" "$root" Codex; then
+        failed "Codex, because $link is not from its installer"
+        return
     fi
     PATH="$HOME/.local/bin:/usr/bin:/bin" CODEX_NON_INTERACTIVE=1 CODEX_INSTALL_DIR="$HOME/.local/bin" \
         run_installer sh https://chatgpt.com/codex/install.sh
@@ -1517,21 +1924,40 @@ remove_npm_codex() {
 
 # Installs the latest nvm release into NVM_DIR, or moves the one there to it;
 # the caller sources nvm.sh afterwards. This is what nvm's own installer does,
-# a checkout of the tag, but with its signature checked before.
+# a checkout of the tag, but with its signature checked before, and without
+# throwing away what somebody has changed in the folder.
 install_nvm() {
-    local version
+    local version url=https://github.com/nvm-sh/nvm.git changes
     version="$(github_latest nvm-sh/nvm)"
+    need git
+    if [ ! -e "$NVM_DIR" ] || { [ -d "$NVM_DIR" ] && [ -z "$(ls -A "$NVM_DIR")" ]; }; then
+        log "Installing nvm $version..."
+        SIGNED_TAG="v$version ljharb" clone_into "$NVM_DIR" "$url" --quiet \
+            -c advice.detachedHead=false --depth 1 --branch "v$version"
+        return
+    fi
+    if [ ! -e "$NVM_DIR/.git" ] || ! git -C "$NVM_DIR" rev-parse --verify --quiet HEAD > /dev/null; then
+        echo "$NVM_DIR is not a complete clone of nvm, so nothing is installed into it." >&2
+        echo "If an earlier run was cut off there, delete the folder. Otherwise move it to" >&2
+        echo "another place. Then run this again." >&2
+        return 1
+    fi
     if [ -s "$NVM_DIR/nvm.sh" ] && [ "$(git -C "$NVM_DIR" describe --tags --exact-match 2> /dev/null)" = "v$version" ]; then
         log "nvm $version is up to date."
         return
     fi
+    changes="$(git -C "$NVM_DIR" status --porcelain --untracked-files=no)"
+    if [ -n "$changes" ]; then
+        echo "$NVM_DIR has changes, which the new version would replace:" >&2
+        echo "$changes" >&2
+        echo "Undo them with \"git -C $NVM_DIR checkout .\", or save them elsewhere first." >&2
+        return 1
+    fi
     log "Installing nvm $version..."
-    need git
-    git init --quiet "$NVM_DIR"
-    git -C "$NVM_DIR" fetch --quiet --force --depth 1 https://github.com/nvm-sh/nvm.git \
-        "refs/tags/v$version:refs/tags/v$version"
+    git -C "$NVM_DIR" fetch --quiet --force --depth 1 "$url" "refs/tags/v$version:refs/tags/v$version"
     verify_tag "$NVM_DIR" "v$version" ljharb
-    git -C "$NVM_DIR" -c advice.detachedHead=false checkout --quiet --force "refs/tags/v$version"
+    # Git refuses this when a file of the user is in the way.
+    git -C "$NVM_DIR" -c advice.detachedHead=false checkout --quiet --no-overwrite-ignore "refs/tags/v$version"
 }
 
 # Allows OpenCode's install script, in ~/.npmrc. npm 12 - which update-all.sh
@@ -1667,6 +2093,61 @@ dotnet_works() {
     [ -f "$dll" ] && [ "$(DOTNET_ROOT="$1" "$1/dotnet" "$dll" --version 2> /dev/null)" = "$2" ]
 }
 
+# nuget_latest PACKAGE - prints the newest version of a package on nuget.org that
+# is neither a preview nor withdrawn ("not listed"). The index has the versions
+# in ascending order, split into pages. Those of a larger package have to be
+# read one by one.
+nuget_latest() {
+    local index page version="" pages i
+    index="$(fetch_text "https://api.nuget.org/v3/registration5-semver1/$1/index.json")" || return 1
+    pages="$(jq '.items | length' <<< "$index")" || return 1
+    for ((i = pages - 1; i >= 0; i--)); do
+        page="$(jq --argjson i "$i" '.items[$i]' <<< "$index")" || return 1
+        if [ "$(jq 'has("items")' <<< "$page")" != "true" ]; then
+            page="$(fetch_text "$(jq -r '."@id"' <<< "$page")")" || return 1
+        fi
+        version="$(jq -r '[.items[].catalogEntry | select(.listed != false) | .version |
+            select(contains("-") | not)] | last // empty' <<< "$page")" || return 1
+        if [ -n "$version" ]; then
+            printf '%s\n' "$version"
+            return
+        fi
+    done
+    echo "nuget.org names no version of $1." >&2
+    return 1
+}
+
+# Installs the latest csharp-ls, or moves the one there to it. "dotnet tool"
+# would take a package that somebody has changed, so it is downloaded here and
+# its signature checked first. --source has it take the package from that
+# folder and from nowhere else.
+install_csharp_ls() {
+    local version installed dir="$TMP_DIR/nuget"
+    need dotnet jq
+    version="$(nuget_latest csharp-ls)"
+    installed="$(dotnet tool list --global | awk '$1 == "csharp-ls" { print $2 }')"
+    if [ "$installed" = "$version" ] && csharp-ls --version > /dev/null 2>&1; then
+        log "csharp-ls $version is up to date."
+        return
+    fi
+    log "Installing csharp-ls $version (installed: ${installed:-none})..."
+    rm -rf "$dir"
+    mkdir "$dir"
+    download "https://api.nuget.org/v3-flatcontainer/csharp-ls/$version/csharp-ls.$version.nupkg" \
+        "$dir/csharp-ls.$version.nupkg"
+    if ! dotnet nuget verify "$dir/csharp-ls.$version.nupkg"; then
+        echo "csharp-ls $version has no valid signature, so it is not installed." >&2
+        return 1
+    fi
+    if [ "$installed" = "$version" ]; then
+        # There, but it does not start. An update to the same version would
+        # leave it as it is.
+        dotnet tool uninstall --global csharp-ls
+    fi
+    dotnet tool update --global csharp-ls --version "$version" --source "$dir"
+    rm -rf "$dir"
+}
+
 # Installs the newest SDK of the latest .NET release into ~/.dotnet; a version
 # already there and working is a no-op. Which one that is, the address and the
 # checksum are read from Microsoft's index, so a new .NET is picked up without
@@ -1728,8 +2209,11 @@ install_dotnet() {
     rm -rf "$stage"
 }
 
-# Installs the latest Orca ADE release, or upgrades to it. Orca ships as a
-# .deb attached to its GitHub releases, not from an apt repository.
+# Installs the latest Orca ADE release, or upgrades to it, from the .deb of its
+# GitHub releases. Newer versions of that package also set up an apt source,
+# orca-ide.sources, with a key of their own, so that "apt upgrade" updates Orca
+# as well. This stays for the first installation, and for older versions that
+# have no such source.
 #
 # An installed version that is the latest or newer - Orca also updates itself,
 # and has a release-candidate channel - is left alone, which saves a download

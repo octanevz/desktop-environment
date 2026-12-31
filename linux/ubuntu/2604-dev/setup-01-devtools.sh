@@ -88,6 +88,22 @@ update_source() {
         -o APT::Get::List-Cleanup=0
 }
 
+# write_source PACKAGE FILE KEY COMPONENT - writes the source of a package on
+# APT_SOURCES into that file of /etc/apt/sources.list.d. KEY is the name of the
+# file in /etc/apt/keyrings.
+write_source() {
+    local address
+    address="$(apt_source "$1")"
+    replace_file --root "/etc/apt/sources.list.d/$2" << EOF
+Types: deb
+URIs: ${address% *}
+Suites: ${address#* }
+Components: $4
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/$3
+EOF
+}
+
 # For the tools that need nothing but common.sh's install_github_tool. One that
 # has been removed from the list is left out without a word.
 install_tool() {
@@ -113,18 +129,9 @@ install_docker() {
     # Add Docker's official GPG key:
     install_apt_key docker.asc
 
-    # Add the repository to Apt sources. UBUNTU_CODENAME is used rather than
-    # VERSION_CODENAME so the correct suite is picked on Ubuntu derivatives
-    # too. Docker publishes per-Ubuntu-release suites; if the repo does not
-    # carry this release yet, pin the previous LTS codename here.
-    # shellcheck disable=SC1091 # /etc/os-release is read on the target machine
-    replace_file --root /etc/apt/sources.list.d/docker.sources << EOF
-Types: deb
-URIs: https://download.docker.com/linux/ubuntu
-Suites: $(. /etc/os-release && echo "$UBUNTU_CODENAME")
-Components: stable
-Signed-By: /etc/apt/keyrings/docker.asc
-EOF
+    # Docker has a suite for each release of Ubuntu. If it does not have this
+    # one yet, put the name of the previous one into APT_SOURCES of lists.sh.
+    write_source docker-ce docker.sources docker.asc stable
 
     update_source docker.sources
 
@@ -132,7 +139,7 @@ EOF
     sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
     # Post-installation steps: manage Docker as a non-root user
-    sudo groupadd docker || true
+    sudo groupadd -f docker
     sudo usermod -aG docker "$USER"
 }
 attempt "Docker" install_docker
@@ -358,30 +365,31 @@ attempt "hadolint" install_tool hadolint
 # -----------------------------------------------------------------------------
 # Install Google Chrome
 # -----------------------------------------------------------------------------
+# Whether the source is the one that Chrome has written, apt uses it, and its
+# key is one.
+chrome_has_source() {
+    local key=/usr/share/keyrings/google-chrome.gpg missing
+    missing="$(missing_sources)" || return 1
+    ! grep -qx google-chrome-stable <<< "$missing" &&
+        grep -qsxF -- "Signed-By: $key" /etc/apt/sources.list.d/google-chrome.sources &&
+        unknown_fingerprints "$key" "" > /dev/null
+}
 install_chrome() {
     step "Install Google Chrome"
-    # Add Google signing key and repository
-    log "Installing the Google signing key and repository..."
-    install_apt_key google-chrome.asc
-
-    replace_file --root /etc/apt/sources.list.d/google-chrome.sources << EOF
-Types: deb
-URIs: http://dl.google.com/linux/chrome/deb/
-Suites: stable
-Components: main
-Architectures: amd64
-Signed-By: /etc/apt/keyrings/google-chrome.asc
-EOF
-
+    # The package looks after its source itself: when it is installed or
+    # updated, it writes google-chrome.sources, with a key of its own. That is
+    # left alone as long as it works.
+    if chrome_has_source; then
+        log "Chrome looks after its package source itself."
+    else
+        log "Installing the Google signing key and repository..."
+        install_apt_key google-chrome.asc
+        write_source google-chrome-stable google-chrome.sources google-chrome.asc main
+    fi
     update_source google-chrome.sources
 
     log "Installing Google Chrome (stable)..."
     sudo apt install -y google-chrome-stable
-
-    # The package maintains its own apt source from here on: its post-install
-    # script and /etc/cron.daily/google-chrome write google-chrome.sources -
-    # the same file name as above, so there is one entry, not two - and migrate
-    # any legacy google-chrome.list they find. Nothing to clean up.
 
     # Verify installation
     log "Google Chrome installation completed successfully!"
@@ -400,16 +408,7 @@ install_vscode() {
     # Import the Microsoft GPG key
     install_apt_key microsoft.asc
 
-    # Add the VS Code repository to the sources list
-    replace_file --root /etc/apt/sources.list.d/vscode.sources << EOF
-Types: deb
-URIs: https://packages.microsoft.com/repos/code
-Suites: stable
-Components: main
-Architectures: amd64 arm64 armhf
-Signed-By: /etc/apt/keyrings/microsoft.asc
-EOF
-
+    write_source code vscode.sources microsoft.asc main
     update_source vscode.sources
     sudo apt install -y code
 }
@@ -419,9 +418,10 @@ attempt "Visual Studio Code" install_vscode
 # Install Orca ADE
 # -----------------------------------------------------------------------------
 # Installed from the .deb on its GitHub releases by common.sh's install_orca,
-# which update-all.sh calls as well. The app also updates itself from the same
-# releases (Check for Updates / Restart to Update), installing the new .deb
-# with dpkg, so either way the version install_orca compares is the real one.
+# which update-all.sh calls as well. The package also sets up an apt source with
+# a key of its own, and the app updates itself (Check for Updates / Restart to
+# Update). Each of them installs the .deb with dpkg, so the version that
+# install_orca compares is the real one.
 #
 # Dependencies are left to apt (the .deb is installed by path, not with dpkg).
 # Verified against Ubuntu 26.04 (resolute): the package's libgtk-3-0 and
@@ -431,7 +431,12 @@ attempt "Visual Studio Code" install_vscode
 # libayatana-indicator3-7, libxdo3, xdotool, xvfb, xclip - are all present,
 # some from universe, which setup-00-packages.sh enables.
 install_orca_ade() {
+    local link="$HOME/.local/bin/orca-ide"
     step "Install Orca ADE"
+    if ! check_link "$link" /opt/Orca "Orca ADE"; then
+        failed "Orca ADE, because $link is another command"
+        return
+    fi
     install_orca
 
     # The package installs to /opt/Orca and puts its CLI at
@@ -442,7 +447,7 @@ install_orca_ade() {
     # "orca" is the GNOME screen reader package on Debian/Ubuntu and owns
     # /usr/bin/orca, so a bare "orca" symlink would start speech output.
     mkdir -p "$HOME/.local/bin"
-    ln -sfn /opt/Orca/resources/bin/orca-ide "$HOME/.local/bin/orca-ide"
+    ln -sfn /opt/Orca/resources/bin/orca-ide "$link"
     log "Linked orca-ide into ~/.local/bin."
 
     dpkg-query -W -f='Orca ADE ${Version} installed successfully!\n' orca-ide
@@ -461,6 +466,10 @@ install_toolbox() {
     local entry="${XDG_DATA_HOME:-$HOME/.local/share}/applications/jetbrains-toolbox.desktop"
     local release url checksum i
     step "Install JetBrains Toolbox"
+    if ! check_link "$link" "$dir" "JetBrains Toolbox"; then
+        failed "JetBrains Toolbox, because $link is another command"
+        return
+    fi
     if [ -x "$dir/bin/jetbrains-toolbox" ] && [ -L "$link" ]; then
         log "JetBrains Toolbox is already installed."
     else
@@ -470,6 +479,7 @@ install_toolbox() {
         download "$url" "$TMP_DIR/jetbrains-toolbox.tar.gz"
         verify_checksum "$TMP_DIR/jetbrains-toolbox.tar.gz" "$checksum"
         mkdir -p "$dir" "$HOME/.local/bin"
+        # Without it, an interrupted run counts as incomplete.
         rm -f "$link"
         tar -C "$dir" --strip-components=1 -xzf "$TMP_DIR/jetbrains-toolbox.tar.gz"
         rm -f "$TMP_DIR/jetbrains-toolbox.tar.gz"
@@ -509,15 +519,7 @@ install_github_cli() {
     log "Installing the GitHub CLI signing key and repository..."
     install_apt_key githubcli-archive-keyring.gpg
 
-    replace_file --root /etc/apt/sources.list.d/github-cli.sources << EOF
-Types: deb
-URIs: https://cli.github.com/packages
-Suites: stable
-Components: main
-Architectures: amd64
-Signed-By: /etc/apt/keyrings/githubcli-archive-keyring.gpg
-EOF
-
+    write_source gh github-cli.sources githubcli-archive-keyring.gpg main
     update_source github-cli.sources
     sudo apt install -y gh
 
@@ -535,15 +537,7 @@ install_azure_cli() {
     # The key is the one Visual Studio Code's repository is signed with.
     install_apt_key microsoft.asc
 
-    replace_file --root /etc/apt/sources.list.d/azure-cli.sources << EOF
-Types: deb
-URIs: https://packages.microsoft.com/repos/azure-cli/
-Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
-Components: main
-Architectures: amd64
-Signed-By: /etc/apt/keyrings/microsoft.asc
-EOF
-
+    write_source azure-cli azure-cli.sources microsoft.asc main
     update_source azure-cli.sources
     sudo apt install -y azure-cli
 
@@ -735,19 +729,9 @@ install_dotnet_sdk() {
 }
 attempt "the .NET SDK" install_dotnet_sdk
 
-install_csharp_ls() {
-    step "Install csharp-ls"
-    need dotnet
-    # csharp-ls is the server the csharp-lsp Claude Code plugin expects. Global
-    # tools land in ~/.dotnet/tools.
-    if dotnet tool list --global | grep -q '^csharp-ls '; then
-        dotnet tool update --global csharp-ls
-    else
-        dotnet tool install --global csharp-ls
-    fi
-
-    log "csharp-ls installation completed successfully!"
-}
+# csharp-ls is the server the csharp-lsp Claude Code plugin expects. Global tools
+# land in ~/.dotnet/tools. The function is in common.sh, for update-all.sh too.
+step "Install csharp-ls"
 attempt "csharp-ls" install_csharp_ls
 
 # -----------------------------------------------------------------------------

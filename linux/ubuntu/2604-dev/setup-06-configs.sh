@@ -19,9 +19,9 @@ set -euo pipefail
 #
 # Nothing is ever overwritten in place: every file that already exists is
 # kept as <name>.bak-<timestamp> before the new one is written, and the
-# script reports exactly what it backed up. The same goes for the desktop
-# settings: the previous value of every key that changes is saved to a file
-# "dconf load /" can put back.
+# script reports exactly what it backed up. For the desktop settings, it writes
+# a file of commands that puts every key back that it changes, see set_dconf in
+# common.sh.
 #
 # The script stops at the first thing that fails, such as a setting that dconf
 # rejects, or a herdr configuration that herdr rejects. It says what to do, and
@@ -63,12 +63,19 @@ CONFIG_DIR="$SETUP_DIR/config"
 need_from setup-00-packages dconf git
 need_from setup-01-devtools herdr /usr/share/applications/google-chrome.desktop
 need_from setup-03-alacritty /usr/local/share/applications/Alacritty.desktop
-for name in gsettings xdg-mime; do
+for name in gsettings xdg-mime xdg-terminal-exec; do
     if ! is_there "$name"; then
         echo "$name is missing. It is part of Ubuntu Desktop." >&2
         exit 1
     fi
 done
+# On its own, so that a gsettings that fails is noticed.
+SCHEMAS="$(gsettings list-schemas)"
+if ! grep -qx "org.gnome.shell" <<< "$SCHEMAS"; then
+    echo "The settings of GNOME Shell are missing (org.gnome.shell), so the dock cannot" >&2
+    echo "be set. They are part of Ubuntu Desktop, in the package gnome-shell-common." >&2
+    exit 1
+fi
 need_desktop
 
 # -----------------------------------------------------------------------------
@@ -146,6 +153,12 @@ install_alacritty_themes() {
         move_aside "$ALACRITTY_THEME_DIR"
     fi
     if [ -d "$ALACRITTY_THEME_DIR/.git" ]; then
+        # A file that somebody has deleted does not come back with a pull.
+        if [ ! -s "$ALACRITTY_THEME_DIR/$ALACRITTY_THEME" ] &&
+            git -C "$ALACRITTY_THEME_DIR" cat-file -e "HEAD:$ALACRITTY_THEME" 2> /dev/null; then
+            git -C "$ALACRITTY_THEME_DIR" checkout --quiet HEAD -- "$ALACRITTY_THEME"
+            log "  Restored $ALACRITTY_THEME."
+        fi
         THEME_BEFORE="$(git -C "$ALACRITTY_THEME_DIR" rev-parse --short HEAD)"
         git -C "$ALACRITTY_THEME_DIR" pull --ff-only --quiet
         THEME_AFTER="$(git -C "$ALACRITTY_THEME_DIR" rev-parse --short HEAD)"
@@ -163,8 +176,8 @@ install_alacritty_themes() {
 
     # Alacritty skips an import it cannot find without a word on the screen, so
     # a theme that was renamed upstream is pointed out here.
-    if [ ! -f "$ALACRITTY_THEME_DIR/themes/horizon_dark.toml" ]; then
-        failed "the Alacritty theme - horizon_dark is not in $ALACRITTY_THEME_DIR; name another one in config/alacritty/alacritty.toml"
+    if [ ! -s "$ALACRITTY_THEME_DIR/$ALACRITTY_THEME" ]; then
+        failed "the Alacritty theme - $ALACRITTY_THEME is not in $ALACRITTY_THEME_DIR; name another one in config/alacritty/alacritty.toml"
     fi
 }
 attempt "the Alacritty themes" install_alacritty_themes
@@ -185,13 +198,7 @@ attempt "the Alacritty themes" install_alacritty_themes
 set_default_terminal() {
     log "Installing the xdg-terminal-exec terminal list..."
     install_config "$CONFIG_DIR/xdg-terminals.list" "$CONFIG_HOME/xdg-terminals.list"
-
-    if command -v xdg-terminal-exec > /dev/null 2>&1; then
-        log "  Ctrl+Alt+T and \"Open in Terminal\" now open Alacritty."
-    else
-        log "  xdg-terminal-exec is not installed - the list is in place for when"
-        log "  it is."
-    fi
+    log "  Ctrl+Alt+T and \"Open in Terminal\" now open Alacritty."
 }
 attempt "the default terminal" set_default_terminal
 
@@ -201,14 +208,17 @@ attempt "the default terminal" set_default_terminal
 # The logins of GitHub, Azure and the agents open the default browser, which
 # on Ubuntu is Firefox. xdg-mime writes the choice to mimeapps.list, where
 # GNOME Settings keeps it too, and needs no desktop session for it.
-set_default_browser() {
-    step "Make Chrome the default browser"
+other_browser_types() {
     BROWSER_CHANGES=()
     for type in "${BROWSER_TYPES[@]}"; do
         if [ "$(xdg-mime query default "$type")" != "google-chrome.desktop" ]; then
             BROWSER_CHANGES+=("$type")
         fi
     done
+}
+set_default_browser() {
+    step "Make Chrome the default browser"
+    other_browser_types
     if [ ${#BROWSER_CHANGES[@]} -eq 0 ]; then
         log "Chrome is the default browser already."
         return
@@ -219,6 +229,11 @@ set_default_browser() {
     fi
     mkdir -p "$CONFIG_HOME"
     xdg-mime default google-chrome.desktop "${BROWSER_CHANGES[@]}"
+    # It ends with 0 even when it could not write its file.
+    other_browser_types
+    if [ ${#BROWSER_CHANGES[@]} -gt 0 ]; then
+        failed "Chrome as the default browser for ${BROWSER_CHANGES[*]}, see $CONFIG_HOME/mimeapps.list"
+    fi
     log "Links now open in Chrome."
 }
 attempt "the default browser" set_default_browser
@@ -260,87 +275,15 @@ attempt "the lazygit configuration" configure_lazygit
 # -----------------------------------------------------------------------------
 # Apply the GNOME settings
 # -----------------------------------------------------------------------------
-# gnome-settings.ini is in "dconf dump" format: a [section] per dconf path and
-# a key=value line per key. It is applied key by key rather than with one
-# "dconf load /", so that the script can tell which keys actually change,
-# back up exactly those, and leave an up-to-date desktop alone. "dconf read"
-# prints a value in the same GVariant notation the dump uses, so a plain
-# string comparison decides.
-#
-# Comments in the file are the script's own convention; dconf would not
-# accept them in a load, which is another reason the keys are written one at
-# a time. The backup is written without them, in load format, so it can be
-# put back with "dconf load / < <backup>".
-#
-# The first write that dconf rejects ends the script, which names the key.
+# gnome-settings.ini is in the format of "dconf dump /": a [section] for each
+# path and a key=value line for each key. It is applied key by key rather than
+# with one "dconf load /", so that only the keys that change are written, and
+# noted for the way back.
 apply_gnome_settings() {
     step "Configure GNOME"
     need dconf
-    GNOME_SETTINGS="$CONFIG_DIR/dconf/gnome-settings.ini"
-    # Under the state directory common.sh keeps the completion markers in, like
-    # the dock backup below and the one setup-05-gnome-extensions.sh takes.
-    GNOME_SETTINGS_BACKUP="$STATE_DIR/gnome-settings/gnome-settings.ini.bak-$TIMESTAMP"
-
-    if [ ! -f "$GNOME_SETTINGS" ]; then
-        echo "Missing $GNOME_SETTINGS - is the repo complete?" >&2
-        return 1
-    fi
-
     log "Applying the GNOME settings..."
-    DCONF_PATH=""
-    BACKUP_SECTION=""
-    CHANGED=0
-    while IFS= read -r line || [ -n "$line" ]; do
-        case "$line" in
-            "" | "#"*)
-                continue
-                ;;
-            "["*"]")
-                DCONF_PATH="${line#[}"
-                DCONF_PATH="/${DCONF_PATH%]}/"
-                BACKUP_SECTION="$line"
-                continue
-                ;;
-        esac
-
-        key="${line%%=*}"
-        wanted="${line#*=}"
-        current="$(dconf read "$DCONF_PATH$key")"
-
-        if [ "$current" = "$wanted" ]; then
-            continue
-        fi
-
-        # Backed up BEFORE the write, so a backup that cannot be written (set
-        # -e ends the function on it) never leaves a changed key without its
-        # old value. A key that was never set has nothing to put back, and is
-        # not backed up; "dconf reset" is how to unset it again. Should the
-        # write below then fail, the backup carries a value that never changed,
-        # which is harmless - loading it back is a no-op.
-        if [ -n "$current" ]; then
-            mkdir -p "$(dirname "$GNOME_SETTINGS_BACKUP")"
-            if [ -n "$BACKUP_SECTION" ]; then
-                printf '%s\n' "$BACKUP_SECTION" >> "$GNOME_SETTINGS_BACKUP"
-                BACKUP_SECTION=""
-            fi
-            printf '%s=%s\n' "$key" "$current" >> "$GNOME_SETTINGS_BACKUP"
-        fi
-
-        dconf write "$DCONF_PATH$key" "$wanted" ||
-            failed "the GNOME setting $DCONF_PATH$key"
-
-        log "  $DCONF_PATH$key: ${current:-<unset>} -> $wanted"
-        CHANGED=$((CHANGED + 1))
-    done < "$GNOME_SETTINGS"
-
-    if [ "$CHANGED" = "0" ]; then
-        log "  GNOME settings are already up to date."
-    else
-        if [ -f "$GNOME_SETTINGS_BACKUP" ]; then
-            log "  Backed up the previous values -> $GNOME_SETTINGS_BACKUP"
-        fi
-        log "  Changed $CHANGED GNOME settings."
-    fi
+    apply_dconf_file gnome-settings.ini /
 }
 attempt "the GNOME settings" apply_gnome_settings
 
@@ -351,9 +294,8 @@ attempt "the GNOME settings" apply_gnome_settings
 # lists.sh REPLACES the Ubuntu default set (Firefox, Thunderbird, App Center
 # and so on); edit it to taste. Only entries whose .desktop file exists are
 # pinned, so a program that is missing leaves no dead icon behind. JetBrains
-# Toolbox writes its .desktop file on its first launch, not at install, so its
-# icon appears only after a re-run of this script with --force (the completion
-# marker stops a plain re-run).
+# Toolbox writes its .desktop file on its first launch, not at install, which is
+# why setup-01-devtools.sh starts it and waits for the file.
 pin_dock_favorites() {
     # Where .desktop files live: the user's own, then the system directories
     # (/usr/local/share for Alacritty, /usr/share for packages) and the snap
@@ -383,39 +325,24 @@ pin_dock_favorites() {
         fi
     done
 
-    # The previous favourites are saved before they are replaced, like every
-    # other file this script touches, and an unchanged dock is left alone. The
-    # write goes through dconf rather than gsettings set because gsettings
-    # exits 0 even when it could not reach dconf (see setup-00-packages.sh).
+    # What counts is the list in effect, which can be the default of Ubuntu.
     #
-    # The list of schemas is read on its own, so that a gsettings that fails is
-    # noticed. Without GNOME, in a container for tests, there is no dock.
-    SCHEMAS="$(gsettings list-schemas)"
-    if grep -qx "org.gnome.shell" <<< "$SCHEMAS"; then
-        # gsettings get prints an empty list as "@as []" and a populated one
-        # without the type prefix, so the prefix is stripped for the
-        # comparison; the write always carries it, because dconf cannot infer
-        # the type of a bare [].
-        CURRENT_FAVORITES="$(gsettings get org.gnome.shell favorite-apps)"
-        if [ "${CURRENT_FAVORITES#@as }" = "[$FAVORITES]" ]; then
-            log "  Dock is already up to date."
-        else
-            DOCK_BACKUP="$STATE_DIR/gnome-dock/favorite-apps.bak-$TIMESTAMP"
-            mkdir -p "$(dirname "$DOCK_BACKUP")"
-            printf '%s\n' "$CURRENT_FAVORITES" > "$DOCK_BACKUP"
-            log "  Backed up the previous dock -> $DOCK_BACKUP"
-            dconf write /org/gnome/shell/favorite-apps "@as [$FAVORITES]" ||
-                failed "the dock, the key /org/gnome/shell/favorite-apps"
-            log "  Dock: $FAVORITES"
-        fi
+    # gsettings get prints an empty list as "@as []" and a populated one
+    # without the type prefix, so the prefix is stripped for the comparison;
+    # the write always carries it, because dconf cannot infer the type of a
+    # bare [].
+    CURRENT_FAVORITES="$(gsettings get org.gnome.shell favorite-apps)"
+    if [ "${CURRENT_FAVORITES#@as }" = "[$FAVORITES]" ]; then
+        log "  Dock is already up to date."
     else
-        log "  No GNOME Shell schema found - skipping the dock."
+        set_dconf /org/gnome/shell/favorite-apps "@as [$FAVORITES]"
     fi
 }
 attempt "the dock" pin_dock_favorites
 
 log "Alacritty and herdr pick their configuration up on the next start."
 log "The GNOME settings are applied at once; the running desktop picks them up."
+say_dconf_undo
 
 setup_end
 

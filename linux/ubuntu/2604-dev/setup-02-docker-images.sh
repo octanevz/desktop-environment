@@ -47,7 +47,8 @@ DOCKER_IMAGES=(
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
 log_run "$@"
-if [ "${KEEP_GOING:-0}" = "1" ]; then
+# Not for a KEEP_GOING that is set in the terminal for something else.
+if [ "${KEEP_GOING:-0}" = "1" ] && [ "$CALLER" = "update-all" ]; then
     collect_failures
 else
     stop_at_failure

@@ -32,10 +32,11 @@ log_run "$@"
 stop_at_failure
 need_desktop
 
-# Only the fonts that are complete are asked about. The others are installed
-# in any case. On a fresh system there is neither a font nor curl.
+# Only fonts that are there are asked about. Those that are missing or not
+# complete are installed in any case. On a fresh system there is neither a font
+# nor curl.
 if is_there curl; then
-    offer FONTS "the Nerd Fonts" "$(nerd_fonts_version complete)" ryanoasis/nerd-fonts "over 100 MB"
+    offer FONTS "the Nerd Fonts" "$(nerd_fonts_version)" ryanoasis/nerd-fonts "over 100 MB"
 else
     UPDATE_FONTS="${UPDATE_FONTS:-0}"
 fi
@@ -104,16 +105,6 @@ attempt "removing unused packages - sudo apt autoremove" remove_unused_packages
 # on it.
 configure_locale() {
     step "Configure the locale"
-    FORMAT_CATEGORIES=(
-        LC_ADDRESS
-        LC_MEASUREMENT
-        LC_MONETARY
-        LC_NUMERIC
-        LC_PAPER
-        LC_TELEPHONE
-        LC_TIME
-    )
-
     log "Configuring the locale ($UI_LOCALE interface, $FORMATS_LOCALE formats)..."
 
     # Both locales are made available, not just the German one: update-locale
@@ -185,20 +176,20 @@ configure_locale() {
     # only prints a warning), so its status says nothing, whereas dconf write
     # fails properly and says why. Both tools need the session bus to write.
     #
-    # Without GNOME, in a container for tests, there is nothing to set. The
-    # list is read on its own, so that a gsettings that fails is noticed.
+    # The list of schemas is read on its own, so that a gsettings that fails is
+    # noticed. On a desktop they are always there. In a container for tests,
+    # the package gsettings-desktop-schemas has them.
     local schemas=""
-    if command -v gsettings > /dev/null 2>&1; then
-        schemas="$(gsettings list-schemas)"
+    need gsettings
+    schemas="$(gsettings list-schemas)"
+    if ! grep -qx "org.gnome.system.locale" <<< "$schemas"; then
+        echo "The settings of GNOME for the formats are missing (org.gnome.system.locale)." >&2
+        echo "They are part of Ubuntu Desktop, in the package gsettings-desktop-schemas." >&2
+        return 1
     fi
-    if grep -qx "org.gnome.system.locale" <<< "$schemas"; then
-        dconf write /system/locale/region "'$FORMATS_LOCALE'" ||
-            failed "the GNOME formats, the key /system/locale/region"
-        log "  Set the GNOME Formats region to $FORMATS_LOCALE."
-    else
-        log "  No GNOME schemas found - skipping the desktop Formats setting."
-    fi
+    set_dconf /system/locale/region "'$FORMATS_LOCALE'"
 
+    say_dconf_undo
     log "  Log out and back in for the new locale to take effect."
 }
 attempt "the locale" configure_locale
@@ -248,17 +239,9 @@ set_login_shell() {
 }
 attempt "Zsh as the default shell" set_login_shell
 
-# The plugins go under Oh My Zsh's custom directory, resolved through
-# ZSH_CUSTOM the way setup-01-devtools.sh places the completions and
-# update-all.sh looks the plugins up again - the three have to agree, or a
-# machine with ZSH_CUSTOM set would have update-all.sh never find what was
-# cloned here.
-ZSH_CUSTOM_PLUGINS="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins"
-
 clone_zsh_plugin() {
     local name="$1" url="$2" dir="$ZSH_CUSTOM_PLUGINS/$1"
-    # One of the two files Oh My Zsh knows a plugin by.
-    if [ -e "$dir/$name.plugin.zsh" ] || [ -e "$dir/_$name" ]; then
+    if zsh_plugin_installed "$name"; then
         log "$name is already installed. Skipping."
         return
     fi
@@ -336,22 +319,7 @@ configure_atuin() {
     ATUIN_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/atuin"
     if [ ! -s "$ATUIN_CONFIG_DIR/config.toml" ]; then
         mkdir -p "$ATUIN_CONFIG_DIR"
-        replace_file "$ATUIN_CONFIG_DIR/config.toml" << 'EOF'
-# Search below the prompt rather than taking over the screen.
-inline_height = 20
-style = "compact"
-search_mode = "fuzzy"
-
-# Enter runs the selected command; Tab puts it on the prompt to edit first.
-enter_accept = true
-
-# Commands matching these are never written to the history database.
-history_filter = [
-  '(?i)^\s*(curl|xh) .*(token|key|secret|password|authorization)',
-  '(?i)^\s*(export\s+)?(\w+=\S*\s+)*\w*(token|key|secret|password)\w*=\S',
-  '(?i)\s--?(with-)?(token|password|secret|api-key)\b',
-]
-EOF
+        replace_file "$ATUIN_CONFIG_DIR/config.toml" < "$SETUP_DIR/config/atuin/config.toml"
         log "  Wrote $ATUIN_CONFIG_DIR/config.toml."
     else
         log "  $ATUIN_CONFIG_DIR/config.toml already exists. Keeping it."
@@ -421,7 +389,7 @@ attempt "the settings of the shells" install_shell_config "$SETUP_DIR"
 # The font of the terminal, and the icons for programs with another font. Which
 # files, and why, is in lists.sh. update-all.sh offers new releases.
 step "Install Nerd Fonts"
-install_nerd_fonts
+install_nerd_fonts all
 
 # -----------------------------------------------------------------------------
 # Install the fd and bat shims
@@ -447,6 +415,10 @@ link_shim() {
     need "$target"
     log "Linking $target as $name in ~/.local/bin..."
     mkdir -p "$HOME/.local/bin"
+    # A link that leads nowhere would be in the way.
+    if [ -L "$HOME/.local/bin/$name" ]; then
+        rm "$HOME/.local/bin/$name"
+    fi
     ln -s "$(command -v "$target")" "$HOME/.local/bin/$name"
 }
 attempt "the fd command" link_shim fd fdfind

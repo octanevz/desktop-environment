@@ -42,6 +42,8 @@ The Ubuntu setup also changes defaults you may be used to:
 - The interface is English, with **German formats and a German keyboard**. [Before you start](docs/ubuntu.md#before-you-start) shows where to change that.
 - **Zsh** becomes the default shell, **Alacritty** the terminal, **Chrome** the browser and **Neovim** the editor in the terminal.
 - The dock, the look and several shortcuts of GNOME are replaced. The old settings are saved.
+- **The screen no longer locks by itself,** because the host does that for a virtual machine.
+- **Your user joins the group `docker`,** so that Docker works without `sudo`. Every program you start then has a way to the rights of root.
 
 ## Getting started
 
@@ -58,7 +60,7 @@ The Ubuntu setup also changes defaults you may be used to:
 
 ## If something goes wrong
 
-On Ubuntu, run `check-setup`. It lists what does not work and which script solves it. [More help](docs/ubuntu.md#if-something-goes-wrong) is in the guide. Debian has no such command; there, the output of the script that failed says what is wrong.
+On Ubuntu, run `check-setup`, or `~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev/check-setup.sh` as long as that command does not exist yet. It lists what does not work and which script solves it. [More help](docs/ubuntu.md#if-something-goes-wrong) is in the guide. Debian has no such command; there, the output of the script that failed says what is wrong.
 
 ## Development
 

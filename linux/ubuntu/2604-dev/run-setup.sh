@@ -45,9 +45,24 @@ else
 fi
 refuse_other_system
 
+# Exactly one for each number: a copy that somebody keeps next to a changed
+# script would run as well.
 SCRIPTS=()
-for script in "$SETUP_DIR"/setup-0[2-6]-*.sh; do
-    SCRIPTS+=("$script")
+for number in 02 03 04 05 06; do
+    FOUND=()
+    for script in "$SETUP_DIR/setup-$number-"*.sh; do
+        [ ! -e "$script" ] || FOUND+=("$script")
+    done
+    if [ ${#FOUND[@]} -ne 1 ]; then
+        echo "There has to be one script setup-$number-*.sh in $SETUP_DIR, not ${#FOUND[@]}." >&2
+        [ ${#FOUND[@]} -eq 0 ] || printf '  %s\n' "${FOUND[@]}" >&2
+        echo "Nothing was started." >&2
+        exit 1
+    elif [ ! -x "${FOUND[0]}" ]; then
+        echo "${FOUND[0]} is not executable. Nothing was started." >&2
+        exit 1
+    fi
+    SCRIPTS+=("${FOUND[0]}")
 done
 
 # say_rest NUMBER - after the script with this index has not completed. Its
@@ -109,8 +124,8 @@ fi
 take_lock
 if pending 03; then
     offer_alacritty
-    # The answer, for the script.
-    export UPDATE_ALACRITTY="${UPDATE_ALACRITTY:-}"
+    # The answer and the version it is about, for the script.
+    export UPDATE_ALACRITTY="${UPDATE_ALACRITTY:-}" ALACRITTY_VERSION="${ALACRITTY_VERSION:-}"
     sudo_keepalive
 fi
 

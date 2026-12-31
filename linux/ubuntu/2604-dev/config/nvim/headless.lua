@@ -18,6 +18,24 @@ require("lazy.core.config").defaults.install.missing = false
 -- What lazy-install.lua and lazy-update.lua share.
 _G.dev_workstation = {}
 
+-- Has lazy.nvim record that a command has failed. By default it passes the
+-- output of the commands straight on when headless and records nothing.
+-- Without that it does, and still prints the errors, but only for a command
+-- that has printed something. Called once the configuration is loaded.
+function _G.dev_workstation.record_failures()
+  require("lazy.core.config").options.headless.process = false
+  local task = require("lazy.manage.task")
+  local spawn = task.spawn
+  function task:spawn(...)
+    local ok = spawn(self, ...)
+    -- Only for build steps: others may run a command to see whether it fails.
+    if not ok and self.name == "build" and not self:has_errors() then
+      self:error("The build step has failed without a message.")
+    end
+    return ok
+  end
+end
+
 -- Whether the build step of a plugin has failed in the last pass. Those of two
 -- cannot succeed here: mason.nvim is ended before it has its list of packages,
 -- which mason-sync.lua gets afterwards, and copilot.lua needs somebody who

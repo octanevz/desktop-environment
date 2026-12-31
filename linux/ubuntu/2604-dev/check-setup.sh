@@ -224,8 +224,9 @@ else
     problem "Zsh is not the login shell" "run: chsh -s \"\$(command -v zsh)\""
 fi
 for plugin in "${ZSH_PLUGINS[@]%%|*}"; do
-    if [[ " $(state plugins) " == *" $plugin "* ]] &&
-        [ -d "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/$plugin" ]; then
+    if ! zsh_plugin_installed "$plugin"; then
+        problem "$plugin is not completely installed" "setup-00-packages.sh --force"
+    elif [[ " $(state plugins) " == *" $plugin "* ]]; then
         ok "$plugin is enabled"
     else
         problem "$plugin is not enabled" "setup-00-packages.sh --force"
@@ -235,6 +236,27 @@ if [[ "$(state search)" == *atuin* ]]; then
     ok "Ctrl+R opens atuin"
 else
     problem "Ctrl+R does not open atuin" "look in .zshrc for a line that binds it again"
+fi
+# check_file NAME FILE SOLUTION - here and below, a solution that brings back
+# the single file, because the script would replace other settings too.
+check_file() {
+    if [ -s "$2" ]; then
+        ok "$1 is there"
+    else
+        problem "$1 is missing: $2" "$3"
+    fi
+}
+# Its filter keeps some commands with passwords out of the history. When there
+# is no file, atuin writes one with its defaults, which have no such filter, as
+# soon as a shell starts. So that one counts as missing. Yours may differ.
+ATUIN_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/atuin/config.toml"
+if [ ! -s "$ATUIN_CONFIG" ] || [ "$(atuin default-config 2> /dev/null)" = "$(cat "$ATUIN_CONFIG")" ]; then
+    problem "The configuration of atuin with the filter for passwords is missing: $ATUIN_CONFIG" \
+        "run: install -D -m 644 $(printf '%q %q' "$SETUP_DIR/config/atuin/config.toml" "$ATUIN_CONFIG")"
+elif ! grep -qE '^[[:space:]]*history_filter[[:space:]]*=' "$ATUIN_CONFIG"; then
+    note "$ATUIN_CONFIG has no history_filter, so passwords on the command line get into the history"
+else
+    ok "atuin keeps commands with passwords out of the history"
 fi
 if [[ "$(state files)" == *fzf* ]]; then
     ok "Ctrl+T opens fzf"
@@ -266,6 +288,17 @@ installed() {
 }
 check_list "All ${#APT_PACKAGES[@]} packages of setup-00-packages.sh are installed" "Missing packages" \
     "setup-00-packages.sh --force" "$(lines "${APT_PACKAGES[@]}")" "$(installed "${APT_PACKAGES[@]}")"
+if ! SOURCES_MISSING="$(missing_sources 2> /dev/null)"; then
+    problem "apt cannot read its package sources" "sudo apt update says why"
+elif [ -z "$SOURCES_MISSING" ]; then
+    ok "The package sources outside of Ubuntu are in use"
+else
+    while read -r package suite; do
+        SOURCE_SOLUTION="setup-01-devtools.sh --force"
+        supported_system || SOURCE_SOLUTION="$(source_advice "$suite")"
+        problem "The package source of $package is missing or switched off, so it stays at its version" "$SOURCE_SOLUTION"
+    done <<< "$SOURCES_MISSING"
+fi
 check_tools "setup-00-packages.sh --force" \
     git delta git-lfs gitleaks pre-commit shellcheck shfmt \
     bat eza fd fzf jq rg zoxide atuin direnv tldr
@@ -295,6 +328,12 @@ done
 check_tools "setup-01-devtools.sh --force" nbshow
 # By its path: Ubuntu brings an older one along.
 check_tools "setup-03-alacritty.sh --force" /usr/local/bin/alacritty
+ALACRITTY_MISSING="$(missing_alacritty_files | grep -vx /usr/local/bin/alacritty | paste -sd ' ')"
+if [ -z "$ALACRITTY_MISSING" ]; then
+    ok "Alacritty has its desktop entry, manual pages and completions"
+else
+    problem "Missing files of Alacritty: $ALACRITTY_MISSING" "setup-03-alacritty.sh --force"
+fi
 NPM_WANTED="$(lines "${NPM_PACKAGES[@]}" | sed 's/\(.\)@.*/\1/')"
 check_list "All npm packages are installed" "Missing npm packages" "setup-01-devtools.sh --force" \
     "$NPM_WANTED" "$(npm ls -g --depth=0 --json 2> /dev/null | jq -r '.dependencies // {} | keys[]')"
@@ -305,11 +344,24 @@ check_list "All uv tools are installed" "Missing uv tools" "setup-01-devtools.sh
 # Check the language, the fonts and the applications
 # -----------------------------------------------------------------------------
 step "Language, fonts and applications"
+# Only a note, because other formats can be a choice.
 LOCALE_FILE="$(cat /etc/locale.conf /etc/default/locale 2> /dev/null)"
-if grep -qE "^LANG=\"?$UI_LOCALE" <<< "$LOCALE_FILE" && grep -qE "^LC_TIME=\"?$FORMATS_LOCALE" <<< "$LOCALE_FILE"; then
+LOCALE_OTHER=""
+grep -qE "^LANG=\"?$UI_LOCALE" <<< "$LOCALE_FILE" || LOCALE_OTHER+=" LANG"
+for name in "${FORMAT_CATEGORIES[@]}"; do
+    grep -qE "^$name=\"?$FORMATS_LOCALE" <<< "$LOCALE_FILE" || LOCALE_OTHER+=" $name"
+done
+if [ -z "$LOCALE_OTHER" ]; then
     ok "The language is $UI_LOCALE, the formats are $FORMATS_LOCALE"
 else
-    note "The language or formats are not $UI_LOCALE and $FORMATS_LOCALE, see /etc/locale.conf"
+    note "Not $UI_LOCALE for the language or $FORMATS_LOCALE for the formats in /etc/locale.conf:$LOCALE_OTHER"
+fi
+# GNOME has its own setting for the formats, which wins on the desktop.
+GNOME_REGION="$(dconf read /system/locale/region 2> /dev/null)"
+if [ "$GNOME_REGION" = "'$FORMATS_LOCALE'" ]; then
+    ok "GNOME uses the formats $FORMATS_LOCALE"
+else
+    note "GNOME uses the formats ${GNOME_REGION:-of the language}, not $FORMATS_LOCALE. They are in the settings under Region & Language"
 fi
 for name in "$UI_LOCALE" "$FORMATS_LOCALE"; do
     if [ -n "$(LC_ALL="$name" locale charmap 2>&1 > /dev/null)" ]; then
@@ -318,20 +370,21 @@ for name in "$UI_LOCALE" "$FORMATS_LOCALE"; do
 done
 for entry in "${NERD_FONTS[@]}"; do
     IFS='|' read -r _ name _ <<< "$entry"
-    # .release is written last, see install_nerd_font in common.sh.
-    if [ -n "$(find "$FONTS_DIR/$name" -name '*.ttf' -print -quit 2> /dev/null)" ]; then
-        if [ -s "$FONTS_DIR/$name/.release" ]; then
-            ok "The font $name is installed"
-        else
-            problem "The font $name is not completely installed" "setup-00-packages.sh --force"
-        fi
-    else
-        problem "The font $name is missing" "setup-00-packages.sh --force"
-    fi
+    case "$(font_state "$name")" in
+        complete) ok "The font $name is installed" ;;
+        missing) problem "The font $name is missing" "setup-00-packages.sh --force" ;;
+        unknown) note "The font $name is there, but an earlier version of the setup did not note its files. setup-00-packages.sh --force installs it again" ;;
+        *) problem "The font $name is not completely installed" "setup-00-packages.sh --force" ;;
+    esac
 done
-if [ -x "$HOME/.local/share/JetBrains/Toolbox/bin/jetbrains-toolbox" ] &&
+if ! check_link "$HOME/.local/bin/jetbrains-toolbox" "$HOME/.local/share/JetBrains/Toolbox" "JetBrains Toolbox" 2> /dev/null; then
+    problem "$HOME/.local/bin/jetbrains-toolbox is another command" "move it to another place, then setup-01-devtools.sh --force"
+elif [ -x "$HOME/.local/share/JetBrains/Toolbox/bin/jetbrains-toolbox" ] &&
     [ -L "$HOME/.local/bin/jetbrains-toolbox" ]; then
     ok "JetBrains Toolbox is installed"
+    # Toolbox writes it at its first start, which the script takes care of.
+    check_file "The desktop entry of JetBrains Toolbox" \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/applications/jetbrains-toolbox.desktop" "setup-01-devtools.sh --force"
 else
     problem "JetBrains Toolbox is missing" "setup-01-devtools.sh --force"
 fi
@@ -415,9 +468,16 @@ elif [ -e "$NVIM_CONFIG/.setup-04-unfinished" ]; then
 elif [ ! -f "$NVIM_CONFIG/lazyvim.json" ]; then
     note "Neovim has a configuration of your own, which is not checked"
 else
-    check_list "All Neovim plugins are there" "Missing Neovim plugins" "open nvim, or update-all" \
-        "$(jq -r 'keys[]' "$NVIM_LOCK" 2> /dev/null || echo "lazy-lock.json")" \
-        "$(ls "$NVIM_DATA/lazy" 2> /dev/null)"
+    # Without these two, the file cannot be right, and nothing would be missing.
+    if ! jq -e 'has("LazyVim") and has("lazy.nvim")' "$NVIM_LOCK" > /dev/null 2>&1; then
+        problem "The list of the Neovim plugins is missing or incomplete: $NVIM_LOCK" "update-all"
+    else
+        check_list "All Neovim plugins are there" "Missing Neovim plugins" "open nvim, or update-all" \
+            "$(jq -r 'keys[]' "$NVIM_LOCK")" "$(ls "$NVIM_DATA/lazy" 2> /dev/null)"
+    fi
+    SQLFLUFF_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/sqlfluff/.sqlfluff"
+    check_file "The configuration of sqlfluff" "$SQLFLUFF_CONFIG" \
+        "run: mkdir -p $(printf '%q' "$(dirname "$SQLFLUFF_CONFIG")") && printf '[sqlfluff]\\ndialect = postgres\\n' > $(printf '%q' "$SQLFLUFF_CONFIG")"
     # Only a note, and nothing replaces the file: a configuration of your own
     # can have a lazyvim.json too, and changes of your own to this file.
     if cmp -s "$SETUP_DIR/config/nvim/languages.lua" "$NVIM_CONFIG/lua/plugins/languages.lua"; then
@@ -434,6 +494,13 @@ else
     else
         check_list "The language servers and tools are there" "Missing language servers or tools of Neovim" "update-all" \
             "$(cat "$NVIM_DATA/mason/wanted-tools")" "$(ls "$NVIM_DATA/mason/packages" 2> /dev/null)"
+        # An older mason-sync.lua did not write this list.
+        if [ -s "$NVIM_DATA/mason/wanted-links" ]; then
+            check_list "Their commands are there" "Missing commands of language servers or tools of Neovim" "update-all" \
+                "$(cat "$NVIM_DATA/mason/wanted-links")" "$(ls "$NVIM_DATA/mason/bin" 2> /dev/null)"
+        else
+            note "Whether the language servers and tools of Neovim have their commands can only be checked after the next update-all"
+        fi
     fi
 fi
 
@@ -441,9 +508,19 @@ fi
 # Check Git
 # -----------------------------------------------------------------------------
 step "Git"
+# from_include KEY - says which file a setting is from, if that is one that
+# ~/.gitconfig includes.
+from_include() {
+    local file
+    file="$(git_origin "$1")"
+    case "$file" in
+        "" | "$HOME/.gitconfig" | "${XDG_CONFIG_HOME:-$HOME/.config}/git/config") ;;
+        *) printf ' (from %s)' "$file" ;;
+    esac
+}
 for key in user.name user.email; do
-    if [ -n "$(git config --global --get "$key")" ]; then
-        ok "$key is set"
+    if [ -n "$(git_config --get "$key")" ]; then
+        ok "$key is set$(from_include "$key")"
     else
         problem "$key is not set" "setup-07-git.sh --force"
     fi
@@ -451,11 +528,11 @@ done
 GIT_MISSING=""
 GIT_DIFFERENT=()
 for entry in "${GIT_SETTINGS[@]}" "${DELTA_SETTINGS[@]}"; do
-    value="$(git config --global --get "${entry%%|*}")"
+    value="$(git_config --get "${entry%%|*}")"
     if [ -z "$value" ]; then
         GIT_MISSING+=" ${entry%%|*}"
     elif [ "$value" != "${entry#*|}" ]; then
-        GIT_DIFFERENT+=("${entry%%|*} is $value, not ${entry#*|}")
+        GIT_DIFFERENT+=("${entry%%|*} is $value, not ${entry#*|}$(from_include "${entry%%|*}")")
     fi
 done
 if [ -n "$GIT_MISSING" ]; then
@@ -467,9 +544,19 @@ if [ ${#GIT_DIFFERENT[@]} -gt 0 ]; then
     note "These Git settings differ from lists.sh:"
     printf '      %s\n' "${GIT_DIFFERENT[@]}"
 fi
-check "Git LFS is set up" "Git LFS is not set up" "setup-07-git.sh --force" git config --global --get filter.lfs.process
-check "Notebook diffs are set up" "Notebook diffs are not set up" "setup-07-git.sh --force" \
-    git config --global --get diff.jupyternotebook.textconv
+if lfs_registered; then
+    ok "Git LFS is set up"
+else
+    problem "Git LFS is not completely set up" "setup-07-git.sh --force"
+fi
+NOTEBOOK_RULE="$(notebook_rule)"
+if [ "$NOTEBOOK_RULE" = "other" ]; then
+    note "A rule of your own in $(git_attributes) says how to compare notebooks"
+elif [ "$NOTEBOOK_RULE" = "ours" ] && [ -n "$(git_config --get diff.jupyternotebook.textconv)" ]; then
+    ok "Notebook diffs are set up"
+else
+    problem "Notebook diffs are not set up" "setup-07-git.sh --force"
+fi
 
 # -----------------------------------------------------------------------------
 # Check the agents
@@ -486,11 +573,25 @@ fi
 check_optional "setup-01-devtools.sh --force" opencode-ai opencode "${NPM_PACKAGES[@]}"
 # Not started: Orca is an application with a window.
 check_present "setup-01-devtools.sh --force" orca-ide
+PLUGIN_LIST="$(timeout 30 claude plugin list --json 2> /dev/null < /dev/null)"
 check_list "All plugins of Claude Code are installed" "Missing plugins of Claude Code" "setup-agents.sh" \
-    "$(lines "${CLAUDE_PLUGINS[@]}")" "$(timeout 30 claude plugin list --json 2> /dev/null < /dev/null | jq -r '.[].id')"
+    "$(lines "${CLAUDE_PLUGINS[@]}")" "$(jq -r '.[].id' <<< "$PLUGIN_LIST")"
+# plugins_with CONDITION - the plugins of the list to which it applies.
+plugins_with() {
+    jq -r --args "[.[] | select(IN(.id; \$ARGS.positional[])) | select($1) | .id] | unique | join(\", \")" \
+        "${CLAUDE_PLUGINS[@]}" <<< "$PLUGIN_LIST" 2> /dev/null
+}
+PLUGINS_BROKEN="$(plugins_with '((.errors // .error) // []) | length > 0')"
+PLUGINS_OFF="$(plugins_with '.enabled == false')"
+[ -z "$PLUGINS_BROKEN" ] || problem "Claude Code cannot load these plugins: $PLUGINS_BROKEN" "claude plugin list says why"
+[ -z "$PLUGINS_OFF" ] || note "These plugins of Claude Code are switched off: $PLUGINS_OFF"
 check_list "All agent skills are installed" "Missing agent skills" "setup-agents.sh" \
     "$(lines find-skills "${ORCA_SKILLS[@]}")" \
     "$(find -L "$HOME/.agents/skills" -mindepth 2 -maxdepth 2 -name SKILL.md -size +0 -printf '%h\n' 2> /dev/null | sed 's|.*/||')"
+# Claude Code only looks here, where each skill is a link.
+check_list "Claude Code finds the skills" "Skills that Claude Code does not find" "setup-agents.sh" \
+    "$(lines find-skills "${ORCA_SKILLS[@]}")" \
+    "$(find -L "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills" -mindepth 2 -maxdepth 2 -name SKILL.md -size +0 -printf '%h\n' 2> /dev/null | sed 's|.*/||')"
 check_list "The herdr integrations are installed" "Missing herdr integrations" "setup-agents.sh" \
     "$(herdr_agents)" \
     "$(timeout 30 herdr integration status 2> /dev/null < /dev/null | awk -F: '!/: not installed/ { print $1 }')"
@@ -500,6 +601,16 @@ check "The sandboxes can start" "The sandboxes cannot start" "setup-agents.sh sa
 CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
 if [ "$(jq -r '.sandbox.enabled' "$CLAUDE_SETTINGS" 2> /dev/null)" = "true" ]; then
     ok "The sandbox of Claude Code is on"
+    # The sandbox cannot write to one that is missing when Claude Code starts.
+    SANDBOX_MISSING=""
+    while IFS= read -r dir; do
+        [ -d "${dir/#\~/$HOME}" ] || SANDBOX_MISSING+=" $dir"
+    done < <(jq -r '.sandbox.filesystem.allowWrite[]' "$SETUP_DIR/config/claude/settings.json")
+    if [ -z "$SANDBOX_MISSING" ]; then
+        ok "The folders for the caches in the sandbox are there"
+    else
+        problem "Folders that the sandbox of Claude Code needs are missing:$SANDBOX_MISSING" "setup-agents.sh"
+    fi
 else
     note "The sandbox of Claude Code is off; setup-agents.sh turns it on unless the settings say no"
 fi
@@ -526,10 +637,10 @@ fi
 # Check the settings
 # -----------------------------------------------------------------------------
 step "Settings"
-# compare FILE TARGET - a copy that differs may be intended.
+# compare FILE TARGET [SOLUTION] - a copy that differs may be intended.
 compare() {
     if [ ! -e "$2" ]; then
-        problem "$2 is missing" "setup-06-configs.sh --force"
+        problem "$2 is missing" "${3:-setup-06-configs.sh --force}"
     elif cmp -s "$SETUP_DIR/config/$1" "$2"; then
         ok "$2 is current"
     else
@@ -540,11 +651,10 @@ CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 compare alacritty/alacritty.toml "$CONFIG_HOME/alacritty/alacritty.toml"
 # The theme config/alacritty/alacritty.toml imports. Alacritty does not say on
 # the screen that it is missing.
-ALACRITTY_THEME="$ALACRITTY_THEME_DIR/themes/horizon_dark.toml"
-if [ -s "$ALACRITTY_THEME" ]; then
+if [ -s "$ALACRITTY_THEME_DIR/$ALACRITTY_THEME" ]; then
     ok "The theme of Alacritty is there"
 else
-    problem "The theme of Alacritty is missing: $ALACRITTY_THEME" "setup-06-configs.sh --force"
+    problem "The theme of Alacritty is missing: $ALACRITTY_THEME_DIR/$ALACRITTY_THEME" "setup-06-configs.sh --force"
 fi
 compare herdr/config.toml "$CONFIG_HOME/herdr/config.toml"
 if [ -e "$CONFIG_HOME/herdr/config.toml" ]; then
@@ -553,28 +663,22 @@ if [ -e "$CONFIG_HOME/herdr/config.toml" ]; then
 fi
 compare lazygit/config.yml "$CONFIG_HOME/lazygit/config.yml"
 compare xdg-terminals.list "$CONFIG_HOME/xdg-terminals.list"
-compare bin/file-picker "$HOME/.local/bin/file-picker"
+FILE_PICKER="$HOME/.local/bin/file-picker"
+FILE_PICKER_SOLUTION="run: install -D -m 755 $(printf '%q %q' "$SETUP_DIR/config/bin/file-picker" "$FILE_PICKER")"
+compare bin/file-picker "$FILE_PICKER" "$FILE_PICKER_SOLUTION"
+if [ -e "$FILE_PICKER" ] && [ ! -x "$FILE_PICKER" ]; then
+    problem "$FILE_PICKER is not executable" "$FILE_PICKER_SOLUTION"
+fi
 
 # dconf_differences FILE PATH - prints the keys whose value is not the one in
-# the file, which is described in setup-06-configs.sh. Its sections are below
-# PATH.
+# the file.
 dconf_differences() {
-    local line path="$2"
-    while IFS= read -r line || [ -n "$line" ]; do
-        case "$line" in
-            "" | "#"*) ;;
-            "[/]") path="$2" ;;
-            "["*"]")
-                path="${line#[}"
-                path="$2${path%]}/"
-                ;;
-            *)
-                if [ "$(dconf read "$path${line%%=*}" 2> /dev/null)" != "${line#*=}" ]; then
-                    printf '      %s\n' "$path${line%%=*}"
-                fi
-                ;;
-        esac
-    done < "$SETUP_DIR/config/dconf/$1"
+    local key value
+    while IFS=$'\t' read -r key value; do
+        if [ "$(dconf read "$key" 2> /dev/null)" != "$value" ]; then
+            printf '      %s\n' "$key"
+        fi
+    done < <(read_dconf_file "$1" "$2")
 }
 for entry in "/|gnome-settings.ini" "${DCONF_SETTINGS[@]}"; do
     DIFFERENT="$(dconf_differences "${entry#*|}" "${entry%%|*}")"
@@ -657,7 +761,55 @@ ssh_identities() {
         END { exit !found }' "$SSH_DIR/config" 2> /dev/null
 }
 
+# ssh_print FILE - the fingerprint of a key. For a private one, through a link in
+# a folder without its .pub file, which ssh-keygen would read instead.
+tmp_dir
+ssh_print() {
+    ln -sfn "$1" "$TMP_DIR/ssh-key"
+    ssh-keygen -lf "$TMP_DIR/ssh-key" 2> /dev/null < /dev/null | awk '{ print $2 }'
+}
+
 find_ssh_keys
+for name in "${SSH_MISNAMED[@]}"; do
+    problem "$(quoted "$SSH_DIR/$name") is a private key, but SSH uses this name for something else" \
+        "give the key and its .pub file another name, then setup-ssh.sh"
+done
+for name in "${SSH_UNREADABLE[@]}"; do
+    problem "You may not read $(quoted "$SSH_DIR/$name"), so SSH cannot use it either, if it is a key" \
+        "correct its owner or permissions, then setup-ssh.sh"
+done
+
+# The keys that ~/.ssh/config names, also when no private key is left. Without
+# the .pub file, the agent of GNOME does not find the key.
+while read -r host; do
+    if ! SSH_IDENTITIES="$(ssh_identities "$host")"; then
+        continue
+    fi
+    while IFS= read -r file; do
+        [ -n "$file" ] || continue
+        file="${file/#\~/$HOME}"
+        if [ ! -e "$file" ]; then
+            problem "$(quoted "$file"), the key for $host, is missing" \
+                "copy it there, or take it out of $SSH_DIR/config; then setup-ssh.sh"
+        elif [ ! -e "$file.pub" ]; then
+            problem "$(quoted "$file"), the key for $host, has no .pub file" "setup-ssh.sh"
+        else
+            # Empty for an encrypted key in an older format, which ssh-keygen
+            # cannot read without the passphrase.
+            SSH_PRINT="$(ssh_print "$file")"
+            if [ -n "$SSH_PRINT" ] && [ "$SSH_PRINT" != "$(ssh_print "$file.pub")" ]; then
+                problem "$(quoted "$file.pub") belongs to another key than the one for $host" \
+                    "delete that file, then setup-ssh.sh, which makes it again"
+            else
+                ok "The key for $host has its .pub file"
+            fi
+        fi
+    done <<< "$SSH_IDENTITIES"
+    if ! ssh-keygen -F "$host" -f "$SSH_DIR/known_hosts" > /dev/null 2>&1; then
+        note "SSH does not know the server $host yet, and asks at the first connection. setup-ssh.sh adds its key"
+    fi
+done < <(printf '%s\n' "${SSH_HOST_KEYS[@]%% *}" | sort -u)
+
 if [ ${#SSH_KEYS[@]} -eq 0 ]; then
     note "There are no keys in $SSH_DIR. Copy yours there and run setup-ssh.sh, if you want to use some"
 else
@@ -672,25 +824,6 @@ else
     else
         problem "Others can read, or have access to:$SSH_OPEN" "setup-ssh.sh"
     fi
-
-    # Without the .pub file, the agent of GNOME does not find the key.
-    while read -r host; do
-        if ! SSH_IDENTITIES="$(ssh_identities "$host")"; then
-            continue
-        fi
-        while IFS= read -r file; do
-            [ -n "$file" ] || continue
-            file="${file/#\~/$HOME}"
-            if [ -e "$file.pub" ]; then
-                ok "The key for $host has its .pub file"
-            else
-                problem "$(quoted "$file"), the key for $host, has no .pub file" "setup-ssh.sh"
-            fi
-        done <<< "$SSH_IDENTITIES"
-        if ! ssh-keygen -F "$host" -f "$SSH_DIR/known_hosts" > /dev/null 2>&1; then
-            note "SSH does not know the server $host yet, and asks at the first connection. setup-ssh.sh adds its key"
-        fi
-    done < <(printf '%s\n' "${SSH_HOST_KEYS[@]%% *}" | sort -u)
 
     if [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || [ -n "${SSH_CONNECTION:-}" ]; then
         note "The SSH agent can only be checked in a terminal on the desktop"
@@ -726,7 +859,7 @@ fi
 if timeout 30 "${GH_STATUS[@]}" > /dev/null 2>&1 < /dev/null; then
     ok "GitHub"
     # What "gh auth setup-git" in setup-07-git.sh writes.
-    if git config --global --get-all credential.https://github.com.helper 2> /dev/null | grep -q 'gh auth git-credential'; then
+    if git_config --get-all credential.https://github.com.helper 2> /dev/null | grep -q 'gh auth git-credential'; then
         ok "Git uses the login to GitHub"
     else
         problem "Git does not use the login to GitHub" "run: gh auth setup-git --hostname github.com"

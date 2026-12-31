@@ -15,9 +15,7 @@ local failures = {}
 local ok, err = pcall(function()
   local config = require("lazy.core.config")
   local lazy = require("lazy")
-  -- As in lazy-update.lua: only then does lazy.nvim record that a command
-  -- failed.
-  config.options.headless.process = false
+  _G.dev_workstation.record_failures()
 
   -- The names of the plugins that are installed, or of those that are not.
   -- One whose clone broke off counts as not installed.

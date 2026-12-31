@@ -6,10 +6,12 @@ The setup scripts register commands that keep the system up to date. Open a new 
 
 | Command | What it updates |
 |---------|-----------------|
-| `update-sys` | Ubuntu packages and snaps, which includes Chrome, Visual Studio Code, Docker and the GitHub and Azure CLI |
+| `update-sys` | Ubuntu packages and snaps, which includes Chrome, Visual Studio Code, Docker, the GitHub and Azure CLI, and Orca |
 | `update-all` | The same, plus the dev tools, languages and agents, the shell with its settings and plugins, the plugins of Neovim and the tools it uses. Asks at the start about the Docker images, and about Neovim, Alacritty and the Nerd Fonts when there is a newer version |
 
 When something cannot be updated, both carry on with the rest. At the end they list every step: green is done, red has failed, and what was left out has no colour. Run the command again later, or use the one named behind the dash.
+
+Among the red ones are package sources that are missing or switched off, for example after an upgrade to a newer Ubuntu. Without its source, a program stays at its version, and apt says nothing about it.
 
 Only one update, setup or `clean-tmp` runs at a time; a second one says so and ends. `update-all` also ends at once when a variable such as `GIT_DIR` is set in the terminal, because Git would then change another repository. It names the variable and the command to go on.
 
@@ -56,19 +58,44 @@ Install it again in Neovim with `:MasonInstall pyright@1.1.413`. The next `updat
 
 1. Run `update-all`.
 2. Run `check-setup`. It compares the machine with the new lists and names the script for everything that is missing.
-3. Run that script with `--force`, unless it is `setup-agents.sh` or `setup-ssh.sh`, which have no such option and always run. `--force` is for the numbered scripts, and for `run-setup.sh`, which hands it on to all of 02 to 06.
+3. Run what `check-setup` names, in the folder of the scripts, and with `--force` only where it says so. For an unfinished Neovim, for example, it does not: the script then goes on where it stopped, while `--force` would start over. For `setup-01-devtools.sh --force`:
+
+   ```bash
+   cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev
+   ./setup-01-devtools.sh --force
+   ```
+
+`run-setup.sh --force` hands the option on to all of 02 to 06, so it replaces everything in the table below that belongs to them.
 
 Before a newer Neovim, Alacritty or font replaces one that works, the scripts ask. Most of them only add what is missing. These also replace settings:
 
 | Script | What `--force` replaces | Backup, and the way back |
 |--------|-------------------------|--------------------------|
-| `setup-00-packages.sh` | The language and the formats, and the line with the plugins in `~/.zshrc` if some are missing | None. Set the language in the GNOME settings, and edit the line by hand |
+| `setup-00-packages.sh` | The language and the formats, and the line with the plugins in `~/.zshrc` if some are missing | Only for the formats of GNOME, [see below](#putting-the-gnome-settings-back). Set the language in the GNOME settings, and edit the line by hand |
 | `setup-04-lazyvim.sh` | The whole Neovim configuration with its plugins | The old folders stay as `<name>.bak-<timestamp>`. Rename them back |
-| `setup-05-gnome-extensions.sh` | The settings of Caffeine and Tiling Shell | In `~/.local/state/dev-workstation/gnome-extension-settings/`. Load one with `dconf load <path> < <file>`; the script prints the path |
-| `setup-06-configs.sh` | The configuration of Alacritty, herdr and lazygit, the GNOME settings and the whole dock | The files as `<name>.bak-<timestamp>` next to the new ones. The GNOME settings are in `~/.local/state/dev-workstation/gnome-settings/`; load them with `dconf load / < <file>`. The dock is in `gnome-dock/` next to it |
+| `setup-05-gnome-extensions.sh` | The settings of Caffeine and Tiling Shell; both are turned on | [See below](#putting-the-gnome-settings-back) |
+| `setup-06-configs.sh` | The configuration of Alacritty, herdr and lazygit, the GNOME settings and the whole dock | The files as `<name>.bak-<timestamp>` next to the new ones. For the GNOME settings and the dock, [see below](#putting-the-gnome-settings-back) |
 | `setup-07-git.sh` | The Git settings that are in `lists.sh`, and those of `delta` | None. Copy `~/.gitconfig` first if you have changed some |
 
 Two more replace settings every time they run. `setup-agents.sh` installs the skills of Orca again; Orca keeps the old ones in `~/.agents/.orca-skill-backups`. `update-all` replaces the files in `~/.config/dev-workstation`, without a backup: put settings of your own into `~/.zshrc`.
+
+#### Putting the GNOME settings back
+
+Each run of a script that changes GNOME settings writes a file with the commands that undo it, and names it at the end. They are in `~/.local/state/dev-workstation/gnome-undo/`, with date and script in the name. A setting that was not set before is reset. To undo one run:
+
+```bash
+sh ~/.local/state/dev-workstation/gnome-undo/20261229-120000-setup-06-configs
+```
+
+To undo all of them, back to the settings from before the setup, go from the newest to the oldest:
+
+```bash
+for file in $(ls -r ~/.local/state/dev-workstation/gnome-undo/*); do sh "$file"; done
+```
+
+Log out and in again for the extensions.
+
+#### Files with your own changes
 
 When `check-setup` only notes that a configuration file differs, compare it with the one in `config/` and take over by hand what you like.
 
@@ -89,8 +116,9 @@ When `check-setup` only notes that a configuration file differs, compare it with
 
 `clean-tmp` removes what is only temporary:
 
-- files in `/tmp` and `/var/tmp` that nobody has used for three days, except those a running program has open or still needs, such as Chrome and Orca. An open file is not spared when its name contains control characters, such as a line break
-- the download caches of apt, nvm, npm, `uv` and NuGet, and old Orca installers
+- files in `/tmp` and `/var/tmp` that nobody has used for three days, except those a running program has open or still needs, such as Chrome and Orca, and the folder a program is working in. An open file is not spared when its name contains control characters, such as a line break
+- the download caches of apt, nvm, npm, `uv`, pip and NuGet, and old Orca installers
+- the source code of the parsers that Neovim has compiled, and the files that the server of GitHub Copilot has unpacked, unless Neovim is running
 - programs that `npx` has installed for itself, unless they are running. It cannot see one that starts in that moment, or one that was started with an environment of its own; `npx` then downloads it again
 - the environments of `pre-commit` that no project on this machine uses any more
 - the Rust toolchain and build files Alacritty was built with

@@ -80,24 +80,32 @@ need_from setup-01-devtools gh nbshow
 # Reports what changed and stays quiet about what did not, so a re-run prints
 # the difference rather than the whole configuration. --get exits non-zero
 # when the key is unset, which is not an error here - hence the || true.
+#
+# A file that ~/.gitconfig includes can set the key again. It is not changed,
+# but named, because Git then uses another value than the one written here.
 set_config() {
-    local key=$1 value=$2 current
+    local key=$1 value=$2 current effective
 
-    current="$(git config --global --get "$key" || true)"
+    current="$(git_config --get "$key" || true)"
 
     if [ "$current" = "$value" ]; then
         return
     fi
 
     # --replace-all, not a plain set: a key that somehow ended up with
-    # several values (a hand-edited .gitconfig, an include) makes a single
-    # value assignment fail outright - "cannot overwrite multiple values".
+    # several values (a hand-edited .gitconfig) makes a single value
+    # assignment fail outright - "cannot overwrite multiple values".
     git config --global --replace-all "$key" "$value"
 
     if [ -n "$current" ]; then
         log "  $key: $current -> $value"
     else
         log "  $key = $value"
+    fi
+
+    effective="$(git_effective "$key" || true)"
+    if [ "$effective" != "$value" ]; then
+        left_out "$key = $value has no effect, because $(git_origin "$key") sets it to $effective"
     fi
 }
 
@@ -151,8 +159,8 @@ ask() {
 step "Configure Git"
 log "Setting the Git identity..."
 
-CURRENT_NAME="$(git config --global --get user.name || true)"
-CURRENT_EMAIL="$(git config --global --get user.email || true)"
+CURRENT_NAME="$(git_config --get user.name || true)"
+CURRENT_EMAIL="$(git_config --get user.email || true)"
 
 if [ -z "$GIT_USER_NAME" ] && [ "$INTERACTIVE" = "1" ]; then
     ask "  Your name" "$CURRENT_NAME" || exit 1
@@ -194,7 +202,7 @@ set_identity() {
     fi
     set_config user.name "$GIT_USER_NAME"
     set_config user.email "$GIT_USER_EMAIL"
-    log "  Commits are authored as $GIT_USER_NAME <$GIT_USER_EMAIL>."
+    log "  Commits are authored as $(git_effective user.name) <$(git_effective user.email)>."
 }
 attempt "the Git identity" set_identity
 
@@ -258,11 +266,8 @@ show_notebook_diffs() {
     set_config diff.jupyternotebook.textconv \
         'f() { nbshow --sources --outputs "$1" 2> /dev/null || cat "$1"; }; f'
 
-    # 1 means that the key is not set. With anything else, Git may use another
-    # file than the default.
-    ATTRIBUTES="$(git config --global --type=path --get core.attributesFile)" || [ $? -eq 1 ]
-    ATTRIBUTES="${ATTRIBUTES:-${XDG_CONFIG_HOME:-$HOME/.config}/git/attributes}"
-    if ! grep -qsE '^[[:space:]]*\*\.ipynb[[:space:]](.*[[:space:]])?[-!]?diff(=|[[:space:]]|$)' "$ATTRIBUTES"; then
+    ATTRIBUTES="$(git_attributes)"
+    if [ "$(notebook_rule)" = "none" ]; then
         mkdir -p "$(dirname "$ATTRIBUTES")"
         # The leading newline keeps a last line without one intact.
         printf '\n*.ipynb diff=jupyternotebook\n' >> "$ATTRIBUTES"
@@ -284,18 +289,7 @@ attempt "the notebook diffs" show_notebook_diffs
 # working directory, which is not this script's business.
 #
 # Checked rather than run blindly, so a re-run stays as quiet as set_config
-# does. All four keys "git lfs install" writes are checked, not the first
-# alone: a configuration with clean but no smudge or process would pass a
-# one-key test and leave the checkout side of the filter unset.
-lfs_registered() {
-    local key
-    for key in clean smudge process required; do
-        if [ -z "$(git config --global --get "filter.lfs.$key" || true)" ]; then
-            return 1
-        fi
-    done
-}
-
+# does.
 register_lfs() {
     need git-lfs
     if lfs_registered; then

@@ -6,7 +6,9 @@ set -euo pipefail
 # - Asks whether to remove the Docker build cache as well
 # - Removes files nobody has used for TMP_MAX_AGE from /tmp and /var/tmp, and
 #   the installers Orca downloaded for its own updates
-# - Empties the download caches of apt, nvm, npm, uv and NuGet
+# - Empties the download caches of apt, nvm, npm, uv, pip and NuGet
+# - Removes the sources of the parsers that Neovim has compiled, and what the
+#   server of Copilot has unpacked
 # - Removes the programs npx and pre-commit have installed for themselves, as
 #   far as they are not in use
 # - Removes what building Alacritty left behind
@@ -38,7 +40,8 @@ set -euo pipefail
 
 # How long a file in a temporary directory must have been unused. Long enough
 # for a program or an agent session left open over a weekend.
-TMP_MAX_AGE="3d"
+TMP_MAX_DAYS=3
+TMP_MAX_AGE="${TMP_MAX_DAYS}d"
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -139,9 +142,10 @@ FREE_BEFORE="$(free_space)"
 # Ubuntu makes for the sockets of ssh-agent, which only its own daily run
 # knows.
 #
-# A file that a program has open is spared as well, however old it is. Which
-# ones these are is read from /proc: the open files, and the mapped ones, such
-# as a library that was unpacked to /tmp. Anybody can choose a name in /tmp,
+# A file that a program has open is spared as well, however old it is, and so
+# is the folder a program is working in. Which ones these are is read from
+# /proc: the open files, the mapped ones, such as a library that was unpacked
+# to /tmp, and the working folders. Anybody can choose a name in /tmp,
 # and root reads this configuration: characters with a meaning in it are
 # escaped, and a name with control characters is left out. LC_ALL=C has sed
 # take the names as bytes, or one that is not valid UTF-8 would get past the
@@ -153,9 +157,6 @@ FREE_BEFORE="$(free_space)"
 # pattern, because a user may not see all processes, and the word after its
 # command takes the place of $0.
 #
-# Orca downloads each update of itself, over 250 MB, and keeps the file. The
-# line for a directory that does not exist has no effect.
-#
 # With --dry-run, systemd-tmpfiles gets the same configuration and only says
 # what it would do.
 step "Clean the temporary directories"
@@ -163,7 +164,7 @@ open_tmp_files() {
     local status=0
     # It expands in the shell of root, and the files are ours.
     # shellcheck disable=SC2016,SC2024
-    sudo env LC_ALL=C sh -c 'exec find /proc/[0-9]*/fd /proc/[0-9]*/map_files "$@"' sh -type l \
+    sudo env LC_ALL=C sh -c 'exec find /proc/[0-9]*/fd /proc/[0-9]*/map_files /proc/[0-9]*/cwd "$@"' sh -type l \
         \( -lname '/tmp/*' -o -lname '/var/tmp/*' \) -printf '%l\0' \
         > "$TMP_DIR/open" 2> "$TMP_DIR/open.log" || status=$?
     if [ "$status" -ne 0 ] && { [ "$status" -ne 1 ] || ! only_ended_processes find "$TMP_DIR/open.log"; }; then
@@ -183,9 +184,6 @@ open_tmp_files() {
 only_ended_processes() {
     [ -s "$2" ] && ! grep -qvE "^$1: .*: (No such process|No such file or directory)\$" "$2"
 }
-show_tmp() {
-    sudo du -xsh /tmp /var/tmp 2> /dev/null || true
-}
 # list_tmp_files CONFIGURATION - what --dry-run shows.
 list_tmp_files() {
     local status=0
@@ -198,10 +196,10 @@ list_tmp_files() {
         return "$status"
     fi
     if grep -q '^Would remove ' "$TMP_DIR/dry-run"; then
-        log "Unused for $TMP_MAX_AGE, so a real run would remove:"
+        log "Unused for $TMP_MAX_DAYS days, so a real run would remove:"
         sed -n -e 's/^Would remove directory \(.*\)$/  \1 (folder)/p' -e 's/^Would remove "/  "/p' "$TMP_DIR/dry-run"
     else
-        log "Nothing there has been unused for $TMP_MAX_AGE."
+        log "Nothing there has been unused for $TMP_MAX_DAYS days."
     fi
 }
 clean_tmp_dirs() {
@@ -214,7 +212,6 @@ clean_tmp_dirs() {
         cat << CONFIG
 e /tmp - - - $TMP_MAX_AGE
 e /var/tmp - - - $TMP_MAX_AGE
-e "${XDG_CACHE_HOME:-$HOME/.cache}/orca-updater/pending" - - - $TMP_MAX_AGE
 x /tmp/.*-unix
 x /tmp/.X*-lock
 x /tmp/snap-private-tmp
@@ -231,16 +228,36 @@ CONFIG
         list_tmp_files "$config"
         return
     fi
-    log "Before:"
-    show_tmp
+    # Without the sizes: du reads the folders, which then count as used and stay.
     sudo systemd-tmpfiles --clean - <<< "$config"
-    log "After removing what was unused for $TMP_MAX_AGE:"
-    show_tmp
+    log "Removed what was unused for $TMP_MAX_DAYS days."
+}
+
+# Orca downloads each update of itself, over 250 MB, and keeps the file. Not in
+# the configuration above: these files belong to the user, and root would take
+# characters such as [ ] in the path for a pattern. The age is the same, but for
+# a folder without the last access, because looking whether it is empty is one.
+ORCA_DOWNLOADS="${XDG_CACHE_HOME:-$HOME/.cache}/orca-updater/pending"
+clean_orca() {
+    local age=() days="+$((TMP_MAX_DAYS - 1))"
+    age=(-mindepth 1 -mtime "$days" -ctime "$days" '(' ! -type d -atime "$days" -o -type d -empty ')')
+    if [ "$DRY_RUN" = "1" ]; then
+        find "$ORCA_DOWNLOADS" -depth "${age[@]}" -printf '  "%p"\n' > "$TMP_DIR/orca"
+        if [ -s "$TMP_DIR/orca" ]; then
+            log "Old installers of Orca, which a real run would remove:"
+            cat "$TMP_DIR/orca"
+        fi
+    else
+        find "$ORCA_DOWNLOADS" -depth "${age[@]}" -print -delete
+    fi
 }
 # The dry run ends here, before the caches: their tools have none, and what
 # they remove comes back when it is needed.
 if [ "$DRY_RUN" = "1" ]; then
     attempt "the list of the unused temporary files" clean_tmp_dirs
+    if [ -d "$ORCA_DOWNLOADS" ]; then
+        attempt "the list of the old installers of Orca" clean_orca
+    fi
     if ! show_results; then
         echo "The errors are further up. To try again: $(own_command)" >&2
         exit 1
@@ -250,6 +267,9 @@ if [ "$DRY_RUN" = "1" ]; then
     exit 0
 fi
 attempt "the temporary directories" clean_tmp_dirs
+if [ -d "$ORCA_DOWNLOADS" ]; then
+    attempt "the old installers of Orca" clean_orca
+fi
 
 # -----------------------------------------------------------------------------
 # Empty the download caches
@@ -264,9 +284,15 @@ clean_apt() {
 attempt "the cache of apt - sudo apt-get clean" clean_apt
 
 # --no-use: the default version is selected below, not one an .nvmrc or the
-# calling shell names.
+# calling shell names. nvm would also delete the download of an installation
+# that is running in another terminal, and its lock.
 clean_nvm() {
+    local locks="$NVM_DIR/.cache/locks"
     log "nvm..."
+    if [ -d "$locks" ] && [ -n "$(ls -A "$locks")" ]; then
+        left_out "the cache of nvm (in use; if no nvm is running, delete $locks)"
+        return
+    fi
     # shellcheck disable=SC1091 # created by the nvm installer in setup-01
     \. "$NVM_DIR/nvm.sh" --no-use
     nvm cache clear
@@ -274,14 +300,19 @@ clean_nvm() {
 
 # npm wants --force because it considers its cache self-healing and never in
 # need of cleaning; the reason here is its size. Programs started with npx live
-# in another directory, see clean_npx.
+# in another directory, see clean_npx. The folder comes back empty: the sandbox
+# of Claude Code cannot write to one that is missing when Claude Code starts,
+# see setup-agents.sh.
 clean_npm() {
+    local cache
     log "npm..."
     if ! load_node 2> /dev/null; then
         left_out "the caches of npm and npx (Node.js has no default version)"
         return
     fi
+    cache="$(npm config get cache)"
     npm cache clean --force --loglevel=error
+    mkdir -p "$cache/_cacache"
 }
 
 # The programs npx has installed, each in a folder with a key for its name. npm
@@ -322,29 +353,33 @@ list_npx() {
     fi
 }
 clean_npx() {
-    local dir key name used
-    log "npx..."
+    local key="$1" name="$2"
     load_node
+    if grep -qxF "/_npx/$key/" "$TMP_DIR/npx-used"; then
+        left_out "the npx program $name (in use)"
+        return
+    fi
+    npm cache npx rm "$key"
+}
+search_npx() {
     need_root
-    used="$(npx_in_use)"
-    for dir in "$@"; do
-        key="$(basename "$dir")"
-        if [[ $'\n'"$used"$'\n' == *$'\n'"/_npx/$key/"$'\n'* ]]; then
-            # What was asked for, such as "cowsay@latest".
-            name="$(jq -r '(._npx.packages // (.dependencies // {} | keys)) | join(", ")' "$dir/package.json" 2> /dev/null || true)"
-            left_out "the npx program ${name:-$key} (in use)"
-        else
-            npm cache npx rm "$key"
-        fi
-    done
+    npx_in_use
 }
 if [ -s "$NVM_DIR/nvm.sh" ]; then
     attempt "the cache of nvm" clean_nvm
     attempt "the cache of npm" clean_npm
     gather "$TMP_DIR/npx-programs" "the programs of npx" list_npx
     if [ -s "$TMP_DIR/npx-programs" ]; then
-        readarray -t NPX_PROGRAMS < "$TMP_DIR/npx-programs"
-        attempt "the programs of npx" clean_npx "${NPX_PROGRAMS[@]}"
+        log "npx..."
+        gather "$TMP_DIR/npx-used" "the search for running programs of npx" search_npx
+        if [ "$GATHERED" = "1" ]; then
+            while IFS= read -r dir; do
+                key="$(basename "$dir")"
+                # What was asked for, such as "cowsay@latest".
+                name="$(jq -r '(._npx.packages // (.dependencies // {} | keys)) | join(", ")' "$dir/package.json" 2> /dev/null || true)"
+                attempt "the npx program ${name:-$key}" clean_npx "$key" "${name:-$key}"
+            done < "$TMP_DIR/npx-programs"
+        fi
     fi
 fi
 
@@ -375,6 +410,76 @@ clean_uv() {
 }
 if command -v uv > /dev/null 2>&1; then
     attempt "the cache of uv - uv cache clean" clean_uv
+fi
+
+# Mason, the package manager of Neovim, installs its Python tools with pip, each
+# in an environment of its own. The machine has no other pip. Any of them knows
+# where the cache is and empties the whole of it, also under a pip that is
+# running. -I keeps it from loading a module from the working folder.
+clean_pip() {
+    log "pip..."
+    if pgrep -u "$UID" -f '(^|/)pip[0-9.]*( |$)|-m pip( |$)' > /dev/null; then
+        left_out "the cache of pip (in use)"
+        return
+    fi
+    "$1" -I -m pip cache purge
+}
+for python in "${XDG_DATA_HOME:-$HOME/.local/share}"/nvim/mason/packages/*/venv/bin/python; do
+    if "$python" -I -m pip --version > /dev/null 2>&1; then
+        attempt "the cache of pip" clean_pip "$python"
+        break
+    fi
+done
+
+# nvim-treesitter compiles the parsers for the highlighting there, and leaves
+# the sources. Without a Neovim, nothing is being compiled.
+clean_parsers() {
+    log "Neovim..."
+    if pgrep -u "$UID" -x nvim > /dev/null; then
+        left_out "the sources of the parsers of Neovim (in use)"
+        return
+    fi
+    rm -rf -- "${PARSERS[@]}"
+}
+PARSERS=()
+for path in "${XDG_CACHE_HOME:-$HOME/.cache}"/nvim/tree-sitter-*; do
+    if [ -e "$path" ] || [ -L "$path" ]; then
+        PARSERS+=("$path")
+    fi
+done
+if [ ${#PARSERS[@]} -gt 0 ]; then
+    attempt "the sources of the parsers of Neovim" clean_parsers
+fi
+
+# The server of GitHub Copilot, which Neovim starts, unpacks a part of itself
+# there: some of it once, and 7 MB into a new folder at every start. What is
+# missing, it unpacks again. Other programs made with the same
+# tool, pkg, use the folder too. So nothing is touched without the file that
+# only Copilot has, and a temporary folder only goes when it has Copilot's list
+# of agents. pkg does not look at XDG_CACHE_HOME.
+PKG_CACHE="$HOME/.cache/pkg"
+list_copilot() {
+    if [ -z "$(find "$PKG_CACHE" -mindepth 2 -maxdepth 2 -type f -name copilot-tokenizer.node)" ]; then
+        return
+    fi
+    find "$PKG_CACHE" -mindepth 2 -maxdepth 2 -type f -regextype posix-extended \
+        -regex '.*/[0-9a-f]{64}/(copilot-tokenizer\.node|watcher\.node|rg)' -printf '%h\0'
+    find "$PKG_CACHE" -mindepth 2 -maxdepth 2 -type f -path '*/tmp-*' -size -1024k \
+        -exec grep -q '"chatAgents"' {} ';' -printf '%h\0'
+}
+clean_copilot() {
+    log "Copilot..."
+    if pgrep -u "$UID" -x nvim > /dev/null || pgrep -u "$UID" -f copilot-language-server > /dev/null; then
+        left_out "the unpacked files of Copilot (in use)"
+        return
+    fi
+    xargs -0 rm -rf -- < "$TMP_DIR/copilot"
+}
+if [ -d "$PKG_CACHE" ]; then
+    gather "$TMP_DIR/copilot" "the unpacked files of Copilot" list_copilot
+    if [ -s "$TMP_DIR/copilot" ]; then
+        attempt "the unpacked files of Copilot" clean_copilot
+    fi
 fi
 
 # What NuGet downloaded, not the unpacked packages in ~/.nuget/packages: the

@@ -221,28 +221,7 @@ log "Source tree is at $ALACRITTY_VERSION ($(git -C "$ALACRITTY_SRC" rev-parse -
 WANTED_VERSION="${ALACRITTY_VERSION#v}"
 INSTALLED_VERSION="$(alacritty_version)"
 
-# Everything the install steps below write. The terminfo is checked through
-# infocmp, which finds it wherever tic put it.
-INSTALLED_FILES=(
-    /usr/local/bin/alacritty
-    /usr/share/pixmaps/Alacritty.svg
-    /usr/local/share/applications/Alacritty.desktop
-    /usr/local/share/man/man1/alacritty.1.gz
-    /usr/local/share/man/man1/alacritty-msg.1.gz
-    /usr/local/share/man/man5/alacritty.5.gz
-    /usr/local/share/man/man5/alacritty-bindings.5.gz
-    /usr/local/share/man/man7/alacritty-escapes.7.gz
-    "$ZSH_COMPLETIONS/_alacritty"
-)
-MISSING_FILES=()
-for file in "${INSTALLED_FILES[@]}"; do
-    if [ ! -f "$file" ]; then
-        MISSING_FILES+=("$file")
-    fi
-done
-if ! infocmp alacritty > /dev/null 2>&1; then
-    MISSING_FILES+=("the alacritty terminfo")
-fi
+MISSING_FILES="$(missing_alacritty_files | paste -sd ' ')"
 
 if [ "$FORCE" = "1" ]; then
     log "FORCE is set - rebuilding $ALACRITTY_VERSION."
@@ -252,9 +231,9 @@ elif [ -z "$INSTALLED_VERSION" ]; then
     log "There is no working Alacritty in /usr/local/bin yet."
 elif [ "$INSTALLED_VERSION" != "$WANTED_VERSION" ]; then
     log "Installed Alacritty is $INSTALLED_VERSION, want $WANTED_VERSION - rebuilding."
-elif [ "${#MISSING_FILES[@]}" -gt 0 ]; then
+elif [ -n "$MISSING_FILES" ]; then
     log "Alacritty $WANTED_VERSION is installed, but an earlier run left it incomplete"
-    log "(missing: ${MISSING_FILES[*]}) - rebuilding."
+    log "(missing: $MISSING_FILES) - rebuilding."
 else
     log "Alacritty $WANTED_VERSION is already installed. Nothing to do."
     log "Rebuild and reinstall it anyway with: $0 --force"

@@ -1,0 +1,14 @@
+# Search below the prompt rather than taking over the screen.
+inline_height = 20
+style = "compact"
+search_mode = "fuzzy"
+
+# Enter runs the selected command; Tab puts it on the prompt to edit first.
+enter_accept = true
+
+# Commands matching these are never written to the history database.
+history_filter = [
+  '(?i)^\s*(curl|xh) .*(token|key|secret|password|authorization)',
+  '(?i)^\s*(export\s+)?(\w+=\S*\s+)*\w*(token|key|secret|password)\w*=\S',
+  '(?i)\s--?(with-)?(token|password|secret|api-key)\b',
+]

@@ -6,7 +6,9 @@ set -uo pipefail
 # This script checks what all setup scripts rely on when something fails:
 # - A step that fails stops the script, is named and leaves no completion
 #   marker, and the next run continues once the cause is gone
-# - run-setup.sh starts no script after one that failed
+# - run-setup.sh starts no script after one that failed, and none at all when
+#   one is missing or there twice
+# - The list of update-all.sh has the parts of the scripts it starts
 # - fetch tries again, and fetch_text never prints half an answer
 #
 # It works with stand-ins for the setup scripts, so it says nothing about their
@@ -134,6 +136,18 @@ no_marker 00-test
 for name in 02-a 03-b 04-c 05-d 06-e; do
     stand_in "$name" true
 done
+stand_in 04-copy true
+run 1 "run-setup.sh with two scripts of one number" ./run-setup.sh
+says "/setup/setup-04-c.sh"
+says "/setup/setup-04-copy.sh"
+says_not "STARTED"
+rm setup-04-copy.sh
+mv setup-05-d.sh other.sh
+run 1 "run-setup.sh without one of the scripts" ./run-setup.sh
+says "setup-05-*.sh"
+says_not "STARTED"
+mv other.sh setup-05-d.sh
+
 run 1 "run-setup.sh without a desktop" env -u DISPLAY ./run-setup.sh
 says_not "STARTED"
 
@@ -151,6 +165,48 @@ run 0 "run-setup.sh once the cause is gone" ./run-setup.sh
 says_not "STARTED 03-b"
 says "STARTED 04-c"
 says "STARTED 06-e"
+
+# -----------------------------------------------------------------------------
+# A script that update-all.sh starts
+# -----------------------------------------------------------------------------
+# The list at the end has the parts of the other script. Here with a stand-in
+# for each of the two.
+cat > outer.sh << 'EOF'
+#!/bin/bash
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+collect_failures
+attempt "the inner script" run_script ./inner.sh
+echo "LIST"
+show_results
+EOF
+# inner STATUS WHAT CODE - runs both, with CODE as the inner script.
+inner() {
+    # shellcheck disable=SC2016 # for the script that is written
+    printf '#!/bin/bash\nset -euo pipefail\nsource "$(dirname "$0")/common.sh"\n%s\n' "$3" > inner.sh
+    chmod +x inner.sh outer.sh
+    run "$1" "$2" ./outer.sh
+    OUTPUT="${OUTPUT##*LIST}"
+}
+inner 0 "a started script that succeeds" 'collect_failures; attempt "part one" true; left_out "part two"; show_results'
+says "✓ part one"
+says "– part two"
+says_not "the inner script"
+inner 1 "a started script with a failure" 'collect_failures; attempt "part one" true; attempt "part two" false; show_results'
+says "✓ part one"
+says "✗ part two"
+says_not "the inner script"
+inner 1 "a started script that stops" 'stop_at_failure; attempt "part one" true; attempt "part two" false'
+says "✓ part one"
+says "✗ part two - "
+says_not "the inner script"
+inner 1 "a started script that ends before its first part" 'exit 1'
+says "✗ the inner script"
+inner 1 "a started script that ends in between" 'collect_failures; attempt "part one" false; exit 1'
+says "✗ part one"
+says "✗ the inner script"
+inner 0 "a started script with nothing to do" 'exit 0'
+says "✓ the inner script"
 
 # -----------------------------------------------------------------------------
 # Downloads

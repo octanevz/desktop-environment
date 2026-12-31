@@ -14,9 +14,9 @@ The scripts are in [`linux/ubuntu/2604-dev/`](../linux/ubuntu/2604-dev/). Back t
 
 | Variable | Script | Effect |
 |----------|--------|--------|
-| `REMOVE_FIREFOX_SNAP=1` | `setup-00-packages.sh` | Removes the Firefox snap (kept by default) |
+| `REMOVE_FIREFOX_SNAP=1` | `setup-00-packages.sh` | Removes the Firefox snap (kept by default) **and its data:** bookmarks, passwords and history are deleted |
 | `PULL_DOCKER_IMAGES=1` or `0` | `setup-02-docker-images.sh`, `update-all.sh` | Pulls the Docker images or not, without asking |
-| `UPDATE_FONTS`, `UPDATE_NEOVIM`, `UPDATE_ALACRITTY`, each `1` or `0` | The scripts 00, 01 and 03, `update-all.sh` | Replaces an older version that is installed or not, without asking. What is missing is always installed |
+| `UPDATE_FONTS`, `UPDATE_NEOVIM`, `UPDATE_ALACRITTY`, each `1` or `0` | The scripts 00, 01 and 03, `update-all.sh` | Replaces an older version that is installed or not, without asking. The setup always installs what is missing; `update-all` only updates what is there |
 | `GIT_USER_NAME`, `GIT_USER_EMAIL` | `setup-07-git.sh` | Sets the Git identity without asking |
 
 ### Choose what gets installed
@@ -111,13 +111,27 @@ Skip what you don't use. The order matters only for the first and the last step.
 
 If you have no key yet, create one with `ssh-keygen -t ed25519`; Azure DevOps only takes RSA keys, from `ssh-keygen -t rsa -b 4096`. Add the content of the `.pub` file [to GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account), or [to Azure DevOps](https://learn.microsoft.com/en-us/azure/devops/repos/git/use-ssh-keys-to-authenticate).
 
-If you have keys, copy them into `~/.ssh`. Their names do not matter, but a key and its `.pub` file belong together: `work` and `work.pub`. Create the folder first:
+If you have keys, copy them into `~/.ssh`. Name them as you like, best with letters, digits, `-` and `_` only. A key and its `.pub` file belong together: `work` and `work.pub`. Not possible for a key are `config`, `known_hosts`, `authorized_keys`, names that end in `.pub`, and names with `"`, `\`, `$` or control characters. Create the folder first:
 
 ```bash
 mkdir -m 700 -p ~/.ssh
 ```
 
-Then drag the files from the host into it, or use a shared folder of VMware, read-only, and turn it off again afterwards. Now run this in a terminal on the desktop:
+Then drag the files from the host into it. If that does not work, use a shared folder of VMware:
+
+1. In VMware, open the settings of the virtual machine, **Options**, **Shared Folders**. Choose **Always enabled**, add the folder on the host that has the keys, give it the name `keys` and tick **Read-only**.
+2. In the virtual machine, mount it and copy your keys, here `work` and `work.pub`:
+
+   ```bash
+   sudo mkdir -p /mnt/hgfs
+   sudo vmhgfs-fuse .host:/ /mnt/hgfs -o ro,allow_other
+   cp -i /mnt/hgfs/keys/work /mnt/hgfs/keys/work.pub ~/.ssh/
+   sudo umount /mnt/hgfs
+   ```
+
+3. Remove the folder in the settings of VMware again and choose **Disabled**. Otherwise, every program in the virtual machine could read it.
+
+Now run this in a terminal on the desktop:
 
 ```bash
 ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev/setup-ssh.sh
@@ -188,7 +202,7 @@ The language servers of Neovim run on the machine and only see libraries on its 
 - **C#:** projects for older .NET versions can be edited and built here, but only run in a container that has their version.
 - **Rust:** you get highlighting and crate versions. For everything else, run Neovim [in a container](#neovim-in-a-development-container) that has `rust-analyzer`; the configuration turns the rest on by itself.
 
-VS Code avoids the question with its Dev Containers extension, which works entirely inside the container. From a terminal, and for the agents, `devcontainer up` and `devcontainer exec` use the same `devcontainer.json`.
+VS Code avoids the question with its Dev Containers extension, which works entirely inside the container. From a terminal, and for the agents, `devcontainer up` and `devcontainer exec` use the same `devcontainer.json`. The command `devcontainer` comes from the npm package `@devcontainers/cli`, which is optional in `lists.sh`; the example below needs it.
 
 ### Neovim in a development container
 
@@ -216,8 +230,8 @@ The user of the image needs the same number as yours, which `id -u` prints, usua
 Then, in the folder of the project:
 
 ```bash
-devcontainer up --workspace-folder .
-devcontainer exec --workspace-folder . nvim
+devcontainer up --workspace-folder . &&
+  devcontainer exec --workspace-folder . nvim
 ```
 
 The first start takes a few minutes, because the plugins and tools are downloaded into the container. Those for languages the image does not have, such as `csharpier` for C#, report an error, which does no harm.
@@ -250,16 +264,24 @@ A call with `cd` in it, such as `cd <folder> && docker compose up -d`, asks as w
 
 ## If something goes wrong
 
-Run `check-setup`. It starts every tool, compares the settings and lists the problems, each with the script that solves it. It changes no settings; the tools it starts may write to their own logs and caches.
+Run `check-setup`. It starts the command line tools, looks whether the applications with a window are there, compares the settings and lists the problems, each with what solves it. It changes no settings; the tools it starts may write to their own logs and caches.
+
+The command only exists in a new terminal after `setup-00-packages.sh`. Before that, and in Bash, start it with its path:
+
+```bash
+~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev/check-setup.sh
+```
 
 - **"This failed: …":** a setup script has stopped at this step; the error is further up. Fix what it says, or just try again if it was the network, with the command it names. Until everything is there, the script does not count as completed.
 - **"(… is missing)":** a program from an earlier script is not there. Run that script again first, with `--force`, because it does nothing otherwise once it has completed.
 - **"There is no usable checksum" or "does not match its checksum":** the file was not installed. Usually the network or GitHub had a problem; try again later.
 - **"has a key that is not known here":** a vendor signs its packages with a new key. Check on its website that the key is real, then add its fingerprint to `APT_KEYS` in `lists.sh`.
+- **"is no longer trusted":** the fingerprint of an installed key is not in `APT_KEYS` any more. `update-sys` upgrades no packages until the key and the sources that use it are gone; the message has the command.
+- **"which apt does not use":** a package source is missing or switched off, see [Updating](updating.md#ubuntu). On Ubuntu 26.04, run the script named behind the dash. On a newer Ubuntu, where the setup does not run, open the file of the source in `/etc/apt/sources.list.d`, remove `Enabled: no`, and write the suite that the message names behind `Suites:`.
 - **What happened?** The scripts 00 to 04, `run-setup.sh`, `update-sys` and `update-all` record a run in `~/.local/state/dev-workstation/logs/` when you start it in a terminal; show one with `less -R`. What one of them starts is in its log too. A completed script that you start without `--force` ends without a log, and without the program `script` there is none. The last ten of each are kept.
 - **"… is running already":** only one setup, update or `clean-tmp` runs at a time. Wait until the other one has finished.
 - **"already completed":** a finished script does nothing when run again. Use `--force` to repeat it.
-- **A setting was replaced:** the old file is next to the new one as `<name>.bak-<timestamp>`. Backups of GNOME settings are in `~/.local/state/dev-workstation/`, where completed scripts are recorded as well. There is no backup of the Git settings, of the language and formats, and of the files in `~/.config/dev-workstation`, see [what `--force` replaces](updating.md#after-git-pull-in-this-repository).
+- **A setting was replaced:** the old file is next to the new one as `<name>.bak-<timestamp>`. For the GNOME settings, there is [a command that puts them back](updating.md#putting-the-gnome-settings-back). There is no backup of the Git settings, of the language, and of the files in `~/.config/dev-workstation`, see [what `--force` replaces](updating.md#after-git-pull-in-this-repository).
 - **Nothing helps:** [go back to a backup](virtual-machine.md#restore-the-backup).
 
 ## The scripts

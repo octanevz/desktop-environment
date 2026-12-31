@@ -46,6 +46,65 @@ need_from setup-00-packages git ssh ssh-add ssh-keygen
 cd /
 
 # -----------------------------------------------------------------------------
+# Look for the copies of VMware
+# -----------------------------------------------------------------------------
+# With drag and drop, VMware keeps a copy of the files, also after a restart:
+# https://github.com/vmware/open-vm-tools/issues/589
+#
+# Named first, because much can end this script before it asks whether to
+# delete them. This only reads.
+VMWARE_COPIES="$HOME/.cache/vmware/drag_and_drop"
+COPIES=()
+UNREAD=()
+# is_key_copy FILE - whether it has the content of one of the private keys. 2
+# when it cannot be read.
+is_key_copy() {
+    local name status
+    for name in "${SSH_KEYS[@]}" "${SSH_MISNAMED[@]}"; do
+        status=0
+        cmp -s "$1" "$SSH_DIR/$name" || status=$?
+        [ "$status" -eq 1 ] || return "$status"
+    done
+    return 1
+}
+find_copies() {
+    local file status
+    [ -d "$VMWARE_COPIES" ] || return 0
+    tmp_dir
+    # What it cannot look into comes from the second search.
+    find "$VMWARE_COPIES" -type f -print0 > "$TMP_DIR/copies" 2> /dev/null || true
+    while IFS= read -r -d '' file; do
+        status=0
+        is_key_copy "$file" || status=$?
+        case "$status" in
+            0) COPIES+=("$file") ;;
+            1) ;;
+            *) UNREAD+=("$file") ;;
+        esac
+    done < "$TMP_DIR/copies"
+    find "$VMWARE_COPIES" -type d ! '(' -readable -executable ')' -print0 > "$TMP_DIR/copies" 2> /dev/null || true
+    while IFS= read -r -d '' file; do
+        UNREAD+=("$file")
+    done < "$TMP_DIR/copies"
+}
+find_ssh_keys
+find_copies
+if [ ${#COPIES[@]} -gt 0 ]; then
+    echo "VMware has kept these copies of your private keys from drag and drop:"
+    for file in "${COPIES[@]}"; do
+        echo "  $(quoted "$file")"
+    done
+    echo "At its end, this script asks whether to delete them. If it ends before that,"
+    echo "delete them by hand."
+fi
+if [ ${#UNREAD[@]} -gt 0 ]; then
+    echo "You may not read this, so there may be copies of your private keys left in it:"
+    for file in "${UNREAD[@]}"; do
+        echo "  $(quoted "$file")"
+    done
+fi
+
+# -----------------------------------------------------------------------------
 # Check the clone and the agent
 # -----------------------------------------------------------------------------
 CLONE="$(git -C "$SETUP_DIR" rev-parse --show-toplevel 2> /dev/null || true)"
@@ -69,6 +128,13 @@ fi
 
 stop_at_failure
 
+# fail_later WHAT - for something that failed and nothing after it needs. The
+# script goes on, and ends with 1.
+fail_later() {
+    printf 'failed|%s\n' "$1" >> "$RESULTS"
+    error "This failed: $1"
+}
+
 # -----------------------------------------------------------------------------
 # Find the keys
 # -----------------------------------------------------------------------------
@@ -76,7 +142,6 @@ stop_at_failure
 step "Find the keys"
 CONFIG="$SSH_DIR/config"
 KNOWN_HOSTS="$SSH_DIR/known_hosts"
-find_ssh_keys
 for name in "${SSH_MISNAMED[@]}"; do
     echo "$(quoted "$SSH_DIR/$name") is a private key, but SSH uses this name for something else." >&2
     echo "Give the key another name, and its .pub file too." >&2
@@ -460,7 +525,7 @@ if [ -n "$GITHUB_KEY$AZURE_KEY" ]; then
         printf '%s\n\n' "${BLOCKS[@]}" | sed '$d' > "$TMP_DIR/config"
     fi
     if [ -n "$UNWRITABLE" ]; then
-        left_out "$CONFIG: the name $(quoted "$UNWRITABLE") has a character that SSH does not take there. Give the key and its .pub file another name and run this again"
+        fail_later "$CONFIG: the name $(quoted "$UNWRITABLE") has a character that SSH does not take there. Give the key and its .pub file another name and run this again"
     elif cmp -s "$TMP_DIR/config" "$CONFIG"; then
         CONFIGURED=1
         log "$CONFIG already has these settings."
@@ -532,10 +597,12 @@ find_origin() {
         printf '%s\n' "$ANSWER" >&2
         WHY="$ORIGIN cannot be reached, see above"
         ORIGIN=""
+        UNREACHABLE=1
     fi
 }
 if [ -n "$GITHUB_KEY" ]; then
     step "Switch this clone to SSH"
+    UNREACHABLE=0
     find_origin
     if [ -n "$ORIGIN" ]; then
         git -C "$CLONE" remote set-url origin "$ORIGIN"
@@ -543,6 +610,8 @@ if [ -n "$GITHUB_KEY" ]; then
         printf 'done|%s\n' "this clone uses SSH" >> "$RESULTS"
     elif [ "$WHY" = "it uses SSH already" ]; then
         log "$CLONE uses SSH already."
+    elif [ "$UNREACHABLE" = "1" ]; then
+        fail_later "the address of $CLONE, which stays: $WHY"
     else
         left_out "the address of $CLONE, which stays: $WHY"
     fi
@@ -551,19 +620,7 @@ fi
 # -----------------------------------------------------------------------------
 # Delete the copies of VMware
 # -----------------------------------------------------------------------------
-# With drag and drop, VMware keeps a copy of the files, also after a restart:
-# https://github.com/vmware/open-vm-tools/issues/589
-COPIES=()
-if [ -d "$HOME/.cache/vmware/drag_and_drop" ]; then
-    while IFS= read -r -d '' file; do
-        for name in "${SSH_KEYS[@]}"; do
-            if cmp -s "$file" "$SSH_DIR/$name"; then
-                COPIES+=("$file")
-                break
-            fi
-        done
-    done < <(find "$HOME/.cache/vmware/drag_and_drop" -type f -print0)
-fi
+# Found at the start. Compared once more, because a file may have changed since.
 if [ ${#COPIES[@]} -gt 0 ]; then
     step "Delete the copies of VMware"
     echo "VMware has kept these copies of your private keys from drag and drop:"
@@ -571,11 +628,26 @@ if [ ${#COPIES[@]} -gt 0 ]; then
         echo "  $(quoted "$file")"
     done
     if ask_yes_no "Delete them?"; then
-        rm -f -- "${COPIES[@]}"
-        log "Deleted."
+        for file in "${COPIES[@]}"; do
+            if is_key_copy "$file"; then
+                rm -f -- "$file"
+                log "Deleted $(quoted "$file")"
+            elif [ -e "$file" ]; then
+                left_out "$(quoted "$file"), which has changed since the start and is no copy of a key any more"
+            fi
+        done
     else
-        left_out "the copies of your private keys in $HOME/.cache/vmware/drag_and_drop"
+        left_out "the copies of your private keys in $VMWARE_COPIES"
     fi
 fi
+for file in "${UNREAD[@]}"; do
+    left_out "$(quoted "$file"), which you may not read, so there may be copies of your private keys left"
+done
 
-show_results
+if ! show_results; then
+    # Not the message of common_cleanup: nothing was skipped.
+    ON_FAILURE=""
+    echo "The errors are further up. Run this again once the cause is gone:" >&2
+    echo "  $(own_command)" >&2
+    exit 1
+fi

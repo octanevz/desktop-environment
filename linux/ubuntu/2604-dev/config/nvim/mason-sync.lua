@@ -52,8 +52,30 @@ local function sync()
     local ok, version = pcall(pkg.get_installed_version, pkg)
     return ok and pkg:is_installed() and version or nil
   end
+  -- The links of a package, by its receipt: the names in the folder "bin" of
+  -- Mason. Without one, the program does not start, although the package is
+  -- there.
+  local bin = vim.fn.stdpath("data") .. "/mason/bin/"
+  local function links(pkg)
+    local names = {}
+    pcall(function()
+      pkg:get_receipt():if_present(function(receipt)
+        names = vim.tbl_keys(receipt:get_links().bin or {})
+      end)
+    end)
+    return names
+  end
+  local function complete(pkg)
+    for _, name in ipairs(links(pkg)) do
+      -- Follows the link, so one that leads nowhere counts as missing.
+      if not vim.uv.fs_stat(bin .. name) then
+        return false
+      end
+    end
+    return true
+  end
   local function current(pkg)
-    return installed_version(pkg) == pkg:get_latest_version()
+    return installed_version(pkg) == pkg:get_latest_version() and complete(pkg)
   end
 
   -- For check-setup.sh, which does not start Neovim.
@@ -77,7 +99,7 @@ local function sync()
           old[name] = version or pkg:is_installed() and "unknown version" or nil
           -- Mason goes by the receipt to remove the links of the old version.
           -- Without a readable one, they would be in the way.
-          pkg:install({ force = version == nil })
+          pkg:install({ force = version == nil or not complete(pkg) })
         end
         pending[name] = pkg
       end
@@ -100,11 +122,28 @@ local function sync()
     local pkg = pending[name]
     if pkg and current(pkg) then
       local new = pkg:get_latest_version()
-      out(("  %s %s"):format(name, old[name] and old[name] .. " -> " .. new or new .. " (first installation)"))
+      local change = new .. " (first installation)"
+      if old[name] == new then
+        change = new .. " (repaired)"
+      elseif old[name] then
+        change = old[name] .. " -> " .. new
+      end
+      out(("  %s %s"):format(name, change))
     elseif pkg then
       failed[#failed + 1] = name
     end
   end
+  -- Also for check-setup.sh.
+  local wanted_links = {}
+  for _, name in ipairs(names) do
+    local ok, pkg = pcall(registry.get_package, name)
+    if ok and pkg:is_installed() then
+      vim.list_extend(wanted_links, links(pkg))
+    end
+  end
+  table.sort(wanted_links)
+  vim.fn.writefile(wanted_links, vim.fn.stdpath("data") .. "/mason/wanted-links")
+
   table.sort(failed)
   assert(#failed == 0, "could not install " .. table.concat(failed, ", "))
   out(("  %d tools are installed and up to date."):format(vim.tbl_count(wanted)))

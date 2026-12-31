@@ -96,13 +96,13 @@ fi
 need_from setup-00-packages "${PACKAGE_COMMANDS[@]}"
 need_from setup-01-devtools lazygit node nvim tree-sitter
 
-# The Nerd Font is only needed for the icons, so a missing one is a warning
-# rather than a reason to stop. grep reads fc-list to the end rather than
-# quitting at the first match (-q): under pipefail an early quit sends fc-list
-# SIGPIPE and the pipeline fails although the font is there.
+# For the icons. grep reads fc-list to the end rather than quitting at the first
+# match (-q): under pipefail an early quit sends fc-list SIGPIPE and the
+# pipeline fails although the font is there.
 if ! fc-list 2> /dev/null | grep -i "nerd font" > /dev/null; then
-    log "Warning: no Nerd Font found. Icons will render as boxes."
-    log "setup-00-packages.sh installs the Nerd Font symbols."
+    echo "There is no Nerd Font, which the icons of Neovim need. Run this first:" >&2
+    echo "  $SETUP_DIR/setup-00-packages.sh --force" >&2
+    exit 1
 fi
 
 nvim --version | head -1

@@ -8,12 +8,18 @@
 # Installed by setup-00-packages.sh in ~/.config/dev-workstation and replaced
 # by update-all.sh: put settings of your own into ~/.zshrc.
 
-# Adds a directory at the front, unless it is on PATH already.
+# Puts a directory at the front of PATH, also when it is on it already: a line
+# in another file may have added it at the end, where a program of the system
+# would come first.
 _dw_path() {
-    case ":$PATH:" in
-        *":$1:"*) ;;
-        *) PATH="$1:$PATH" ;;
-    esac
+    _dw_rest="$PATH:"
+    _dw_kept=""
+    while [ -n "$_dw_rest" ]; do
+        _dw_entry="${_dw_rest%%:*}"
+        _dw_rest="${_dw_rest#*:}"
+        [ "$_dw_entry" = "$1" ] || _dw_kept="$_dw_kept:$_dw_entry"
+    done
+    PATH="$1$_dw_kept"
 }
 
 _dw_path "$HOME/.local/bin"
@@ -58,7 +64,6 @@ if [ -r "$NVM_DIR/alias/default" ]; then
     if [ -d "$_dw_node" ]; then
         _dw_path "$_dw_node"
     fi
-    unset _dw_node _dw_rest _dw_kept _dw_entry
 fi
 
 # When the finished package of a version cannot be downloaded, nvm would
@@ -67,6 +72,7 @@ export NVM_NO_SOURCE_FALLBACK=1
 
 export PATH
 unset -f _dw_path
+unset _dw_node _dw_rest _dw_kept _dw_entry
 
 # What programs open when they want something edited: Claude Code on Ctrl-G,
 # Ctrl-X Ctrl-E at the prompt, crontab -e. Git has its own setting.
