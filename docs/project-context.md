@@ -31,6 +31,7 @@ The comments at the top of `common.sh` explain how the scripts handle failures, 
 - **HTTP requests are sent with `xh`, not from Neovim.** The plugin behind LazyVim's `util.rest` needs a closed-source program and a personal license token.
 - **One .NET SDK is installed, the latest,** and **Node.js is never compiled,** see [the tools guide](tools.md#languages).
 - **Neovim, Alacritty and the fonts** are only updated after a question, by the setup too: a new Neovim can break plugins.
+- **Neovim installs some tools a second time,** such as `ruff` and `shellcheck`, with Mason. LazyVim is made like this, and an exception would need care with every new tool.
 - **The JetBrains IDEs are updated by hand in Toolbox.** The setup only installs Toolbox.
 - **The setup only runs on Ubuntu 26.04 and x86-64, the updates and `clean-tmp` everywhere,** so that they still work after an upgrade to a newer Ubuntu.
 - **A script that needs Git does not run while `GIT_DIR` or a variable like it is set.** It clears nothing itself.
