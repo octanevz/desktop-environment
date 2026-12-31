@@ -5,6 +5,9 @@
 --
 --   nvim --headless "+luafile mason-sync.lua"
 --
+-- Prints the old and the new version of each tool it has replaced, so that the
+-- log of update-all.sh has the one to go back to.
+--
 -- Ends Neovim itself, with 1 when something is missing or out of date
 -- afterwards.
 local function out(text)
@@ -43,8 +46,14 @@ local function sync()
     wanted[name] = true
   end
 
+  -- nil when it is not installed, or when its version cannot be read. Mason
+  -- raises an error for a damaged receipt.
+  local function installed_version(pkg)
+    local ok, version = pcall(pkg.get_installed_version, pkg)
+    return ok and pkg:is_installed() and version or nil
+  end
   local function current(pkg)
-    return pkg:is_installed() and pkg:get_installed_version() == pkg:get_latest_version()
+    return installed_version(pkg) == pkg:get_latest_version()
   end
 
   -- For check-setup.sh, which does not start Neovim.
@@ -55,14 +64,20 @@ local function sync()
 
   -- One that Mason does not know, after it was renamed for example, must not
   -- keep the others from being installed.
-  local pending, failed = {}, {}
+  local pending, old, failed = {}, {}, {}
   for _, name in ipairs(names) do
     local ok, err = pcall(function()
       local pkg = registry.get_package(name)
       if not current(pkg) then
-        out(("  %s %s"):format(name, pkg:get_latest_version()))
+        out(("  %s..."):format(name))
+        -- One that is being installed already was missing when Neovim started:
+        -- LazyVim begins with those by itself.
         if not pkg:is_installing() then
-          pkg:install()
+          local version = installed_version(pkg)
+          old[name] = version or pkg:is_installed() and "unknown version" or nil
+          -- Mason goes by the receipt to remove the links of the old version.
+          -- Without a readable one, they would be in the way.
+          pkg:install({ force = version == nil })
         end
         pending[name] = pkg
       end
@@ -81,8 +96,12 @@ local function sync()
     return true
   end, 500)
 
-  for name, pkg in pairs(pending) do
-    if not current(pkg) then
+  for _, name in ipairs(names) do
+    local pkg = pending[name]
+    if pkg and current(pkg) then
+      local new = pkg:get_latest_version()
+      out(("  %s %s"):format(name, old[name] and old[name] .. " -> " .. new or new .. " (first installation)"))
+    elseif pkg then
       failed[#failed + 1] = name
     end
   end

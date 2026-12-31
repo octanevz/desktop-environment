@@ -69,6 +69,7 @@ The extras of LazyVim, each with the tools it needs. All of them keep their defa
 
 | Extras | What for |
 |--------|----------|
+| None, only `languages.lua` | CSS and SCSS, with completion and checks. Rules the language server does not know are not marked, because Tailwind has its own, such as `@apply` |
 | `lang.python`, `lang.typescript`, `lang.angular`, `lang.tailwind`, `linting.eslint` | Python, TypeScript and React, Angular, Tailwind CSS, ESLint. The last three only in projects that use them |
 | `lang.dotnet`, `lang.rust`, `lang.solidity` | C#, Rust, Solidity. `csharp-ls` takes the place of the language server of the extra, because Claude Code uses it too. Without `rust-analyzer`, only highlighting and the versions in `Cargo.toml` work. A project for Solana is not checked with all features at once, because they exclude each other |
 | `lang.sql` | A database browser and `sqlfluff`, which goes by the `.sqlfluff` of a project or else by PostgreSQL |
@@ -100,7 +101,7 @@ Only what editors and agents need runs on the machine itself.
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Node.js LTS with `nvm` | Runs Codex, OpenCode and the language servers | `nvm` is only loaded when it is used, so a new terminal opens quickly. Node.js is never compiled: if the finished package cannot be downloaded, `nvm install` fails, and you try again later |
+| Node.js LTS with `nvm` | Runs OpenCode and the language servers | `nvm` is only loaded when it is used, so a new terminal opens quickly. Node.js is never compiled: if the finished package cannot be downloaded, `nvm install` fails, and you try again later |
 | `prettier`, `markdownlint-cli2`, `@kayvan/markdown-tree-parser` | Format web files, check Markdown, split long Markdown files | From npm. The last one brings the command `md-tree` |
 | `pyright`, `typescript-language-server`, `typescript` | Language servers for the agents | `typescript` stays on version 6, because the server does not work with 7 |
 | `uv` | Python packages, environments and versions | Replaces `pip`, `venv` and `pyenv` in daily use |
@@ -114,10 +115,13 @@ Only what editors and agents need runs on the machine itself.
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
 | Claude Code | Coding agent | Its sandbox is on, and it asks before it uses Docker, see [the guide](ubuntu.md#the-sandbox-of-the-agents). Its plugins are in the next table |
-| Codex (`@openai/codex`), OpenCode (`opencode-ai`) | Two more agents | Defaults. Codex turns its sandbox on by itself. Without `opencode-ai` in the list, nothing is set up for OpenCode |
+| Codex | Coding agent | From the installer of OpenAI, so that it needs no Node.js and starts whichever version a terminal has selected. Turns its sandbox on by itself, otherwise defaults |
+| OpenCode (`opencode-ai`) | Coding agent | Defaults. Without `opencode-ai` in the list, nothing is set up for it |
 | Orca ADE | Several agents side by side, each in its own copy of the project | Its skills are installed for all agents: `orca-cli` lets them use its terminals and copies, `orchestration` hand work to each other, and `orca-computer-use` operate windows |
 | `find-skills` | Lets the agents find and install more skills | |
 | `bubblewrap`, `socat` | Needed by the sandboxes | |
+
+Earlier versions of the setup installed Codex with npm. `update-all` removes that one from the default Node.js version and names the other versions that still have it. To remove it there too, with the version it names: `nvm exec v24.24.0 npm uninstall -g @openai/codex`.
 
 The plugins of Claude Code are the official ones, except for `codex-debate`. They keep their defaults:
 
@@ -140,7 +144,9 @@ The plugins of Claude Code are the official ones, except for `codex-debate`. The
 | `lazygit` | Git in the terminal | Shows diffs with `delta` as well, which it does not take from the Git settings; `Shift` and the key for the vertical bar switches to its own display. See [`config.yml`](../linux/ubuntu/2604-dev/config/lazygit/config.yml) |
 | `git-absorb`, `git-lfs` | Put small corrections into the right commit, store large files | LFS is registered, or a clone would have placeholders instead of the files |
 | `pre-commit`, `gitleaks`, `shellcheck`, `shfmt` | Checks before a commit: secrets and shell scripts | Set up per repository |
+| `openssh-client`, `gcr4` | SSH, and the agent of GNOME for its keys | The agent keeps the passphrases in the GNOME keyring, so that you enter each of them once. `setup-ssh.sh` sets up the keys you copy into `~/.ssh`, and tells SSH which one is for GitHub and which for Azure DevOps, which refuses the repository when it is offered the wrong one first. The keys of the two servers come from [GitHub](https://api.github.com/meta) and [Microsoft](https://learn.microsoft.com/en-us/azure/devops/repos/git/use-ssh-keys-to-authenticate) |
 | GitHub CLI, Azure CLI | Work with GitHub and Azure | From their own package sources. The logins are optional |
+| `azure-devops` | Extension of the Azure CLI for pull requests in Azure DevOps (`az repos pr`) | Installed right away, because the Azure CLI would ask at the first command, which an agent cannot answer. It uses the login of `az login`, so no access token is stored, and takes the organization, project and repository from `origin` |
 | `psql` (`postgresql-client`), `pgcli`, `sqlcmd`, `sqlite3` | PostgreSQL, SQL Server and SQLite | Neovim's database browser uses all but `pgcli` |
 
 | Git setting | Reason |
@@ -181,13 +187,14 @@ Packages from apt are signed, and snaps too. The scripts compare the keys of the
 | `uv`, also when it is updated | SHA-256 of its installer from GitHub; the installer then compares the program |
 | .NET SDK, JetBrains Toolbox, `rustup`, the Rust toolchain for Alacritty | Checksum of the publisher |
 | `nvm`, Alacritty | Signature of the maintainers. The libraries Alacritty is built with have their checksums in its source code |
-| Claude Code, herdr, Node.js | Their installers, or `nvm`, compare a checksum. For Claude Code, nobody compares the signature that Anthropic publishes for its list of checksums |
+| Claude Code, Codex, herdr, Node.js | Their installers, or `nvm`, compare a checksum. For Claude Code, nobody compares the signature that Anthropic publishes for its list of checksums |
 | Packages from npm, the `uv` tools | npm and `uv` compare them with the checksum in the registry |
+| The extension of the Azure CLI | The Azure CLI compares it with the SHA-256 in the list of Microsoft |
 | Docker images | Docker compares the content with the checksum the registry names |
 
 For the rest, nobody compares anything. It comes over an encrypted connection from its publisher:
 
-- the installer scripts of Oh My Zsh, Claude Code and herdr, and the GNOME extensions;
+- the installer scripts of Oh My Zsh, Claude Code, Codex and herdr, and the GNOME extensions;
 - what is cloned with Git without a signature: the Zsh plugins, the themes, the LazyVim starter, the Neovim plugins and what they download themselves, such as the program for the Markdown preview;
 - the parsers of Neovim, which are compiled here from their source code;
 - the tools Mason installs in Neovim, except for those from npm and PyPI;

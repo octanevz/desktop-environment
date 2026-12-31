@@ -15,7 +15,8 @@
 #
 # Not in this file are the large applications, which are always installed:
 # Google Chrome, Visual Studio Code, Orca, JetBrains Toolbox, the GitHub CLI
-# (gh) and the Azure CLI (az). The Docker images are in DOCKER_IMAGES of
+# (gh) and the Azure CLI (az). Nor are Claude Code and Codex, which have
+# installers of their own. The Docker images are in DOCKER_IMAGES of
 # setup-02-docker-images.sh, and the extras of LazyVim in enable_extras of
 # setup-04-lazyvim.sh.
 # =============================================================================
@@ -44,6 +45,7 @@ FORMATS_LOCALE="de_DE.UTF-8"
 # - dconf-cli: the GNOME settings; git-delta: the pager of Git
 # - gnupg: checks the keys of package sources and the signatures of releases
 # - golang-docker-credential-helpers: keeps the logins of Docker in the keyring
+# - openssh-client and gcr4, which has the SSH agent of GNOME: setup-ssh.sh
 # - pre-commit, gitleaks, shellcheck and shfmt: the commit hooks here
 #
 # Ubuntu has the names of the 64-bit time_t transition, such as libfuse2t64
@@ -64,6 +66,7 @@ APT_PACKAGES=(
     fd-find
     fontconfig
     fzf
+    gcr4
     git
     git-delta
     git-lfs
@@ -86,6 +89,7 @@ APT_PACKAGES=(
     libxkbcommon0
     libxkbcommon-x11-0
     locales
+    openssh-client
     pre-commit
     python3
     python3-venv
@@ -189,7 +193,6 @@ GITHUB_TOOLS=(
 # The language servers are for the plugins of Claude Code.
 NPM_PACKAGES=(
     # Needed by other parts
-    @openai/codex
     markdownlint-cli2
     prettier
     pyright
@@ -210,6 +213,22 @@ UV_TOOLS=(
     # Optional
     nbstripout
 )
+
+# The host keys of the two servers setup-ssh.sh sets up: host, type and key.
+# With them, SSH need not ask at the first connection whether the key is right.
+# They have to be changed here when the services change theirs:
+# - GitHub publishes the keys at https://api.github.com/meta
+# - Microsoft publishes the fingerprints, which "ssh-keygen -lf" prints, at
+#   https://learn.microsoft.com/en-us/azure/devops/repos/git/use-ssh-keys-to-authenticate
+SSH_HOST_KEYS=(
+    "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+    "github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg="
+    "github.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk="
+    "ssh.dev.azure.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC7Hr1oTWqNqOlzGJOfGJ4NakVyIzf1rXYd4d7wo6jBlkLvCA4odBlL0mDUyZ0/QUfTTqeu+tm22gOsv+VrVTMk6vwRU75gY/y9ut5Mb3bR5BV58dKXyq9A9UeB5Cakehn5Zgm6x1mKoVyf+FFn26iYqXJRgzIZZcZ5V6hrE0Qg39kZm4az48o0AUbf6Sp4SLdvnuMa2sVNwHBboS7EJkm57XQPVU3/QpyNLHbWDdzwtrlS+ez30S3AdYhLKEOxAG8weOnyrtLJAUen9mTkol8oII1edf7mWWbWVf0nBmly21+nZcmCTISQBtdcyPaEno7fFQMDD26/s0lfKob4Kw8H"
+)
+
+# The extensions of the Azure CLI.
+AZ_EXTENSIONS=(azure-devops)
 
 # setup-agents.sh. find-skills comes from the skills CLI, the others from Orca.
 CLAUDE_PLUGINS=(

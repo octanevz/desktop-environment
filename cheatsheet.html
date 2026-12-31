@@ -654,6 +654,7 @@ const data = [
         ['Only Ubuntu packages and snaps', '`update-sys`'],
         ['Answer the questions up front', '`PULL_DOCKER_IMAGES=1 update-all`', '# 1 = yes, 0 = no; also UPDATE_NEOVIM, UPDATE_ALACRITTY and UPDATE_FONTS'],
         ['Free disk space: temporary files and download caches', '`clean-tmp`', '# asks at the start about the Docker build cache'],
+        ['Which files in /tmp and /var/tmp would go?', '`clean-tmp --dry-run`', '# deletes nothing; the caches are not in the list'],
         ['Does everything work? Lists the problems', '`check-setup`', '# changes no settings'],
       ]},
       { title: 'Only one part', label: 'now and then', rows: [
@@ -663,6 +664,7 @@ const data = [
       { title: 'Logins', label: 'once per machine', rows: [
         ['GitHub (asks)', '`./setup-07-git.sh --force`'],
         ['Azure', '`az login`', '# no browser? az login --use-device-code'],
+        ['Set up the SSH keys in ~/.ssh', '`./setup-ssh.sh`', '# again after you have added one'],
         ['Test the SSH key for GitHub', '`ssh -T git@github.com`'],
         ['Claude Code / Codex', '`claude auth login` · `codex login`'],
         ['Copilot, inside Neovim', '`:Copilot auth`'],
@@ -803,6 +805,9 @@ const data = [
         ['List / switch subscription', '`az account list -o table` · `az account set -s name`'],
         ['List resource groups', '`az group list -o table`'],
         ['Find a command', '`az find "create vm"`'],
+        ['Open a pull request in Azure DevOps', '`az repos pr create --title "…" --open`', '# push the branch first; --open shows it in the browser'],
+        ['List them', '`az repos pr list -o table`'],
+        ['Check one out', '`az repos pr checkout --id 12`'],
       ]},
       { title: 'Small helpers', label: 'worth knowing', rows: [
         ['Examples for a command', '`tldr tar`'],

@@ -42,13 +42,21 @@ Before each update that changes something, `update-all` saves the versions of al
 
 4. Run `:Lazy restore` in Neovim and restart it.
 
+That is for the plugins. When a language server or another tool stops working in Neovim, the log of the update has the version that worked before, in a line such as `pyright 1.1.413 -> 1.1.414`. This searches all logs:
+
+```bash
+grep -ah -e ' -> ' ~/.local/state/dev-workstation/logs/update-all-*.log
+```
+
+Install it again in Neovim with `:MasonInstall pyright@1.1.413`. The next `update-all` moves it to the newest version again.
+
 ### After `git pull` in this repository
 
 `update-all` brings the shell settings and most tools up to date, but it installs no new packages from apt, npm or `uv`, and a completed setup script does nothing when you run it again. So:
 
 1. Run `update-all`.
 2. Run `check-setup`. It compares the machine with the new lists and names the script for everything that is missing.
-3. Run that script with `--force`, unless it is `setup-agents.sh`, which has no such option and always runs. `--force` is for the numbered scripts, and for `run-setup.sh`, which hands it on to all of 02 to 06.
+3. Run that script with `--force`, unless it is `setup-agents.sh` or `setup-ssh.sh`, which have no such option and always run. `--force` is for the numbered scripts, and for `run-setup.sh`, which hands it on to all of 02 to 06.
 
 Before a newer Neovim, Alacritty or font replaces one that works, the scripts ask. Most of them only add what is missing. These also replace settings:
 
@@ -62,7 +70,18 @@ Before a newer Neovim, Alacritty or font replaces one that works, the scripts as
 
 Two more replace settings every time they run. `setup-agents.sh` installs the skills of Orca again; Orca keeps the old ones in `~/.agents/.orca-skill-backups`. `update-all` replaces the files in `~/.config/dev-workstation`, without a backup: put settings of your own into `~/.zshrc`.
 
-When `check-setup` only notes that a configuration file differs, compare it with the one in `config/` and take over by hand what you like. For `languages.lua` of Neovim, it prints the command.
+When `check-setup` only notes that a configuration file differs, compare it with the one in `config/` and take over by hand what you like.
+
+**`languages.lua` of Neovim** is such a file: it has the settings for the languages, and nothing replaces it, because it may have lines of your own. After a change in the repository, such as the support for CSS:
+
+1. Compare the two, in the folder of the scripts:
+
+   ```bash
+   diff ~/.config/nvim/lua/plugins/languages.lua config/nvim/languages.lua
+   ```
+
+2. If you have changed nothing yourself, copy the new one with the command `check-setup` prints. Otherwise, take over the new lines by hand. For CSS, these are `cssls` under `servers` and the block for `nvim-treesitter`.
+3. Run `update-all`, which installs the language server, and start Neovim, which installs the parser for the colours.
 
 **If the setup is from before Bash was dropped:** `update-all` removes the settings for the interactive Bash, which now only runs scripts. The line in `~/.bashrc` does nothing any more and can stay. `sudo apt remove ble.sh` removes the package that is no longer needed.
 
@@ -80,6 +99,8 @@ When `check-setup` only notes that a configuration file differs, compare it with
 It does not start while a setup or update is running. When something cannot be removed, it carries on and shows it in red at the end; a cache that is in use is left out. It also lists old Node.js versions, the backups the setup scripts made and the skills Orca has replaced, with their sizes, and a `target` folder in the source code of Alacritty, where earlier versions of the setup built it. It does not delete these.
 
 Docker images, containers, your other volumes, the trash and your project files are not touched. Your own files in `/tmp` and `/var/tmp` are not downloaded again, so keep nothing there that you still need.
+
+To look first, run `clean-tmp --dry-run`. It lists the files it would delete from `/tmp` and `/var/tmp`, and the old Orca installers, and deletes nothing. **This is not all that a real run deletes:** the caches, the programs of `npx` and the other points above are not in the list, because they can be downloaded or built again.
 
 ## Debian
 

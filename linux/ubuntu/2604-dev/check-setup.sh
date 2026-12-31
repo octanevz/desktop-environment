@@ -12,7 +12,7 @@ set -uo pipefail
 # - Checks Docker, its log settings, where it keeps logins, and the limits for
 #   file watchers
 # - Checks the plugins and tools of Neovim
-# - Checks the Git settings
+# - Checks the Git settings and the SSH keys
 # - Checks the agents, their plugins, skills and integrations, and whether
 #   their sandboxes can start
 # - Compares the configuration files and GNOME settings with config/
@@ -279,6 +279,8 @@ check_tools "setup-01-devtools.sh --force" \
     uv ruff dotnet csharp-ls herdr
 check_optional "setup-01-devtools.sh --force" nbstripout nbstripout "${UV_TOOLS[@]}"
 check_optional "setup-01-devtools.sh --force" @devcontainers/cli devcontainer "${NPM_PACKAGES[@]}"
+check_list "All extensions of the Azure CLI are installed" "Missing extensions of the Azure CLI" "update-all" \
+    "$(lines "${AZ_EXTENSIONS[@]}")" "$(timeout 30 az extension list --query '[].name' --output tsv 2> /dev/null < /dev/null)"
 # The language server does not work with every major version of TypeScript.
 for entry in "node|Node.js|$NODE_MAJOR" "tsc|TypeScript|$TYPESCRIPT_MAJOR"; do
     IFS='|' read -r tool name major <<< "$entry"
@@ -474,6 +476,13 @@ check "Notebook diffs are set up" "Notebook diffs are not set up" "setup-07-git.
 # -----------------------------------------------------------------------------
 step "Agents"
 check_tools "setup-01-devtools.sh --force" claude codex
+# Earlier versions of the scripts installed Codex with npm. Where that one is
+# still there, it comes first on PATH.
+CODEX_STARTS="$(command -v codex)"
+if [ -n "$CODEX_STARTS" ] && [ "$CODEX_STARTS" != "$HOME/.local/bin/codex" ]; then
+    problem "codex starts $CODEX_STARTS, not $HOME/.local/bin/codex" \
+        "update-all, which removes the one of npm from the default Node.js version; remove any other by hand"
+fi
 check_optional "setup-01-devtools.sh --force" opencode-ai opencode "${NPM_PACKAGES[@]}"
 # Not started: Orca is an application with a window.
 check_present "setup-01-devtools.sh --force" orca-ide
@@ -627,6 +636,70 @@ if ENABLED_EXTENSIONS="$(timeout 10 gnome-extensions list --enabled 2> /dev/null
     done
 else
     note "The GNOME extensions can only be checked in a terminal on the desktop"
+fi
+
+# -----------------------------------------------------------------------------
+# Check the SSH keys
+# -----------------------------------------------------------------------------
+# Does not start ssh, which could ask for something or connect.
+step "SSH keys"
+
+# ssh_identities HOST - prints the keys ~/.ssh/config names in the blocks for
+# the host, a line each. Fails when there is no such block.
+ssh_identities() {
+    awk -v host="$1" '
+        { sub(/\r$/, ""); sub(/^[ \t]+/, ""); key = tolower($1) }
+        key == "host" { block = 0; for (i = 2; i <= NF; i++) if ($i == host) block = found = 1 }
+        key == "match" { block = 0 }
+        block && key == "identityfile" {
+            sub(/^[^ \t=]+[ \t=]+/, ""); sub(/[ \t]+$/, ""); gsub(/^"|"$/, ""); gsub(/%%/, "%"); print
+        }
+        END { exit !found }' "$SSH_DIR/config" 2> /dev/null
+}
+
+find_ssh_keys
+if [ ${#SSH_KEYS[@]} -eq 0 ]; then
+    note "There are no keys in $SSH_DIR. Copy yours there and run setup-ssh.sh, if you want to use some"
+else
+    SSH_OPEN=""
+    for name in "" "${SSH_KEYS[@]}"; do
+        if [ -n "$(find -L "$SSH_DIR/$name" -maxdepth 0 -perm /077 2> /dev/null)" ]; then
+            SSH_OPEN+=" $(quoted "$SSH_DIR/$name")"
+        fi
+    done
+    if [ -z "$SSH_OPEN" ]; then
+        ok "Only you can read the SSH keys"
+    else
+        problem "Others can read, or have access to:$SSH_OPEN" "setup-ssh.sh"
+    fi
+
+    # Without the .pub file, the agent of GNOME does not find the key.
+    while read -r host; do
+        if ! SSH_IDENTITIES="$(ssh_identities "$host")"; then
+            continue
+        fi
+        while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            file="${file/#\~/$HOME}"
+            if [ -e "$file.pub" ]; then
+                ok "The key for $host has its .pub file"
+            else
+                problem "$(quoted "$file"), the key for $host, has no .pub file" "setup-ssh.sh"
+            fi
+        done <<< "$SSH_IDENTITIES"
+        if ! ssh-keygen -F "$host" -f "$SSH_DIR/known_hosts" > /dev/null 2>&1; then
+            note "SSH does not know the server $host yet, and asks at the first connection. setup-ssh.sh adds its key"
+        fi
+    done < <(printf '%s\n' "${SSH_HOST_KEYS[@]%% *}" | sort -u)
+
+    if [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || [ -n "${SSH_CONNECTION:-}" ]; then
+        note "The SSH agent can only be checked in a terminal on the desktop"
+    elif [[ "${SSH_AUTH_SOCK:-}" == */gcr/ssh ]] && [ -S "$SSH_AUTH_SOCK" ]; then
+        ok "The SSH agent of GNOME is the active one"
+    else
+        problem "The SSH agent of GNOME is not the active one, so the keyring does not unlock the keys" \
+            "log out and in again; if that does not help, look for what sets SSH_AUTH_SOCK, now '${SSH_AUTH_SOCK:-}'"
+    fi
 fi
 
 # -----------------------------------------------------------------------------

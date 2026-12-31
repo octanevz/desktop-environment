@@ -29,8 +29,23 @@ return {
 
         -- Only in Angular projects, not in every TypeScript or HTML file.
         angularls = { workspace_required = true },
+
+        -- CSS and SCSS, which no extra covers outside of Tailwind. The rules
+        -- of Tailwind, such as @apply, are unknown to this server and would
+        -- all be marked as mistakes.
+        cssls = {
+          settings = {
+            css = { lint = { unknownAtRules = "ignore" } },
+            scss = { lint = { unknownAtRules = "ignore" } },
+          },
+        },
       },
     },
+  },
+  {
+    "nvim-treesitter/nvim-treesitter",
+    -- The one for SCSS comes with the lang.angular extra.
+    opts = { ensure_installed = { "css" } },
   },
   {
     "mason-org/mason.nvim",

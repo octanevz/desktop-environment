@@ -12,9 +12,8 @@ set -euo pipefail
 # - Asks whether to log in to GitHub, unless the GitHub CLI already is, and
 #   registers it as the credential helper for HTTPS remotes
 #
-# It does NOT touch SSH: the keys are restored into ~/.ssh and added to the
-# agent by hand, which is a per-login matter rather than configuration. Put
-# "AddKeysToAgent yes" in ~/.ssh/config to have every key added on first use.
+# It does NOT touch SSH: setup-ssh.sh does, once you have copied your keys into
+# ~/.ssh.
 #
 # It does NOT configure commit signing: signing everything by default fails
 # closed wherever the key cannot be reached - an SSH session, cron, a
@@ -326,7 +325,7 @@ attempt "the Git LFS filters" register_lfs
 # The login names every choice the wizard would otherwise ask about.
 # --git-protocol ssh, because the remotes here are SSH; --skip-ssh-key, because
 # with SSH chosen the wizard next offers to generate a key and upload it to
-# GitHub, while the keys here are restored into ~/.ssh by hand.
+# GitHub, while setup-ssh.sh sets up the keys you already have.
 step "Log in to GitHub (optional)"
 github_logged_in() {
     gh auth status --active --hostname github.com > /dev/null 2>&1

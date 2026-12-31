@@ -47,7 +47,7 @@ The Ubuntu setup also changes defaults you may be used to:
 
 1. [Create a virtual machine](docs/virtual-machine.md), install Ubuntu or Debian in it and back it up. Skip this if you already have one.
 2. Run the setup scripts: [Ubuntu 26.04 LTS](docs/ubuntu.md) or [Debian 13 (Trixie)](docs/debian.md).
-3. Do what remains to be done by hand, such as SSH keys, logins and the first start of some applications. [The guide for Ubuntu](docs/ubuntu.md#what-remains-to-be-done-by-hand) lists it. On Debian, its steps for the SSH keys, Chrome, Visual Studio Code and JetBrains Toolbox apply as well; the others are for Ubuntu.
+3. Do what remains to be done by hand, such as SSH keys, logins and the first start of some applications. [The guide for Ubuntu](docs/ubuntu.md#what-remains-to-be-done-by-hand) lists it. On Debian, set up [the SSH keys](docs/debian.md#ssh-keys) as its own guide says. The steps for Chrome, Visual Studio Code and JetBrains Toolbox apply there as well; the others are for Ubuntu.
 
 ## Daily use
 

@@ -17,12 +17,14 @@ set -euo pipefail
 # - Installs Orca ADE
 # - Installs JetBrains Toolbox
 # - Installs GitHub CLI
-# - Installs Azure CLI
+# - Installs Azure CLI and its extensions
 # - Installs sqlcmd, the SQL Server command line client
+# - Installs Codex, and removes the one from npm of earlier versions of this
+#   script
 # - Installs Node.js using nvm, which new shells load only when it is used
-# - Installs npm packages (Codex CLI, OpenCode, markdown-tree-parser,
-#   Prettier, markdownlint-cli2, the Pyright and TypeScript language
-#   servers, the Dev Containers CLI)
+# - Installs npm packages (OpenCode, markdown-tree-parser, Prettier,
+#   markdownlint-cli2, the Pyright and TypeScript language servers, the Dev
+#   Containers CLI)
 # - Installs uv (Python packages, projects and interpreters) and Ruff, the
 #   Python linter and formatter
 # - Installs nbdime (readable diffs of Jupyter notebooks) and nbstripout
@@ -549,6 +551,12 @@ EOF
 }
 attempt "the Azure CLI" install_azure_cli
 
+# Without the extension, the first command that needs it asks whether to
+# install it, which an agent cannot answer.
+for extension in "${AZ_EXTENSIONS[@]}"; do
+    attempt "the extension $extension of the Azure CLI" install_az_extension "$extension"
+done
+
 # -----------------------------------------------------------------------------
 # Install sqlcmd
 # -----------------------------------------------------------------------------
@@ -558,6 +566,19 @@ attempt "the Azure CLI" install_azure_cli
 # mssql-tools18 package, which needs the ODBC driver. update-all.sh refreshes
 # it.
 attempt "sqlcmd" install_tool sqlcmd
+
+# -----------------------------------------------------------------------------
+# Install Codex
+# -----------------------------------------------------------------------------
+# With the installer of OpenAI, which puts a link into ~/.local/bin. So Codex
+# does not need Node.js and starts whatever version a terminal has selected.
+# Before the step for Node.js, see drop_npm_codex in common.sh.
+install_codex_step() {
+    step "Install Codex"
+    install_codex
+}
+attempt "Codex" install_codex_step
+drop_npm_codex
 
 # -----------------------------------------------------------------------------
 # Install Node.js using nvm
@@ -587,15 +608,16 @@ attempt "Node.js" install_nodejs
 
 # The part above ran in a subshell, so its PATH is gone.
 set_user_path
+drop_npm_codex last
 
 # -----------------------------------------------------------------------------
 # Install npm packages
 # -----------------------------------------------------------------------------
-# Codex CLI and OpenCode are the two coding agents next to Claude Code, which
-# has its own installer below. pyright and typescript-language-server (with
-# typescript) are the servers the pyright-lsp and typescript-lsp Claude Code
-# plugins from setup-agents.sh expect to find on PATH. TypeScript is held at
-# the major version lists.sh names - see there.
+# OpenCode is the third coding agent, next to Codex above and Claude Code
+# below, which have installers of their own. pyright and
+# typescript-language-server (with typescript) are the servers the pyright-lsp
+# and typescript-lsp Claude Code plugins from setup-agents.sh expect to find on
+# PATH. TypeScript is held at the major version lists.sh names - see there.
 #
 # The Dev Containers CLI starts the container a project describes in its
 # devcontainer.json and runs commands in it, from a terminal or an agent; VS

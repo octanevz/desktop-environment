@@ -26,6 +26,11 @@ set -euo pipefail
 # the source tree of Alacritty, and the caches of desktop programs such as
 # Chrome, which limit these themselves.
 #
+# With --dry-run, it only lists the files it would remove from /tmp and
+# /var/tmp, and the old installers of Orca, and ends. The files there can be
+# your own, and nothing brings them back. The caches and what belongs to Docker
+# are not in that list.
+#
 # It does not start while a setup or update script is running.
 #
 # There is an alias for it, see config/shell/zsh.zsh.
@@ -37,7 +42,38 @@ TMP_MAX_AGE="3d"
 
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
-refuse_arguments "$@"
+usage() {
+    cat << EOF
+Usage: clean-tmp [--dry-run]
+
+Removes temporary files and download caches.
+
+  --dry-run  only lists the files it would remove from /tmp and /var/tmp, and
+             the old installers of Orca. The list does not have what a real run
+             removes besides: the download caches, the programs of npx, the
+             environments of pre-commit, the build files of Alacritty and, after
+             a question, the Docker build cache
+EOF
+}
+DRY_RUN=0
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run)
+            DRY_RUN=1
+            # shellcheck disable=SC2034 # own_command in common.sh reads it
+            RETRY_OPTION="--dry-run"
+            ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Unknown argument: $arg" >&2
+            usage >&2
+            exit 1
+            ;;
+    esac
+done
 refuse_sudo
 use_local_docker
 collect_failures
@@ -51,7 +87,7 @@ collect_failures
 # has nothing to remove. When it does not answer, both steps that need it fail.
 DOCKER_CACHE=""
 DOCKER_ANSWERS=0
-if command -v docker > /dev/null 2>&1 &&
+if [ "$DRY_RUN" = "0" ] && command -v docker > /dev/null 2>&1 &&
     DOCKER_CACHE="$(docker system df --format '{{if eq .Type "Build Cache"}}{{.Reclaimable}}{{end}}' | tr -d '[:space:]')"; then
     DOCKER_ANSWERS=1
 fi
@@ -119,6 +155,9 @@ FREE_BEFORE="$(free_space)"
 #
 # Orca downloads each update of itself, over 250 MB, and keeps the file. The
 # line for a directory that does not exist has no effect.
+#
+# With --dry-run, systemd-tmpfiles gets the same configuration and only says
+# what it would do.
 step "Clean the temporary directories"
 open_tmp_files() {
     local status=0
@@ -147,15 +186,32 @@ only_ended_processes() {
 show_tmp() {
     sudo du -xsh /tmp /var/tmp 2> /dev/null || true
 }
+# list_tmp_files CONFIGURATION - what --dry-run shows.
+list_tmp_files() {
+    local status=0
+    # The file is ours.
+    # shellcheck disable=SC2024
+    sudo systemd-tmpfiles --clean --dry-run - <<< "$1" > "$TMP_DIR/dry-run" 2>&1 || status=$?
+    # Everything but the lines about what it would do, such as an error.
+    grep -v '^Would ' "$TMP_DIR/dry-run" >&2 || true
+    if [ "$status" -ne 0 ]; then
+        return "$status"
+    fi
+    if grep -q '^Would remove ' "$TMP_DIR/dry-run"; then
+        log "Unused for $TMP_MAX_AGE, so a real run would remove:"
+        sed -n -e 's/^Would remove directory \(.*\)$/  \1 (folder)/p' -e 's/^Would remove "/  "/p' "$TMP_DIR/dry-run"
+    else
+        log "Nothing there has been unused for $TMP_MAX_AGE."
+    fi
+}
 clean_tmp_dirs() {
-    local open_files
+    local open_files config
     need_root
     # Not in the configuration itself: a failure would go unnoticed there, and
     # the open files would not be spared.
     open_files="$(open_tmp_files)"
-    log "Before:"
-    show_tmp
-    sudo systemd-tmpfiles --clean - << CONFIG
+    config="$(
+        cat << CONFIG
 e /tmp - - - $TMP_MAX_AGE
 e /var/tmp - - - $TMP_MAX_AGE
 e "${XDG_CACHE_HOME:-$HOME/.cache}/orca-updater/pending" - - - $TMP_MAX_AGE
@@ -170,9 +226,29 @@ x /tmp/scoped_dir*
 x /tmp/ssh-*
 $open_files
 CONFIG
+    )"
+    if [ "$DRY_RUN" = "1" ]; then
+        list_tmp_files "$config"
+        return
+    fi
+    log "Before:"
+    show_tmp
+    sudo systemd-tmpfiles --clean - <<< "$config"
     log "After removing what was unused for $TMP_MAX_AGE:"
     show_tmp
 }
+# The dry run ends here, before the caches: their tools have none, and what
+# they remove comes back when it is needed.
+if [ "$DRY_RUN" = "1" ]; then
+    attempt "the list of the unused temporary files" clean_tmp_dirs
+    if ! show_results; then
+        echo "The errors are further up. To try again: $(own_command)" >&2
+        exit 1
+    fi
+    log "Nothing was removed. A real run also removes the download caches and more"
+    log "that can be downloaded or built again, see: clean-tmp --help"
+    exit 0
+fi
 attempt "the temporary directories" clean_tmp_dirs
 
 # -----------------------------------------------------------------------------

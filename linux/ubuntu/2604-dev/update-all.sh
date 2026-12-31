@@ -11,11 +11,13 @@ set -euo pipefail
 # - Updates the tldr pages
 # - Updates to the latest .NET SDK, and prunes the
 #   older SDKs and runtimes
+# - Updates Codex, and removes the one from npm of earlier versions of the
+#   scripts
 # - Updates nvm and Node.js, carrying the global packages over to the new
 #   version
 # - Updates the global npm packages
 # - Updates uv and the uv tools (Ruff, nbdime, nbstripout)
-# - Updates csharp-ls
+# - Updates csharp-ls and the extensions of the Azure CLI
 # - Updates Claude Code and its plugins
 # - Updates the agent skills
 # - Updates herdr with its agent integrations, and Orca ADE with its skills
@@ -246,6 +248,15 @@ update_dotnet() {
 run_step "the .NET SDK" "" update_dotnet
 
 # -----------------------------------------------------------------------------
+# Update Codex
+# -----------------------------------------------------------------------------
+# With the installer setup-01-devtools.sh uses. A machine where Codex still
+# comes from npm changes over here. Before the step for Node.js, see
+# drop_npm_codex in common.sh.
+run_step "Codex" "" install_codex
+drop_npm_codex
+
+# -----------------------------------------------------------------------------
 # Update nvm and Node.js
 # -----------------------------------------------------------------------------
 # setup-01-devtools.sh installs Node.js with nvm, which apt knows nothing
@@ -265,11 +276,12 @@ run_step "nvm and Node.js" "" update_node
 
 # The step may have moved the default, which the npm and npx calls below use.
 load_node || failed "the default Node.js version"
+drop_npm_codex last
 
 # -----------------------------------------------------------------------------
 # Update the global npm packages
 # -----------------------------------------------------------------------------
-# Codex CLI, the language servers and the rest of what setup-01-devtools.sh
+# OpenCode, the language servers and the rest of what setup-01-devtools.sh
 # installs with npm. "npm update -g" takes every package to its latest version
 # whatever range it was installed with, and would move TypeScript past the
 # major version it is held at - see lists.sh. That one is updated within it.
@@ -349,6 +361,18 @@ update_csharp_ls() {
     dotnet tool update --global csharp-ls
 }
 run_step "csharp-ls" "" update_csharp_ls
+
+# -----------------------------------------------------------------------------
+# Update the extensions of the Azure CLI
+# -----------------------------------------------------------------------------
+# The Azure CLI itself comes from apt. An extension that is missing is
+# installed.
+if command -v az > /dev/null 2>&1; then
+    for extension in "${AZ_EXTENSIONS[@]}"; do
+        run_step "the extension $extension of the Azure CLI" "az extension add --upgrade --name $extension" \
+            install_az_extension "$extension"
+    done
+fi
 
 # -----------------------------------------------------------------------------
 # Update Claude Code

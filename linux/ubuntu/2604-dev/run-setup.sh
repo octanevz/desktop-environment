@@ -33,6 +33,9 @@ for arg in "$@"; do
 done
 # For the scripts below.
 export FORCE="${FORCE:-0}"
+# For the command that starts this again.
+# shellcheck disable=SC2034 # own_command in common.sh reads it
+RETRY_FORCED="$FORCE"
 
 refuse_sudo
 if [ "$FORCE" = "1" ]; then

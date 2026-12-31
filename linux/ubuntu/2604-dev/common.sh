@@ -28,6 +28,8 @@
 # - ask_yes_no and ask_once: ask a yes/no question
 # - offer and offer_alacritty: ask whether to move to a newer version
 # - log_run: records a long run in a log file
+# - quoted: prints a path for a command to copy
+# - SSH_DIR and find_ssh_keys: the private keys in ~/.ssh
 # - use_local_docker: keeps docker commands off a remote machine
 # - take_lock and without_lock: keep two runs of these scripts apart
 # - fetch, fetch_text, download, verify_checksum and run_installer: downloads
@@ -42,9 +44,10 @@
 # - write_completion: writes the completions of a tool for Zsh
 # - install_shell_config: sets up Zsh, and PATH for every shell
 # - load_node and need_node: select the default Node.js, and check that it is
-# - install_docker_helper, install_neovim, install_nerd_fonts, install_nvm,
-#   allow_npm_scripts, install_node, install_uv_release, install_dotnet and
-#   install_orca: the steps the setup scripts share with update-all.sh
+# - install_docker_helper, install_neovim, install_nerd_fonts, install_codex,
+#   drop_npm_codex, install_nvm, allow_npm_scripts, install_node,
+#   install_uv_release, install_dotnet, install_orca and install_az_extension:
+#   the steps the setup scripts share with update-all.sh
 # - setup_begin: parses the arguments, then stops the script when it has
 #   already completed, which setup_pending tells
 # - setup_invalidate: drops the script's completion marker at the point it
@@ -64,7 +67,7 @@
 # in its own subdirectory; a file or directory that is replaced is backed up
 # next to itself as <name>.bak-<timestamp>.
 #
-# The scripts that are meant to run repeatedly - setup-agents.sh,
+# The scripts that are meant to run repeatedly - setup-agents.sh, setup-ssh.sh,
 # update-sys.sh, update-all.sh, clean-tmp.sh and check-setup.sh - source this
 # file for log, step, sudo_keepalive, tmp_dir and the directories, and never
 # call setup_begin, setup_invalidate or setup_end, so they carry no marker and
@@ -142,6 +145,10 @@ RESULTS=""
 CURRENT_STEP=""
 # Set by setup_begin and setup_continues.
 RETRY_FORCED=0
+# The option an update or clean script was started with. Without it, the
+# command that repeats "clean-tmp --dry-run" would delete what was only to be
+# listed.
+RETRY_OPTION=""
 
 # mktemp puts TMP_DIR under TMPDIR when that is set. A relative TMPDIR is
 # made absolute here, against the directory the script was started in:
@@ -372,6 +379,55 @@ tmp_dir() {
     if [ -z "$TMP_DIR" ]; then
         TMP_DIR="$(mktemp -d)"
     fi
+}
+
+# quoted PATH - prints it as it is when it is a plain one, and otherwise so
+# that a shell takes it for one word. That also shows control characters.
+quoted() {
+    if [[ "$1" =~ ^[A-Za-z0-9/._@%+=:,-]+$ ]]; then
+        printf '%s' "$1"
+    else
+        printf '%q' "$1"
+    fi
+}
+
+# find_ssh_keys - looks through ~/.ssh for setup-ssh.sh and check-setup.sh, and
+# sets these to file names there:
+# - SSH_KEYS: the private keys, which are the regular files whose first line is
+#   that of a private key. The name says nothing, so none is interpreted
+# - SSH_MISNAMED: private keys, or links to one, with a name that SSH uses for
+#   something else. They are in none of the other lists
+# - SSH_UNREADABLE: files this user may not read
+SSH_DIR="$HOME/.ssh"
+# shellcheck disable=SC2034 # used by the scripts that source this file
+find_ssh_keys() {
+    local file name
+    SSH_KEYS=() SSH_MISNAMED=() SSH_UNREADABLE=()
+    for file in "$SSH_DIR"/* "$SSH_DIR"/.[!.]*; do
+        [ -f "$file" ] || continue
+        name="${file##*/}"
+        case "$name" in
+            config | known_hosts | authorized_keys | *.pub)
+                ! is_private_key "$file" || SSH_MISNAMED+=("$name")
+                ;;
+            *)
+                if [ -L "$file" ]; then
+                    continue
+                elif [ ! -r "$file" ]; then
+                    SSH_UNREADABLE+=("$name")
+                elif is_private_key "$file"; then
+                    SSH_KEYS+=("$name")
+                fi
+                ;;
+        esac
+    done
+}
+is_private_key() {
+    [[ "$(first_line "$1")" =~ ^-----BEGIN\ ([A-Z0-9]+\ )*PRIVATE\ KEY-----$'\r'?$ ]]
+}
+# Not more than a line can have there, because the file can be anything.
+first_line() {
+    head -c 100 -- "$1" 2> /dev/null | tr -d '\0' | sed -n 1p
 }
 
 # -----------------------------------------------------------------------------
@@ -688,14 +744,14 @@ run_again() {
 }
 
 # Prints the command that repeats this script: the alias of an update or clean
-# script, and the path of a setup script. One that update-all.sh has started is
-# repeated by that: after an upgrade to a newer Ubuntu, a terminal could not
-# start it, see refuse_other_system.
+# script, with its option, and the path of a setup script. One that
+# update-all.sh has started is repeated by that: after an upgrade to a newer
+# Ubuntu, a terminal could not start it, see refuse_other_system.
 own_command() {
     if [ "$CALLER" = "update-all" ]; then
         echo update-all
     elif [[ " ${ALIAS_SCRIPTS[*]} " == *" $SETUP_NAME "* ]]; then
-        echo "$SETUP_NAME"
+        echo "$SETUP_NAME${RETRY_OPTION:+ $RETRY_OPTION}"
     elif [ "$RETRY_FORCED" = "1" ]; then
         run_again "$SETUP_NAME" --force
     else
@@ -778,7 +834,8 @@ take_lock() {
         # Nothing has failed that say_stopped could name.
         ON_FAILURE=""
         echo "A setup, an update or clean-tmp is running already, and two of them would" >&2
-        echo "get in each other's way. Start this again when it has finished." >&2
+        echo "get in each other's way. When it has finished, start this again:" >&2
+        echo "  $(own_command)" >&2
         exit 1
     fi
 }
@@ -1374,6 +1431,90 @@ need_node() {
     fi
 }
 
+# Installs Codex with the installer of OpenAI, or moves the one there to the
+# latest version, which is the same command. The installer compares the
+# download with a SHA-256 of OpenAI, and only replaces the old version after
+# that. It keeps the versions under packages/standalone and links to one of
+# them.
+#
+# It replaces whatever is in the place of its link, so something else there is
+# left alone and counts as a failure.
+#
+# PATH is a short one, because the installer must not see a Codex from npm. It
+# would leave that one first on PATH, and add a line to ~/.zshrc against it.
+# Without CODEX_NON_INTERACTIVE, it asks in a terminal whether to start Codex.
+install_codex() {
+    local root="${CODEX_HOME:-$HOME/.codex}/packages/standalone" link="$HOME/.local/bin/codex"
+    if [ -e "$link" ] || [ -L "$link" ]; then
+        if [ ! -L "$link" ] || [[ "$(realpath -ms -- "$(readlink -- "$link")")" != "$(realpath -ms -- "$root")/"* ]]; then
+            echo "$link is not from the installer of OpenAI, which would replace it." >&2
+            echo "It stays as it is. Move it to another place to install Codex." >&2
+            failed "Codex, because $link is not from its installer"
+            return
+        fi
+    fi
+    PATH="$HOME/.local/bin:/usr/bin:/bin" CODEX_NON_INTERACTIVE=1 CODEX_INSTALL_DIR="$HOME/.local/bin" \
+        run_installer sh https://chatgpt.com/codex/install.sh
+    # Without Node.js on PATH. Ends the caller when it does not start.
+    env PATH=/usr/bin:/bin "$link" --version
+    : > "$TMP_DIR/codex-installed"
+}
+
+# Earlier versions of the scripts installed Codex with npm. Its folder comes
+# before ~/.local/bin on PATH, so the old one would still start. drop_npm_codex
+# removes it from the default Node.js version once the new one is there; it
+# goes by the folder of the package, so a later run makes up for what was not
+# possible. Without that package it does nothing, and calls no npm.
+#
+# Called twice, before and after the step for Node.js. Before, because
+# install_node would carry the package over to a new version. After, because
+# that step can make a version the default that was installed before and still
+# has the package, or set a default where there was none. The second call, with
+# "last", also names the versions that still have it. Those are left alone.
+#
+# Not a step to call with attempt: it only becomes one when there is something
+# to do.
+NPM_CODEX=lib/node_modules/@openai/codex
+drop_npm_codex() {
+    local default dir others=""
+    if [ ! -e "$TMP_DIR/codex-installed" ] || [ ! -s "$NVM_DIR/nvm.sh" ]; then
+        return 0
+    fi
+    # N/A when there is no usable default.
+    # shellcheck disable=SC1091 # created by install_nvm
+    default="$(
+        \. "$NVM_DIR/nvm.sh" --no-use
+        nvm version default || true
+    )"
+    if [ -e "$NVM_DIR/versions/node/$default/$NPM_CODEX" ] && [ ! -e "$TMP_DIR/npm-codex-failed" ]; then
+        attempt "removing the Codex of npm" remove_npm_codex "$default"
+    fi
+    if [ "${1:-}" = "last" ]; then
+        for dir in "$NVM_DIR"/versions/node/*/"$NPM_CODEX"; do
+            dir="${dir#"$NVM_DIR/versions/node/"}"
+            dir="${dir%"/$NPM_CODEX"}"
+            if [ -e "$NVM_DIR/versions/node/$dir/$NPM_CODEX" ] && [ "$dir" != "$default" ]; then
+                others+="${others:+, }$dir"
+            fi
+        done
+        if [ -n "$others" ]; then
+            left_out "the Codex of npm in the Node.js versions that are not the default: $others. It starts where one of them is selected, see docs/tools.md"
+        fi
+    fi
+}
+remove_npm_codex() {
+    # Taken away at the end, so a failure keeps the second call from trying.
+    : > "$TMP_DIR/npm-codex-failed"
+    # The npm of nvm's default version, never another one.
+    load_node
+    npm uninstall -g @openai/codex
+    if [ -e "$NVM_DIR/versions/node/$1/$NPM_CODEX" ]; then
+        echo "npm has not removed it: $NVM_DIR/versions/node/$1/$NPM_CODEX" >&2
+        return 1
+    fi
+    rm -f "$TMP_DIR/npm-codex-failed"
+}
+
 # Installs the latest nvm release into NVM_DIR, or moves the one there to it;
 # the caller sources nvm.sh afterwards. This is what nvm's own installer does,
 # a checkout of the tag, but with its signature checked before.
@@ -1611,6 +1752,14 @@ install_orca() {
     # Installed by path so apt pulls in the dependencies itself.
     sudo apt install -y "$TMP_DIR/$deb"
     rm -f "$TMP_DIR/$deb"
+}
+
+# Installs an extension of the Azure CLI, or updates the one that is there. It
+# goes into ~/.azure/cliextensions, so it needs no root, and apt does not know
+# it.
+install_az_extension() {
+    need az
+    az extension add --upgrade --yes --name "$1"
 }
 
 # Call at the top of a numbered script with the script's arguments. The only

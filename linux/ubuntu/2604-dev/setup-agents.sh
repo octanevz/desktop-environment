@@ -37,8 +37,8 @@ refuse_other_system
 # does not carry it, so the script runs from /, the one directory that cannot
 # be inside a project. Nothing below depends on the working directory.
 #
-# npx has to be the one of nvm's default Node.js, which has codex, and not that
-# of a version the terminal has selected for a project.
+# npx has to be the one of nvm's default Node.js, and not that of a version the
+# terminal has selected for a project.
 cd /
 stop_at_failure
 if ! load_node; then
@@ -83,9 +83,8 @@ done
 # -----------------------------------------------------------------------------
 # Install Claude Code Plugins (own marketplace)
 # -----------------------------------------------------------------------------
-# codex-debate drives the Codex CLI, which setup-01-devtools.sh installs via
-# npm install -g @openai/codex. A missing one is caught here rather than on the
-# first debate.
+# codex-debate drives the Codex CLI, which setup-01-devtools.sh installs. A
+# missing one is caught here rather than on the first debate.
 install_codex_debate() {
     need claude codex
     claude plugin marketplace add octanevz/codex-debate

@@ -26,7 +26,7 @@ The scripts are in [`linux/ubuntu/2604-dev/`](../linux/ubuntu/2604-dev/). Back t
 - **Lists with two groups:** remove only what is under "Optional". What is under "Needed by other parts" is used by the scripts, the settings or the commit hooks. Without `opencode-ai`, nothing is set up for OpenCode.
 - **Docker images:** the list is `DOCKER_IMAGES` in `setup-02-docker-images.sh`.
 - **Languages and extras of Neovim:** the list is in `enable_extras` in `setup-04-lazyvim.sh`.
-- **Always installed:** Google Chrome, Visual Studio Code, Orca, JetBrains Toolbox, the GitHub CLI (`gh`) and the Azure CLI (`az`). They are not in `lists.sh`.
+- **Always installed:** Google Chrome, Visual Studio Code, Orca, JetBrains Toolbox, the GitHub CLI (`gh`), the Azure CLI (`az`), Claude Code and Codex. They are not in `lists.sh`.
 
 ## Installation
 
@@ -109,30 +109,29 @@ Skip what you don't use. The order matters only for the first and the last step.
 
 ### 1. SSH keys
 
-Copy your keys from your backup into `~/.ssh`. SSH refuses private keys that others can read, so set the permissions. The second command only changes files that start like a private key:
+If you have no key yet, create one with `ssh-keygen -t ed25519`; Azure DevOps only takes RSA keys, from `ssh-keygen -t rsa -b 4096`. Add the content of the `.pub` file [to GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account), or [to Azure DevOps](https://learn.microsoft.com/en-us/azure/devops/repos/git/use-ssh-keys-to-authenticate).
+
+If you have keys, copy them into `~/.ssh`. Their names do not matter, but a key and its `.pub` file belong together: `work` and `work.pub`. Create the folder first:
 
 ```bash
-chmod 700 ~/.ssh
-find ~/.ssh -maxdepth 1 -type f -exec sh -c 'head -n 1 "$1" | grep -qxE -e "-----BEGIN ([A-Z]+ )?PRIVATE KEY-----"' sh {} \; -exec chmod 600 {} +
+mkdir -m 700 -p ~/.ssh
 ```
 
-If you have no key yet, create one with `ssh-keygen -t ed25519` and [add the public key to GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account).
-
-Add the key to the SSH agent, so that you enter its passphrase only once, and test the connection. Use the name of your own key if it is another one. If `ssh-add` finds no agent, log out and in once.
+Then drag the files from the host into it, or use a shared folder of VMware, read-only, and turn it off again afterwards. Now run this in a terminal on the desktop:
 
 ```bash
-ssh-add ~/.ssh/id_ed25519
-ssh -T git@github.com
+~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev/setup-ssh.sh
 ```
 
-- The first time, SSH asks whether the key of the server is right. Compare it with [the fingerprints GitHub publishes](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints), and answer `yes` only if it is one of them.
-- `Hi <your name>! You've successfully authenticated, but GitHub does not provide shell access.` is the right answer. The command still ends with exit code 1, which your prompt may show as an error.
+- It asks which key is for GitHub and which for Azure DevOps. "None" leaves a service out.
+- GNOME opens a window for the passphrase of every key. **Tick "Automatically unlock this key whenever I'm logged in"** each time, and nothing asks for it again. If a key has no `.pub` file, the terminal asks once more.
+- It tests the keys, creates `~/.ssh/config`, and switches this clone to SSH. For Azure DevOps, the test needs the SSH address of one of your repositories.
+- If there is a `~/.ssh/config` already, it stays as it is, and the script shows what belongs into it.
+- With drag and drop, VMware keeps copies of the files. The script finds those of your private keys and asks whether to delete them.
 
-Then switch this clone to SSH. With a fork, put your GitHub name after the colon here too, or the clone would no longer lead to your fork:
+Run it again whenever you add a key; GNOME then only asks for the new one.
 
-```bash
-git -C ~/github/octanevz/dev-workstation remote set-url origin git@github.com:octanevz/dev-workstation.git
-```
+The passphrases are in the GNOME keyring, encrypted with your login password. It opens when you log in with that password. With automatic login, GNOME asks for it instead. While you are logged in, every program you start can use the keys.
 
 ### 2. Google Chrome
 
@@ -187,9 +186,41 @@ The language servers of Neovim run on the machine and only see libraries on its 
 - **JavaScript and TypeScript:** keep `node_modules` in the project folder.
 - **Python:** keep the environment in the project folder as `.venv` and add a `pyrightconfig.json` with `{ "venvPath": ".", "venv": ".venv" }`.
 - **C#:** projects for older .NET versions can be edited and built here, but only run in a container that has their version.
-- **Rust:** you get highlighting and crate versions. For everything else, run Neovim in a container that has `rust-analyzer`; the configuration turns the rest on by itself.
+- **Rust:** you get highlighting and crate versions. For everything else, run Neovim [in a container](#neovim-in-a-development-container) that has `rust-analyzer`; the configuration turns the rest on by itself.
 
 VS Code avoids the question with its Dev Containers extension, which works entirely inside the container. From a terminal, and for the agents, `devcontainer up` and `devcontainer exec` use the same `devcontainer.json`.
+
+### Neovim in a development container
+
+This example is for Rust. Save it as `.devcontainer/devcontainer.json` in the project, with the name of your image:
+
+```json
+{
+  "image": "YOUR-IMAGE",
+  "mounts": [
+    "source=${localEnv:HOME}/.config/nvim,target=/mnt/nvim-config,type=bind,readonly"
+  ],
+  "postCreateCommand": "mkdir -p ~/.config && cp -rT /mnt/nvim-config ~/.config/nvim"
+}
+```
+
+The container gets a copy of your configuration when it is created, because Neovim writes the versions of its plugins into it. The one on the machine stays as it is. A mount only counts when the container is created: after a change in this file, or to get a newer configuration, add `--remove-existing-container` to the first command.
+
+The user of the image needs the same number as yours, which `id -u` prints, usually 1000. With another one, it can neither read your configuration nor write to the project. The image has to have these on the `PATH` of that user:
+
+- `rust-analyzer`, `cargo` and `rustc`, and the source code of the standard library. With `rustup`: `rustup component add rust-analyzer rust-src`
+- Neovim, in the version of this machine if possible, `git` and `curl`
+- what the plugins compile and install their tools with: a C compiler, `tree-sitter`, `tar`, `unzip`, Node.js with `npm`, and Python with `venv`
+- `rg` and `fd` for the search
+
+Then, in the folder of the project:
+
+```bash
+devcontainer up --workspace-folder .
+devcontainer exec --workspace-folder . nvim
+```
+
+The first start takes a few minutes, because the plugins and tools are downloaded into the container. Those for languages the image does not have, such as `csharpier` for C#, report an error, which does no harm.
 
 ## The sandbox of the agents
 
@@ -248,5 +279,6 @@ The comments at the top of each script describe in detail what it does and why. 
 | `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS; asks whether to log in to GitHub |
 | `setup-08-azure.sh` | Asks whether to log in to Azure |
 | `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, and the sandbox of Claude Code with its rules for Docker; can be repeated at any time |
+| `setup-ssh.sh` | Permissions, passphrases, configuration and test of the SSH keys in `~/.ssh`, and SSH for this clone; can be repeated at any time |
 | `check-setup.sh` | Checks whether everything works; changes no settings |
 | `update-sys.sh`, `update-all.sh`, `clean-tmp.sh` | See [Updating](updating.md) |

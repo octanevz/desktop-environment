@@ -7,7 +7,7 @@ For AI agents and contributors: what is not obvious from the code. The comments 
 - Setup scripts that turn a fresh Linux into a development workstation, with as little manual work as possible. The machine is a VMware virtual machine without a GPU.
 - **Ubuntu 26.04** is the main system (`linux/ubuntu/2604-dev/`). **Debian 13** stays as a second option with little maintenance; its scripts are older and not formatted yet.
 - **The machine edits and controls, containers build, run and test.** Small tools are fine on it. A toolchain of several gigabytes belongs into an image: no Rust, Solana or Ethereum tools.
-- **Neovim supports all languages in use,** as far as that works without their toolchains: Python, C#, TypeScript, React, Angular, SQL and T-SQL, Rust, Solidity, and the usual data and config formats.
+- **Neovim supports all languages in use,** as far as that works without their toolchains: Python, C#, TypeScript, React, Angular, CSS, SQL and T-SQL, Rust, Solidity, and the usual data and config formats.
 - **`update-all` updates everything** the scripts installed, or asks about it.
 - Somebody else can do the same setup with the guides, starting with the virtual machine.
 
@@ -28,6 +28,7 @@ The comments at the top of `common.sh` explain how the scripts handle failures, 
 - **Claude Code asks before it uses Docker,** in every permission mode, because Docker gives it the rights of root. The commands run outside of its sandbox, where Docker does not work. Whoever allows all of Docker in their own settings is not asked, and `setup-agents.sh` respects that. `sandbox.failIfUnavailable` is not set, because Claude Code could then not help to repair the sandbox.
 - **Claude Code stays with the installer of Anthropic,** not its apt repository, although that installer does not check the signature of the checksums. Claude Code also updates itself in the background, where the scripts could not check it anyway.
 - **herdr is the only terminal multiplexer.** It does what tmux did here and knows the agents.
+- **HTTP requests are sent with `xh`, not from Neovim.** The plugin behind LazyVim's `util.rest` needs a closed-source program and a personal license token.
 - **One .NET SDK is installed, the latest,** for `csharp-ls`, which Neovim and Claude Code share. Those of older major versions stay on a machine that has them.
 - **Node.js is never compiled.** If the finished package cannot be downloaded, that is a failure.
 - **Neovim, Alacritty and the fonts** are only updated after a question, by the setup too: a new Neovim can break plugins.
@@ -58,6 +59,9 @@ The comments at the top of `common.sh` explain how the scripts handle failures, 
    - Agent conversations in herdr after a restart, for Codex once its hook is approved with `/hooks`.
    - Programs started from the dock find `claude`, `codex`, `node` and `dotnet`, for example Claude Code and Codex in Orca. The login shell gives the session its `PATH`, from `~/.zprofile`.
    - Claude Code and Docker: `docker ps` and `docker compose --project-directory <folder> up -d` ask and then run outside the sandbox, in the manual mode, in `auto` and with `--dangerously-skip-permissions`; with `--permission-mode dontAsk`, `docker ps` is refused. With the rule moved from `ask` to `allow`, as in `docs/ubuntu.md`, `docker ps` runs without a question. What `cd <folder> && docker compose up -d` does has to fit that guide too.
+   - SSH: dragging the keys from the host into `~/.ssh` works with Wayland. After a login, `SSH_AUTH_SOCK` ends in `/gcr/ssh`. `setup-ssh.sh` tests both services with real keys, and after a restart, `git fetch` asks for no passphrase.
+   - Codex runs a command in its sandbox, for example with `codex exec "run ls"`.
+   - After `az login`, `az repos pr create` creates a pull request in a clone from Azure DevOps whose branch has been pushed, without asking for the organization.
    - `check-setup` says that both GNOME extensions run, and reports one that is switched off in Extension Manager.
    - `setup-01-devtools.sh` starts JetBrains Toolbox, whose desktop entry has to appear within 30 seconds.
 2. Then a pull request to `main`. With it, take `--branch octanevz/ubuntu` and the sentence about it out of `docs/ubuntu.md`.

@@ -76,6 +76,7 @@ UPDATERS=(
     "TYPESCRIPT_MAJOR|TYPESCRIPT_MAJOR"
     "NPM_PACKAGES|npm update -g"
     "UV_TOOLS|uv tool upgrade --all"
+    "AZ_EXTENSIONS|install_az_extension"
     "ZSH_PLUGINS|ZSH_PLUGINS"
     "NERD_FONTS|install_nerd_fonts"
     "CLAUDE_PLUGINS|claude plugin update"
@@ -181,7 +182,7 @@ done
 # other programs. HERDR_AGENTS names programs from other lists, and the rest
 # are keys, limits, settings and versions.
 DOCUMENTED=(
-    "${GITHUB_TOOLS[@]}" "${UV_TOOLS[@]}" "${ORCA_SKILLS[@]}"
+    "${GITHUB_TOOLS[@]}" "${UV_TOOLS[@]}" "${ORCA_SKILLS[@]}" "${AZ_EXTENSIONS[@]}"
     "${ZSH_PLUGINS[@]%%|*}" "${GIT_SETTINGS[@]%%|*}"
     "${CLAUDE_PLUGINS[@]%%@*}" "${EXTENSION_UUIDS[@]%%@*}"
 )
