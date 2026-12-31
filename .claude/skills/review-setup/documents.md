@@ -14,7 +14,7 @@ Both are in `.gitignore` and never committed. They only hold work that is still 
 - **Every entry stands on its own.** Somebody who has seen neither the review nor the other entries can judge it, and an agent can implement it without asking. Name files, functions and options in full.
 - **Quick to judge.** The title says what is wrong or what would be new, not only where. One to three plain, short sentences per field. Leave optional fields out instead of writing "none".
 - **One entry, one change.** Split what can be decided or built separately. Put the same mistake in several places into one entry that lists all of them.
-- **Order:** findings by severity, ideas by benefit, the most important first. An entry that needs another one names it under "Depends on".
+- **Order:** by ID, the lowest number first, in every section. An entry that needs another one names it under "Depends on".
 - **Severity:** *high* means that the setup or an update breaks, data is lost, security suffers, or something as serious. *Medium* means wrong or missing in some situations. *Low* is the rest.
 - **IDs** are `F1`, `F2` for findings and `I1`, `I2` for ideas. The first paragraph names the next free number; raise it with every new entry and never lower it, because finished entries are deleted. If it is missing, it is one above the highest ID in the file. Do not renumber.
 - **Open question** is only for something the user has to decide. Give the options and a recommendation. A point that is still disputed after the debate gets one, with the position of each side.
