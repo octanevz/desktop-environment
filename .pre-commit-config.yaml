@@ -11,13 +11,6 @@
 # no network access needed to run a commit. The price is that the hooks only
 # work on a machine these scripts have set up, which is the only machine this
 # repository is for.
-#
-# Note that "pre-commit run --all-files" currently fails, and correctly so:
-# linux/debian is not formatted to .editorconfig yet and has some shellcheck
-# findings of its own. Both are the backport's work. A normal
-# commit only ever sees the files it stages, so this does not get in the way
-# until a Debian script is actually edited - at which point the hooks clean it
-# up, which is the point.
 repos:
   - repo: local
     hooks:
@@ -45,9 +38,9 @@ repos:
       # reads the scripts.
       - id: test-lists
         name: test-lists
-        entry: linux/ubuntu/2604-dev/test-lists.sh
+        entry: linux/_shared/test-lists.sh
         language: system
-        files: ^(linux/ubuntu/2604-dev/|docs/tools\.md$)
+        files: ^(linux/|docs/tools\.md$)
         pass_filenames: false
 
       # Reads .markdownlint-cli2.yaml for the rules this document turns off.
@@ -66,8 +59,7 @@ repos:
         language: system
         types_or: [yaml, json]
 
-      # Nothing here is Python yet, so these two do nothing until something
-      # is. They are the same Ruff setup-01-devtools.sh installs as a uv tool.
+      # The same Ruff setup-01-devtools.sh installs as a uv tool.
       - id: ruff-check
         name: ruff check
         entry: ruff check --force-exclude --fix
@@ -85,9 +77,10 @@ repos:
       # itself out of the output, which would otherwise be the one place it
       # ends up in plain text.
       #
-      # NOTE the subcommand: Ubuntu 26.04 ships gitleaks 8.16, where this is
-      # "gitleaks protect". Upstream renamed it to "gitleaks git --staged" in
-      # 8.19, so when Ubuntu moves past that this line needs the new spelling.
+      # NOTE the subcommand: Ubuntu 26.04 and Debian 13 ship gitleaks 8.16,
+      # where this is "gitleaks protect". Upstream renamed it to "gitleaks git
+      # --staged" in 8.19, so when they move past that this line needs the new
+      # spelling.
       # It fails loudly with "unknown command" rather than quietly passing.
       - id: gitleaks
         name: gitleaks

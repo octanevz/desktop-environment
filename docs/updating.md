@@ -2,22 +2,28 @@
 
 The setup scripts register commands that keep the system up to date. Open a new terminal and run one of them; back to the [overview](../README.md).
 
-## Ubuntu
+## The commands
 
 | Command | What it updates |
 |---------|-----------------|
-| `update-sys` | Ubuntu packages and snaps, which includes Chrome, Visual Studio Code, Docker, the GitHub and Azure CLI, and Orca |
+| `update-sys` | The packages of apt, and on Ubuntu the snaps, which includes Chrome, Visual Studio Code, Docker, the GitHub and Azure CLI, and Orca |
 | `update-all` | The same, plus the dev tools, languages and agents, the shell with its settings and plugins, the plugins of Neovim and the tools it uses. Asks at the start about the Docker images, and about Neovim, Alacritty and the Nerd Fonts when there is a newer version |
 
 When something cannot be updated, both carry on with the rest. At the end they list every step: green is done, red has failed, and what was left out has no colour. Run the command again later, or use the one named behind the dash.
 
-Among the red ones are package sources that are missing or switched off, for example after an upgrade to a newer Ubuntu. Without its source, a program stays at its version, and apt says nothing about it.
+Among the red ones are package sources that are missing or switched off, for example after an upgrade to a newer release. Without its source, a program stays at its version, and apt says nothing about it.
 
 Only one update, setup or `clean-tmp` runs at a time; a second one says so and ends. `update-all` also ends at once when a variable such as `GIT_DIR` is set in the terminal, because Git would then change another repository. It names the variable and the command to go on.
 
-JetBrains Toolbox and the GNOME extensions update themselves. The JetBrains IDEs are updated by hand in Toolbox. At the end, `update-all` also says whether Ubuntu needs a reboot and whether there is a new LTS version of Node.js. For that one, raise `NODE_MAJOR` in `lists.sh` and run it again.
+JetBrains Toolbox and the GNOME extensions update themselves. The JetBrains IDEs are updated by hand in Toolbox. At the end, `update-all` also says whether the system needs a reboot and whether there is a new LTS version of Node.js. For that one, raise `NODE_MAJOR` in `lists.sh` and run it again.
 
-After moving or renaming the clone, start `./update-all.sh` once from its new folder. It corrects the aliases; open a new terminal afterwards.
+After moving or renaming the clone, start `./update-all.sh` once from its new folder. It corrects the aliases; open a new terminal afterwards. The same is needed once when your setup is from before the scripts moved to `linux/_shared`:
+
+```bash
+cd ~/github/octanevz/dev-workstation/linux/_shared && ./update-all.sh
+```
+
+The updates also work after an upgrade to a newer release of Ubuntu or Debian, which the setup does not know yet.
 
 To answer the questions beforehand, set `PULL_DOCKER_IMAGES`, `UPDATE_NEOVIM`, `UPDATE_ALACRITTY` or `UPDATE_FONTS` to `1` or `0`:
 
@@ -63,7 +69,7 @@ Install it again in Neovim with `:MasonInstall pyright@1.1.413`. The next `updat
 3. Run what `check-setup` names, in the folder of the scripts, and with `--force` only where it says so. For an unfinished Neovim, for example, it does not: the script then goes on where it stopped, while `--force` would start over. For `setup-01-devtools.sh --force`:
 
    ```bash
-   cd ~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev
+   cd ~/github/octanevz/dev-workstation/linux/_shared
    ./setup-01-devtools.sh --force
    ```
 
@@ -133,13 +139,6 @@ It does not start while a setup or update is running. When something cannot be r
 Docker images, containers, your other volumes, the trash and your project files are not touched. Your own files in `/tmp` and `/var/tmp` are not downloaded again, so keep nothing there that you still need.
 
 To look first, run `clean-tmp --dry-run`. It lists the files it would delete from `/tmp` and `/var/tmp`, and the old Orca installers, and deletes nothing. **This is not all that a real run deletes:** the caches, the programs of `npx` and the other points above are not in the list, because they can be downloaded or built again.
-
-## Debian
-
-| Command | What it updates |
-|---------|-----------------|
-| `upd` | Debian packages, which includes Chrome, Visual Studio Code and Docker |
-| `updall` | The same, plus the global npm packages and Claude Code |
 
 ## Before a big update
 

@@ -2,11 +2,13 @@
 
 An opinionated setup that turns a fresh Ubuntu or Debian installation into a complete development workstation, with as little manual work as possible.
 
+**Tested with Ubuntu 26.04.1 LTS and Debian 13.8.** [What was tested, and how](docs/testing.md).
+
 ## Is this for you?
 
 Different folks, different needs. These scripts install the tools one developer likes, configured the way that developer likes them. Check thoroughly whether that suits you before you run anything. There are two good ways to use this repository:
 
-- **Fork it** and change it to fit your needs. This is the recommended way. [The guide](docs/ubuntu.md#1-clone-the-repository) says what to change in its commands then.
+- **Fork it** and change it to fit your needs. This is the recommended way. [The guide](docs/setup.md#1-clone-the-repository) says what to change in its commands then.
 - **Build your own** and use this one as inspiration.
 
 > [!WARNING]
@@ -16,19 +18,21 @@ Different folks, different needs. These scripts install the tools one developer 
 
 ## What you get
 
-| | Ubuntu 26.04 LTS | Debian 13 (Trixie) |
-|---|---|---|
-| **Shell** | Zsh with Oh My Zsh, `atuin`, `fzf`, `zoxide`, `direnv` and many terminal tools | Zsh with Oh My Zsh |
-| **Terminal** | Alacritty, herdr | The one Debian ships |
-| **Editors** | Neovim with LazyVim, Visual Studio Code, JetBrains Toolbox | Visual Studio Code, JetBrains Toolbox (optional) |
-| **Containers** | Docker with Compose, `lazydocker`, `dive`, `hadolint` | Docker with Compose |
-| **Docker images** (optional) | Jupyter, PyTorch, PostgreSQL | Jupyter, PyTorch, PostgreSQL |
-| **Languages** | Python (`uv`, Ruff), Node.js LTS, latest .NET; Neovim is set up for these and for Rust, SQL and Solidity | Node.js 24, .NET 10 |
-| **AI agents** | Claude Code, Codex, OpenCode and Orca ADE, with plugins and skills | Claude Code with plugins, Codex |
-| **Git and cloud** | `lazygit`, `delta`, GitHub CLI, Azure CLI, readable notebook diffs | |
-| **Desktop** | GNOME settings, tiling, dock, Google Chrome, GIMP | Google Chrome, GIMP |
+The same on Ubuntu 26.04 LTS and Debian 13 (Trixie):
 
-[Tools, settings and reasons](docs/tools.md) lists everything the Ubuntu setup installs, how it is configured and why.
+| | |
+|---|---|
+| **Shell** | Zsh with Oh My Zsh, `atuin`, `fzf`, `zoxide`, `direnv` and many terminal tools |
+| **Terminal** | Alacritty, herdr |
+| **Editors** | Neovim with LazyVim, Visual Studio Code, JetBrains Toolbox |
+| **Containers** | Docker with Compose, `lazydocker`, `dive`, `hadolint` |
+| **Docker images** (optional) | Jupyter, PyTorch, PostgreSQL |
+| **Languages** | Python (`uv`, Ruff), Node.js LTS, latest .NET; Neovim is set up for these and for Rust, SQL and Solidity |
+| **AI agents** | Claude Code, Codex, OpenCode and Orca ADE, with plugins and skills |
+| **Git and cloud** | `lazygit`, `delta`, GitHub CLI, Azure CLI, readable notebook diffs |
+| **Desktop** | GNOME settings, tiling, dock, Google Chrome, GIMP |
+
+[Tools, settings and reasons](docs/tools.md) lists everything the setup installs, how it is configured and why.
 
 ## What you need, and what changes
 
@@ -37,34 +41,33 @@ Different folks, different needs. These scripts install the tools one developer 
 - **Disk space:** plan for at least 60 GB, and more for your own Docker images.
 - **An internet connection:** several gigabytes are downloaded.
 
-The Ubuntu setup also changes defaults you may be used to:
+The setup also changes defaults you may be used to:
 
-- The interface is English, with **German formats and a German keyboard**. [Before you start](docs/ubuntu.md#before-you-start) shows where to change that.
+- The interface is English, with **German formats and a German keyboard**. [Before you start](docs/setup.md#before-you-start) shows where to change that.
 - **Zsh** becomes the default shell, **Alacritty** the terminal, **Chrome** the browser and **Neovim** the editor in the terminal.
-- The dock, the look and several shortcuts of GNOME are replaced. The old settings are saved.
+- The dock, the look and several shortcuts of GNOME are replaced. Debian gets the desktop of Ubuntu, with the same shortcuts. The old settings are saved.
 - **The screen no longer locks by itself,** because the host does that for a virtual machine.
 - **Your user joins the group `docker`,** so that Docker works without `sudo`. Every program you start then has a way to the rights of root.
 
 ## Getting started
 
 1. [Create a virtual machine](docs/virtual-machine.md), install Ubuntu or Debian in it and back it up. Skip this if you already have one.
-2. Run the setup scripts: [Ubuntu 26.04 LTS](docs/ubuntu.md) or [Debian 13 (Trixie)](docs/debian.md).
-3. Do what remains to be done by hand, such as SSH keys, logins and the first start of some applications. [The guide for Ubuntu](docs/ubuntu.md#what-remains-to-be-done-by-hand) lists it. On Debian, set up [the SSH keys](docs/debian.md#ssh-keys) as its own guide says. The steps for Chrome, Visual Studio Code and JetBrains Toolbox apply there as well; the others are for Ubuntu.
+2. [Run the setup scripts](docs/setup.md). They are the same for both systems.
+3. Do what remains to be done by hand, such as SSH keys, logins and the first start of some applications. [The guide](docs/setup.md#what-remains-to-be-done-by-hand) lists it.
 
 ## Daily use
 
-- **Ubuntu:** `update-all` [keeps everything up to date](docs/updating.md#ubuntu), `clean-tmp` frees disk space.
-- **Debian:** `updall` [does the updates](docs/updating.md#debian).
-- [`cheatsheet.html`](cheatsheet.html) lists the shortcuts and commands of the Ubuntu setup. Open it in a browser; it works offline.
-- Projects are [developed in containers](docs/ubuntu.md#developing-in-containers).
+- `update-all` [keeps everything up to date](docs/updating.md), `clean-tmp` frees disk space.
+- [`cheatsheet.html`](cheatsheet.html) lists the shortcuts and commands. Open it in a browser; it works offline.
+- Projects are [developed in containers](docs/setup.md#developing-in-containers).
 
 ## If something goes wrong
 
-On Ubuntu, run `check-setup`, or `~/github/octanevz/dev-workstation/linux/ubuntu/2604-dev/check-setup.sh` as long as that command does not exist yet. It lists what does not work and which script solves it. [More help](docs/ubuntu.md#if-something-goes-wrong) is in the guide. Debian has no such command; there, the output of the script that failed says what is wrong.
+Run `check-setup`, or `~/github/octanevz/dev-workstation/linux/_shared/check-setup.sh` as long as that command does not exist yet. It lists what does not work and which script solves it. [More help](docs/setup.md#if-something-goes-wrong) is in the guide.
 
 ## Development
 
-The commit hooks run shfmt, shellcheck, markdownlint, Prettier, Ruff and gitleaks, all of which the Ubuntu setup installs, and check that the Ubuntu scripts agree with their lists. Turn them on once per clone:
+The commit hooks run shfmt, shellcheck, markdownlint, Prettier, Ruff and gitleaks, all of which the setup installs, and check that the scripts agree with their lists. Turn them on once per clone:
 
 ```bash
 pre-commit install
@@ -72,9 +75,11 @@ pre-commit install
 
 The shell formatting style is in `.editorconfig`, so `shfmt -w <file>` needs no flags. When a tool or setting changes, change it in `docs/tools.md` too, and a shortcut in `cheatsheet.html`.
 
+The scripts are in [`linux/_shared/`](linux/_shared/), what differs between the releases of Ubuntu and Debian in a folder for each, and [the project context](docs/project-context.md#adding-a-release) says how to add one.
+
 [`CLAUDE.md`](CLAUDE.md) and [`docs/project-context.md`](docs/project-context.md) give AI agents the context of the project: scope, decisions and conventions.
 
-In Claude Code, `/review-setup` reviews the Ubuntu setup together with Codex and writes `findings.md` and `ideas.md` into `docs/review/`, which Git ignores. Move what you do not want to "Considered but dropped", then `/fix-findings` and `/implement-ideas` work off the rest.
+In Claude Code, `/review-setup` reviews the setup together with Codex and writes `findings.md` and `ideas.md` into `docs/review/`, which Git ignores. Move what you do not want to "Considered but dropped", then `/fix-findings` and `/implement-ideas` work off the rest.
 
 ## License
 

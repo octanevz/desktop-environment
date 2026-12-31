@@ -640,18 +640,18 @@
            nothing but "# " lines is shown as plain text
 
    The herdr, Neovim and GNOME keys are those of the configuration in
-   linux/ubuntu/2604-dev - change them here when they change there.
+   linux/_shared - change them here when they change there.
    ===================================================================== */
 
 const data = [
   /* ===================== THIS SETUP ===================== */
   {
     id: 'setup', label: 'Setup',
-    note: '<strong>Scripts</strong>They live in <kbd>linux/ubuntu/2604-dev</kbd> of the <em>dev-workstation</em> repository. Run the <kbd>./setup-…</kbd> commands below from there.',
+    note: '<strong>Scripts</strong>They live in <kbd>linux/_shared</kbd> of the <em>dev-workstation</em> repository. Run the <kbd>./setup-…</kbd> commands below from there.',
     groups: [
       { title: 'Updating and cleaning', label: 'aliases', rows: [
         ['Update everything', '`update-all`', '# asks at the start about the Docker images, and about a newer Neovim, Alacritty or Nerd Fonts'],
-        ['Only Ubuntu packages and snaps', '`update-sys`'],
+        ['Only the packages of apt, and the snaps', '`update-sys`', '# snaps only on Ubuntu'],
         ['Answer the questions up front', '`PULL_DOCKER_IMAGES=1 update-all`', '# 1 = yes, 0 = no; also UPDATE_NEOVIM, UPDATE_ALACRITTY and UPDATE_FONTS'],
         ['Free disk space: temporary files and download caches', '`clean-tmp`', '# asks at the start about the Docker build cache'],
         ['Which files in /tmp and /var/tmp would go?', '`clean-tmp --dry-run`', '# deletes nothing; the caches are not in the list'],
@@ -785,7 +785,7 @@ const data = [
         ['Search / details', '`apt search x` · `apt show x`'],
         ['Which package owns a file', '`dpkg -S /path`'],
         ['Files of a package', '`dpkg -L x`'],
-        ['Installed snaps', '`snap list`'],
+        ['Installed snaps (Ubuntu)', '`snap list`'],
       ]},
       { title: 'Environment', label: 'direnv', rows: [
         ['Variable for one command', '`DEBUG=1 command`'],

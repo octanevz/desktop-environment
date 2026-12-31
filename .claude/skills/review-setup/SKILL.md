@@ -1,13 +1,13 @@
 ---
 name: review-setup
-description: Claude and Codex review the Ubuntu setup scripts and their documentation independently, attack each other's findings until both agree, and write the result to docs/review/findings.md and docs/review/ideas.md. Changes nothing else.
+description: Claude and Codex review the setup scripts and their documentation independently, attack each other's findings until both agree, and write the result to docs/review/findings.md and docs/review/ideas.md. Changes nothing else.
 argument-hint: "[checks or topic, e.g. C6 C7 or \"docs only\"]"
 disable-model-invocation: true
 ---
 
 # Review the setup
 
-You and Codex both review the script package in `linux/ubuntu/2604-dev` and its documentation: for errors and inconsistencies, but also for missing useful tools and settings. Both lists of findings are fixed blind. Then each side attacks the other's until both agree. The result goes into two documents, and the user decides what gets built:
+You and Codex both review the script package in `linux/` and its documentation: for errors and inconsistencies, but also for missing useful tools and settings. Both lists of findings are fixed blind. Then each side attacks the other's until both agree. The result goes into two documents, and the user decides what gets built:
 
 - `docs/review/findings.md`: what is wrong. `/fix-findings` works it off.
 - `docs/review/ideas.md`: what would be nice to have. `/implement-ideas` works it off.
@@ -26,7 +26,7 @@ The checks are in [`checklist.md`](checklist.md), in this skill's folder: `${CLA
 
 - These two documents are the only files in the repository you may change. Fix nothing and build nothing, however small, and do not update `docs/project-context.md`.
 - Do not stage or commit anything, least of all the two documents.
-- Never run the setup, update or clean scripts on this machine; it may not even be an Ubuntu 26.04. To see how a step behaves, copy the scripts into a throwaway `ubuntu:26.04` container, as "Testing" in `docs/project-context.md` describes. Do not give the container the Docker socket or the home folder.
+- Never run the setup, update or clean scripts on this machine; it may not even be a system they know. To see how a step behaves, copy the folder `linux` into a throwaway `ubuntu:26.04` or `debian:13` container, as "Testing" in `docs/project-context.md` describes. Do not give the container the Docker socket or the home folder.
 - The repository is public: no secrets, email addresses or names of private projects in the documents.
 
 ## 1. Prepare

@@ -148,4 +148,4 @@ Keep the password somewhere else than in this virtual machine. Without it, the b
 
 ## Next step
 
-Run the setup scripts for [Ubuntu](ubuntu.md) or [Debian](debian.md). When they are done, make [a second backup](#back-up-the-finished-setup).
+[Run the setup scripts](setup.md). When they are done, make [a second backup](#back-up-the-finished-setup).

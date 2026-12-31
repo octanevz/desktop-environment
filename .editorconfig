@@ -21,7 +21,7 @@ trim_trailing_whitespace = true
 # binary_next_line is deliberately absent: || and && stay at the end of the
 # line they continue from, which is how these scripts are written.
 #
-# One style for every script here, Ubuntu and Debian alike, so "shfmt -l ."
+# One style for every script here, so "shfmt -l ."
 # staying silent is what says the tree is formatted.
 [*.sh]
 indent_style = space

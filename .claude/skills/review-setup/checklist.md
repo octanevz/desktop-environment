@@ -1,6 +1,6 @@
 # Checklist
 
-What a review of `linux/ubuntu/2604-dev` and its documentation has to answer. Every check ends with a result: fine, entries with evidence, or not checked and why.
+What a review of `linux/` and its documentation has to answer. Every check ends with a result: fine, entries with evidence, or not checked and why.
 
 A requirement here counts even where the scripts, the guides or `docs/project-context.md` deliberately do it differently. Report the difference as a finding with an open question, together with the reason given there. What the user has decided against, in the review documents or under "Decisions" in the project context, is only raised again if a fact behind it has changed.
 
@@ -44,7 +44,7 @@ A gap in this list is a finding.
 
 **C12, `update-sys.sh` and `update-all.sh`:** Are they fully consistent with the setup scripts? Look for tools that are missing, tools that are no longer installed, and versions, paths or options that differ between setup and update.
 
-**C13, errors and inconsistencies:** Everything the other checks do not cover: bugs, wrong assumptions about Ubuntu 26.04, steps that cannot safely be repeated, security, and comments that say something else than the scripts do. Check every statement in `README.md`, `docs/` and `cheatsheet.html` against the scripts. Run all checks from `CLAUDE.md`, also over the scripts in `config/` that do not end in `.sh`, as far as the tools know their shell. Do `test-lists.sh`, `.editorconfig` and the commit hooks cover what they should? Does Neovim support the languages named in `docs/project-context.md`, as far as it says?
+**C13, errors and inconsistencies:** Everything the other checks do not cover: bugs, wrong assumptions about Ubuntu 26.04 or Debian 13, code for one system in the shared folder, steps that cannot safely be repeated, security, and comments that say something else than the scripts do. Check every statement in `README.md`, `docs/` and `cheatsheet.html` against the scripts. Run all checks from `CLAUDE.md`, also over the scripts in `config/` that do not end in `.sh`, as far as the tools know their shell. Do `test-lists.sh`, `.editorconfig` and the commit hooks cover what they should? Does Neovim support the languages named in `docs/project-context.md`, as far as it says?
 
 ## Documentation
 
@@ -52,7 +52,7 @@ A gap in this list is a finding.
 
 **C15, structure of `README.md`:** Is it well structured, with the chapters in the best order for somebody who does not know the project? Does it tell the user everything relevant, itself or through a clear link?
 
-**C16, guides and manual steps:** Can somebody who does not know the project follow `docs/virtual-machine.md`, `docs/ubuntu.md` and `docs/updating.md` from the empty virtual machine to the first update, without a gap or a wrong command? Is everything that has to be done by hand documented, in a sensible order and in enough detail to follow? After the installation at least:
+**C16, guides and manual steps:** Can somebody who does not know the project follow `docs/virtual-machine.md`, `docs/setup.md` and `docs/updating.md` from the empty virtual machine to the first update, without a gap or a wrong command? Is everything that has to be done by hand documented, in a sensible order and in enough detail to follow? After the installation at least:
 
 - SSH keys
 - Orca setup

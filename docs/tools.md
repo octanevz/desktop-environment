@@ -1,14 +1,14 @@
 # Tools, settings and reasons
 
-What the Ubuntu setup installs, how it is configured and why. Back to the [overview](../README.md).
+What the setup installs, how it is configured and why. Back to the [overview](../README.md).
 
-The lists are in [`lists.sh`](../linux/ubuntu/2604-dev/lists.sh), the settings in [`config/`](../linux/ubuntu/2604-dev/config/). The comments there and in the scripts go into more detail. What `lists.sh` calls optional can be removed before the setup, see [the guide](ubuntu.md#choose-what-gets-installed). For shortcuts and commands, open [`cheatsheet.html`](../cheatsheet.html) in a browser.
+The lists are in [`lists.sh`](../linux/_shared/lists.sh), the settings in [`config/`](../linux/_shared/config/). The comments there and in the scripts go into more detail. What `lists.sh` calls optional can be removed before the setup, see [the guide](setup.md#choose-what-gets-installed). For shortcuts and commands, open [`cheatsheet.html`](../cheatsheet.html) in a browser.
 
-Where a tool comes from depends on how fast it changes: from Ubuntu if its version there is good enough, otherwise from the publisher.
+Where a tool comes from depends on how fast it changes: from Ubuntu or Debian if the version there is good enough, otherwise from the publisher. So the tools from apt are a little older on Debian; the others are the same.
 
 ## Shell
 
-Zsh is the shell to work in. Bash only runs scripts: it gets the same `PATH` and variables, but no aliases, shortcuts or history. The settings are in [`config/shell/`](../linux/ubuntu/2604-dev/config/shell/); put your own at the end of `~/.zshrc`.
+Zsh is the shell to work in. Bash only runs scripts: it gets the same `PATH` and variables, but no aliases, shortcuts or history. The settings are in [`config/shell/`](../linux/_shared/config/shell/); put your own at the end of `~/.zshrc`.
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
@@ -18,6 +18,7 @@ Zsh is the shell to work in. Bash only runs scripts: it gets the same `PATH` and
 | `atuin` | History search on `Ctrl+R` | One database for all terminals, so parallel ones do not overwrite each other's history. It leaves out some commands with passwords, see [below](#secrets-on-the-command-line). The arrow key stays the plain "previous command". Nothing is sent anywhere |
 | `fzf` | Fuzzy search: `Ctrl+T` for files, `Alt+C` for directories | Searches with `fd`, so ignored files stay out; previews with `bat` and `eza` |
 | `zoxide` | `z name` jumps to a directory, `zi` asks | `cd` is unchanged |
+| `command-not-found` | Says which package has a command that is missing | Its index makes the package lists of apt larger, on Debian by about 50 MB |
 | `direnv` | Variables per project from `.envrc` | Does nothing until you allow a file with `direnv allow` |
 | `eza` | Replaces `ls` in the aliases `l`, `lf` (files) and `ld` (directories) | Icons, clickable names and ISO dates |
 | `bat` | Shows files with colours | Also for man pages. Not an alias for `cat`, which would behave differently in scripts |
@@ -35,17 +36,17 @@ Passwords and tokens do not belong on the command line. What you type there is k
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Alacritty | Default terminal, fast and configured in one file | Built from source in a container, because there is no binary for Linux and Ubuntu's version is older. No title bar, which saves space; move it with `Super` and the mouse. Selecting copies. The bell flashes instead of making a sound, the cursor is hollow while another window is active, and changes to [`alacritty.toml`](../linux/ubuntu/2604-dev/config/alacritty/alacritty.toml) apply at once. The theme is Horizon Dark, from a clone of the Alacritty themes, so another one only takes a different name |
+| Alacritty | Default terminal, fast and configured in one file | Built from source in a container, because there is no binary for Linux and the packaged version is older. No title bar, which saves space; move it with `Super` and the mouse. Selecting copies. The bell flashes instead of making a sound, the cursor is hollow while another window is active, and changes to [`alacritty.toml`](../linux/_shared/config/alacritty/alacritty.toml) apply at once. The theme is Horizon Dark, from a clone of the Alacritty themes, so another one only takes a different name |
 | MesloLGM Nerd Font Mono (`MesloLGMNerdFontMono`) | Font of the terminal | Has the icons that `eza`, Neovim and lazygit show |
 | Nerd Font symbols (`SymbolsNerdFont`), JetBrains Mono (`fonts-jetbrains-mono`) | Fonts for the editors | The symbols add the icons to any other font |
-| herdr | Several terminals in one window, made for AI agents | The only terminal multiplexer here; it reopens the conversations of the agents after a restart. Prefix `Ctrl+Space`: Zsh sets a mark with it and Neovim selects by syntax, both rarely needed. Pressed twice, the keys go to the program inside. Movement with `h`, `j`, `k`, `l` as in Vim, a file picker on `Ctrl+F`. It uses the colours of the terminal, puts agents that wait for you first, names them on their borders and makes no sound. See [`config.toml`](../linux/ubuntu/2604-dev/config/herdr/config.toml) |
+| herdr | Several terminals in one window, made for AI agents | The only terminal multiplexer here; it reopens the conversations of the agents after a restart. Prefix `Ctrl+Space`: Zsh sets a mark with it and Neovim selects by syntax, both rarely needed. Pressed twice, the keys go to the program inside. Movement with `h`, `j`, `k`, `l` as in Vim, a file picker on `Ctrl+F`. It uses the colours of the terminal, puts agents that wait for you first, names them on their borders and makes no sound. See [`config.toml`](../linux/_shared/config/herdr/config.toml) |
 
 ## Command line tools
 
 | Tool | What for |
 |------|----------|
 | `rg` (`ripgrep`), `fd` (`fd-find`) | Search in files, and for files. Fast, and they respect `.gitignore` |
-| `ast-grep` | Searches and changes code by its structure, such as every call of a function with two arguments. Without its short form `sg`, because Ubuntu has another command with that name |
+| `ast-grep` | Searches and changes code by its structure, such as every call of a function with two arguments. Without its short form `sg`, because the system has another command with that name |
 | `jq`, `yq` | Read and change JSON and YAML. This is the Go version of `yq`, which most instructions mean |
 | `xh`, `curl`, `wget` | Web requests and downloads |
 | `btop`, `ncdu`, `duf`, `lsof` | Processes, disk use, free space, open files and ports. On a PC also `nvtop` for the graphics card |
@@ -55,18 +56,18 @@ Passwords and tokens do not belong on the command line. What you type there is k
 | `ffmpeg`, `imagemagick` | Convert videos, sound and images |
 | `wl-clipboard`, `xclip` | The clipboard for Neovim and scripts |
 | `git`, `unzip`, `bzip2`, `gnupg`, `ca-certificates`, `python3` | What the setup itself needs: clones, archives, signatures and encrypted connections |
-| `lsb-release`, `uuid-runtime` | Say which Ubuntu this is, and make unique names; some installers and scripts expect them |
+| `lsb-release`, `uuid-runtime` | Say which system this is, and make unique names; some installers and scripts expect them |
 
 ## Editors
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
 | Neovim with LazyVim | Default editor, also for Git | LazyVim defaults plus the extras below; language servers, linters, formatters and debuggers are installed right away, so that none is missing without a network. The parsers for the highlighting are only downloaded at the first start, so start it once while you have one. CSV files are shown in columns. Spelling is US English. Git has more time for a slow connection |
-| `tree-sitter`, `build-essential` | Compile the grammars for Neovim | Ubuntu's version of `tree-sitter` is too old for that |
+| `tree-sitter`, `build-essential` | Compile the grammars for Neovim | The packaged version of `tree-sitter` is too old for that |
 | Visual Studio Code | Editor with a window, for notebooks and Dev Containers | No settings: its own Settings Sync brings them, and the extensions |
 | JetBrains Toolbox | Installs the JetBrains IDEs, and updates them by hand | None |
 
-The extras of LazyVim, each with the tools it needs. All of them keep their defaults; what they leave open for these languages is in [`languages.lua`](../linux/ubuntu/2604-dev/config/nvim/languages.lua).
+The extras of LazyVim, each with the tools it needs. All of them keep their defaults; what they leave open for these languages is in [`languages.lua`](../linux/_shared/config/nvim/languages.lua).
 
 | Extras | What for |
 |--------|----------|
@@ -99,7 +100,7 @@ Projects are built, run and tested in containers. That keeps the machine small a
 | `lazydocker`, `dive` | Manage containers, look into the layers of an image | Defaults |
 | `hadolint` | Checks Dockerfiles | Neovim uses it as well |
 | Dev Containers CLI (`@devcontainers/cli`) | Starts the container of a project from the terminal | Uses the same `devcontainer.json` as Visual Studio Code |
-| Images, optional | Ubuntu 26.04, PostgreSQL 18, Jupyter with SciPy and with PyTorch | About 3 GB, so the scripts ask before they pull or update them |
+| Images, optional | Ubuntu 26.04 or Debian 13, the same as the machine, PostgreSQL 18, Jupyter with SciPy and with PyTorch | About 3 GB, so the scripts ask before they pull or update them |
 
 Two limits for programs that watch files are raised: 1024 programs instead of 128, and 524,288 files and directories instead of 65,536, which a project with `node_modules` can exceed. Containers share them with the machine, and the errors rarely name the cause.
 
@@ -116,13 +117,13 @@ Only what editors and agents need runs on the machine itself.
 | `ruff` | Checks and formats Python | A `uv` tool, so that editors find it |
 | `nbdime`, `nbstripout` | Readable diffs of notebooks, commits without their outputs | `nbstripout` does nothing until you turn it on in a repository |
 | .NET SDK, `csharp-ls` | Language server for C# | One SDK, the newest, straight from Microsoft, because the server needs it. When a new major version comes out, the older one stays, because a project may need it; within a version, only the newest is kept. Usage data is turned off |
-| `build-essential`, `pkg-config`, `cmake`, `python3-venv`, and the libraries `lib*` | Build and run other tools | From Ubuntu |
+| `build-essential`, `pkg-config`, `cmake`, `python3-venv`, and the libraries `lib*` | Build and run other tools | From apt |
 
 ## AI agents
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Claude Code | Coding agent | Its sandbox is on, and it asks before it uses Docker, see [the guide](ubuntu.md#the-sandbox-of-the-agents). Its plugins are in the next table |
+| Claude Code | Coding agent | Its sandbox is on, and it asks before it uses Docker, see [the guide](setup.md#the-sandbox-of-the-agents). Its plugins are in the next table |
 | Codex | Coding agent | From the installer of OpenAI, so that it needs no Node.js and starts whichever version a terminal has selected. Turns its sandbox on by itself, otherwise defaults |
 | OpenCode (`opencode-ai`) | Coding agent | Defaults. Without `opencode-ai` in the list, nothing is set up for it |
 | Orca ADE | Several agents side by side, each in its own copy of the project | Its skills are installed for all agents: `orca-cli` lets them use its terminals and copies, `orchestration` hand work to each other, and `orca-computer-use` operate windows |
@@ -149,7 +150,7 @@ The plugins of Claude Code are the official ones, except for `codex-debate`. The
 |------|----------|----------------------|
 | Git | Version control | See the next table |
 | `delta` (`git-delta`) | Shows diffs | Line numbers that link to the file, and `n` and `N` jump between files |
-| `lazygit` | Git in the terminal | Shows diffs with `delta` as well, which it does not take from the Git settings; the character `\|` switches to its own display. See [`config.yml`](../linux/ubuntu/2604-dev/config/lazygit/config.yml) |
+| `lazygit` | Git in the terminal | Shows diffs with `delta` as well, which it does not take from the Git settings; the character `\|` switches to its own display. See [`config.yml`](../linux/_shared/config/lazygit/config.yml) |
 | `git-absorb`, `git-lfs` | Put small corrections into the right commit, store large files | LFS is registered, or a clone would have placeholders instead of the files |
 | `pre-commit`, `gitleaks`, `shellcheck`, `shfmt` | Checks before a commit: secrets and shell scripts | Set up per repository |
 | `openssh-client`, `gcr4` | SSH, and the agent of GNOME for its keys | The agent keeps the passphrases in the GNOME keyring, so that you enter each of them once. `setup-ssh.sh` sets up the keys you copy into `~/.ssh`, and tells SSH which one is for GitHub and which for Azure DevOps, which refuses the repository when it is offered the wrong one first. The keys of the two servers come from [GitHub](https://api.github.com/meta) and [Microsoft](https://learn.microsoft.com/en-us/azure/devops/repos/git/use-ssh-keys-to-authenticate) |
@@ -180,25 +181,46 @@ The plugins of Claude Code are the official ones, except for `codex-debate`. The
 | `gnome-shell-extensions` | More extensions of GNOME, all of them off until you turn one on |
 | Caffeine (`caffeine`) | Extension that keeps the screen on when you want. It remembers its state after a restart, and has a command to switch it |
 | Tiling Shell (`tilingshell`) | Extension that arranges windows in areas. There are six layouts with narrow gaps; the first, with a wide area in the middle, is selected |
-| Look | Dark style with green accents, a wallpaper of Ubuntu, a dock at the bottom that hides behind windows and holds the installed programs |
+| Look | Dark style with green accents, the theme Yaru, a wallpaper of the system, a dock at the bottom that hides behind windows and holds the installed programs |
 | Behaviour | `Alt+Tab` switches windows instead of applications, and `Ctrl+Super` with the left or right arrow switches workspaces, which leaves `Ctrl+Alt` and the arrows to the JetBrains IDEs. No locking or sleep by itself, since the host does that for a virtual machine. Reminders to take a break are prepared, but off; turn them on in the GNOME settings under Wellbeing. Location, recent files and problem reports are off, and notifications do not show on the lock screen. The night light, if you turn it on, goes by fixed times, since the location is off. A touchpad scrolls with two fingers |
 | Calendar and file dialogs | Weeks start on Monday and have their numbers. Folders come before files |
-| Terminal Ptyxis, which Ubuntu brings | **Its profiles are replaced by a single one** with the colours Horizon, as in Alacritty. |
+| Terminal Ptyxis, only on Ubuntu | **Its profiles are replaced by a single one** with the colours Horizon, as in Alacritty. |
 | Text editor | Line numbers, an overview map, a line at the right margin, the current line highlighted, the colours Cobalt, four spaces instead of a tab. No spell check and no line wrapping |
 | Calculator | Starts in the advanced mode |
 | Desktop icons | Large and sorted by name; no icons for the home folder, the trash and drives, which the file manager shows |
-| VMware guest tools | Adapt the resolution and share the clipboard. On a PC, `ubuntu-drivers-common` finds the recommended drivers, and they are installed instead |
+| VMware guest tools | Adapt the resolution and share the clipboard. On a PC with Ubuntu, `ubuntu-drivers-common` finds the recommended drivers, and they are installed instead. Debian has the drivers in its kernel, except for those of NVIDIA, which [you install yourself](https://wiki.debian.org/NvidiaGraphicsDrivers) |
 | `dconf-cli`, `desktop-file-utils`, `fontconfig`, `mesa-utils` | Load the GNOME settings, register Alacritty as a program and the fonts, show whether graphics are accelerated (`glxinfo -B`) |
+
+### What Debian gets to match Ubuntu
+
+Ubuntu changes GNOME in many places. On Debian, the setup does the same, so that both look alike and have the same shortcuts:
+
+| What | Settings and reasons |
+|------|----------------------|
+| `gnome-shell-extension-dashtodock` | The dock. The one of Ubuntu is made from it and has the same settings |
+| `gnome-shell-extension-desktop-icons-ng`, `gnome-shell-extension-appindicator` | Icons on the desktop, and those of programs such as JetBrains Toolbox in the top bar |
+| `yaru-theme-gtk`, `yaru-theme-icon`, `yaru-theme-sound` | Windows, icons, the mouse pointer and the sounds as in Ubuntu |
+| `yaru-theme-gnome-shell`, `gnome-shell-extension-user-theme` | The same for the top bar and its menus. The extension is what lets GNOME use the theme there |
+| Ubuntu Sans (`UbuntuSans`), Ubuntu Sans Mono (`UbuntuSansMono`) | The fonts of the desktop. Debian has no package for them, so they come from Canonical on GitHub, in the version of Ubuntu 26.04 |
+| `gnome-backgrounds` | The wallpaper Amber, in a light and a dark version |
+| `xdg-terminal-exec` | Starts the default terminal |
+| `python3-nautilus` | Runs [`open-terminal.py`](../linux/debian/13-trixie-dev/config/nautilus/open-terminal.py), with which "Open in Terminal" in the file manager opens Alacritty. The entry that opens GNOME Terminal is removed (`nautilus-extension-gnome-terminal`); GNOME Terminal itself stays |
+| `systemd-oomd` | Ends a program that uses up the memory, before the whole system stops responding |
+| Shortcuts | `Ctrl+Alt+T` opens Alacritty, `Super+D` shows the desktop, and the shortcuts for workspaces also work on the number pad. `Alt+F1` is free |
+| Behaviour | Windows have buttons to minimize and maximize, the power button asks, "Log Out" is always in the menu, the corner at the top left does nothing, and the middle mouse button does not paste |
+
+These stay different: `Super` with the number pad, which arranges windows only on Ubuntu, because its Tiling Assistant would get in the way of Tiling Shell; snaps, which Debian does not need; and automatic security updates, which Ubuntu brings along. On Debian, `update-all` does them.
 
 ## Where the downloads are checked
 
-Packages from apt are signed, and snaps too. The scripts compare the keys of the package sources they add with known fingerprints, each time they install or update something. Two programs look after a source and its key themselves, and nobody compares these keys: Chrome, which replaces the source of the setup with its own when it is installed, and Orca, whose package brings one.
+Packages from apt are signed, and the snaps of Ubuntu too. The scripts compare the keys of the package sources they add with known fingerprints, each time they install or update something. Two programs look after a source and its key themselves, and nobody compares these keys: Chrome, which replaces the source of the setup with its own when it is installed, and Orca, whose package brings one.
 
 These downloads are checked as well, and not installed if the check fails or is not possible:
 
 | What | Check |
 |------|-------|
 | Tools and fonts from GitHub, Neovim, Orca | SHA-256 from GitHub or the project |
+| The fonts of the desktop on Debian | SHA-256 in `packages.sh`. Canonical names none, so the files were compared with those in the signed package of Ubuntu |
 | `uv`, also when it is updated | SHA-256 of its installer from GitHub; the installer then compares the program |
 | .NET SDK, JetBrains Toolbox, `rustup`, the Rust toolchain for Alacritty | Checksum of the publisher |
 | `nvm`, Alacritty | Signature of the maintainers. The libraries Alacritty is built with have their checksums in its source code |
