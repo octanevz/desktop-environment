@@ -35,6 +35,7 @@ The comments at the top of `common.sh` explain how the scripts handle failures, 
 - **The JetBrains IDEs are updated by hand in Toolbox.** The setup only installs Toolbox.
 - **The setup only runs on Ubuntu 26.04 and x86-64, the updates and `clean-tmp` everywhere,** so that they still work after an upgrade to a newer Ubuntu.
 - **A script that needs Git does not run while `GIT_DIR` or a variable like it is set.** It clears nothing itself.
+- **Commits are not signed.** While one person works on this, a signature gives little more than a label on GitHub, and commits would fail without the SSH agent. Worth another look once others contribute or a project requires it.
 - **No GitHub Actions for now.** The commit hooks run the same checks, faster, and are enough while one person works on this. Worth another look once others contribute.
 - **`clean-tmp` does not shrink the virtual disk.** On the way, the disk can grow to its full size, 1 TB in the guide, and the VM can be damaged if the host runs out of space.
 - **Container ports are not limited to `127.0.0.1` in general,** because the browser of the host would lose access. For databases and notebooks it is the right choice: other virtual machines on the same VMware network can reach the ports too.
