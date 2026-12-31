@@ -4,7 +4,7 @@ For whoever implements `docs/review/findings.md` or `docs/review/ideas.md`. The 
 
 ## Before the first change
 
-1. Read `CLAUDE.md`, `docs/project-context.md`, the rules in `.claude/skills/review-setup/documents.md`, and the document as a whole.
+1. Read `CLAUDE.md`, `context/project-context.md`, the rules in `.claude/skills/review-setup/documents.md`, and the document as a whole.
 2. Note `git status --short`. Keep changes that were there before, and say so if an entry needs the same lines. Compare them with the entries: an interrupted run of this task may have left them.
 3. Settle which entries you work on: those under "Open", or only the IDs the user has named. Name an ID that does not exist. If an entry needs one that is not among them, ask whether to take it along.
 4. Collect every "Open question" without an answer, or with one marked as outdated, in these entries and ask the user all of them at once. Write the answers into the entries. An entry stays open if you get no answer; go on with the others.
@@ -15,8 +15,8 @@ For whoever implements `docs/review/findings.md` or `docs/review/ideas.md`. The 
 
 1. **Check that it still applies.** Find the place by its content, because line numbers move. If the entry is wrong, change nothing and move it to "Considered but dropped" with the reason. If the problem is gone, somebody has begun or finished it: go on with what steps 3 to 5 still need.
 2. **Implement all of it,** and nothing that is not in it. The fix or proposal is a suggestion: if you find a better way to the same result, take it and mention it in the report. If it would change what the user decided on, ask first.
-3. **Take everything along that belongs to it:** `lists.sh`, `common.sh`, the folders of the releases with `distro.sh`, `packages.sh` and `gnome-release.ini`, setup, `update-sys.sh`, `update-all.sh`, `check-setup.sh`, `test-lists.sh`, `clean-tmp.sh`, `docs/tools.md`, the guides, `cheatsheet.html`, and `docs/project-context.md` if a decision, convention or open point changes.
-4. **Test it** as "Testing" in `docs/project-context.md` describes: in a throwaway container of every release the change concerns, never by running the setup, update or clean scripts on this machine. Run the checks from `CLAUDE.md` for the files you changed. The change also has to meet what C4 to C14 in `.claude/skills/review-setup/checklist.md` ask of that part.
+3. **Take everything along that belongs to it:** `lists.sh`, `common.sh`, the folders of the releases with `distro.sh`, `packages.sh` and `gnome-release.ini`, setup, `update-sys.sh`, `update-all.sh`, `check-setup.sh`, `test-lists.sh`, `clean-tmp.sh`, `docs/tools.md`, the guides, `cheatsheet.html`, and `context/project-context.md` if a decision, convention or open point changes.
+4. **Test it** as "Testing" in `context/project-context.md` describes: in a throwaway container of every release the change concerns, never by running the setup, update or clean scripts on this machine. Run the checks from `CLAUDE.md` for the files you changed. The change also has to meet what C4 to C14 in `.claude/skills/review-setup/checklist.md` ask of that part.
 5. **Compare it with "Done when".** Only if that is met, move the whole entry out of the document at once, into `finished-entries.md` in the scratchpad directory, before you start the next one; after a compaction, read that file again. Also take its ID out of "Depends on" of the others, and note in the moved entry which ones these were. If only a check in a real virtual machine is left, add it to the checks by hand in `docs/testing.md`, with the expected result, and move the entry out as well. If the change itself depends on what that check shows, the entry stays open.
 6. **What you cannot finish stays open.** Undo a half-done change that would leave the scripts broken by taking back your own edits for this entry. Never use `git restore`, `checkout`, `stash` or `reset` for that: finished entries are not committed either. Then add a line `- **Status:** <what is done, what is missing, why>` to the entry.
 
@@ -42,5 +42,5 @@ IDs like `F3` are gone once their entry is. Do not use them in code, comments, d
 
 1. Run all checks from `CLAUDE.md` once more over everything you changed, and `markdownlint-cli2` over the review document. Where a later change touched what an earlier entry had changed, repeat the test of that entry. If it fails, repair it, or put the entry back: without a "Depends on" that is done, and with its ID again in those that need it.
 2. Do not commit or push unless asked. Never add the review documents to Git, also not with `git add -f`.
-3. Do not delete the document, also not when nothing is open any more: "Considered but dropped" keeps the next review from raising the same again. If the user has dropped something for good, suggest it for "Decisions" in `docs/project-context.md`.
+3. Do not delete the document, also not when nothing is open any more: "Considered but dropped" keeps the next review from raising the same again. If the user has dropped something for good, suggest it for "Decisions" in `context/project-context.md`.
 4. Report briefly: what was done, how it was tested, what could only be read or needs a real virtual machine, what is still open and why, and what is new.

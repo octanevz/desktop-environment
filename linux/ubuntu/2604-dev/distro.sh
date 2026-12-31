@@ -8,7 +8,7 @@
 # are only called later. packages.sh has the packages.
 #
 # Every release has the same names in this file, see
-# docs/project-context.md for how to add one. test-lists.sh compares them.
+# context/project-context.md for how to add one. test-lists.sh compares them.
 # =============================================================================
 
 DISTRO_NAME="Ubuntu 26.04"

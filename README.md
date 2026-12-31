@@ -75,9 +75,9 @@ pre-commit install
 
 The shell formatting style is in `.editorconfig`, so `shfmt -w <file>` needs no flags. When a tool or setting changes, change it in `docs/tools.md` too, and a shortcut in `cheatsheet.html`.
 
-The scripts are in [`linux/_shared/`](linux/_shared/), what differs between the releases of Ubuntu and Debian in a folder for each, and [the project context](docs/project-context.md#adding-a-release) says how to add one.
+The scripts are in [`linux/_shared/`](linux/_shared/), what differs between the releases of Ubuntu and Debian in a folder for each, and [the project context](context/project-context.md#adding-a-release) says how to add one.
 
-[`CLAUDE.md`](CLAUDE.md) and [`docs/project-context.md`](docs/project-context.md) give AI agents the context of the project: scope, decisions and conventions.
+[`CLAUDE.md`](CLAUDE.md) and [`context/project-context.md`](context/project-context.md) give AI agents the context of the project: scope, decisions and conventions.
 
 In Claude Code, `/review-setup` reviews the setup together with Codex and writes `findings.md` and `ideas.md` into `docs/review/`, which Git ignores. Move what you do not want to "Considered but dropped", then `/fix-findings` and `/implement-ideas` work off the rest.
 

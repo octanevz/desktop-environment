@@ -37,16 +37,16 @@ For a new release, such as Debian 14 (forky):
 ## Decisions
 
 - **Zsh is the shell to work in, Bash only runs scripts.** So Bash gets the `PATH` and the variables, but no aliases, completions or history.
-- **Claude Code asks before it uses Docker,** in every permission mode, because Docker gives it the rights of root, see [the guide](setup.md#claude-code-and-docker). `sandbox.failIfUnavailable` is not set, because Claude Code could then not help to repair the sandbox.
+- **Claude Code asks before it uses Docker,** in every permission mode, because Docker gives it the rights of root, see [the guide](../docs/setup.md#claude-code-and-docker). `sandbox.failIfUnavailable` is not set, because Claude Code could then not help to repair the sandbox.
 - **Claude Code stays with the installer of Anthropic,** not its apt repository, although that installer does not check the signature of the checksums. Claude Code also updates itself in the background, where the scripts could not check it anyway.
 - **herdr is the only terminal multiplexer.**
 - **HTTP requests are sent with `xh`, not from Neovim.** The plugin behind LazyVim's `util.rest` needs a closed-source program and a personal license token.
-- **One .NET SDK is installed, the latest,** and **Node.js is never compiled,** see [the tools guide](tools.md#languages).
+- **One .NET SDK is installed, the latest,** and **Node.js is never compiled,** see [the tools guide](../docs/tools.md#languages).
 - **Neovim, Alacritty and the fonts** are only updated after a question, by the setup too: a new Neovim can break plugins.
 - **Neovim installs some tools a second time,** such as `ruff` and `shellcheck`, with Mason. LazyVim is made like this, and an exception would need care with every new tool.
 - **The JetBrains IDEs are updated by hand in Toolbox.** The setup only installs Toolbox.
 - **The setup only runs on the releases it knows and on x86-64, the updates and `clean-tmp` everywhere on Ubuntu and Debian,** so that they still work after an upgrade to a newer release. The point release does not matter, because the setup updates the system first.
-- **Debian gets the desktop of Ubuntu,** with its dock, icons, theme and shortcuts, and not the other way round. Different on purpose are the wallpaper and [a few other things](tools.md#what-debian-gets-to-match-ubuntu), such as no automatic security updates, because `update-all` does them.
+- **Debian gets the desktop of Ubuntu,** with its dock, icons, theme and shortcuts, and not the other way round. Different on purpose are the wallpaper and [a few other things](../docs/tools.md#what-debian-gets-to-match-ubuntu), such as no automatic security updates, because `update-all` does them.
 - **A script that needs Git does not run while `GIT_DIR` or a variable like it is set.** It clears nothing itself.
 - **Commits are not signed.** While one person works on this, a signature gives little more than a label on GitHub, and commits would fail without the SSH agent. Worth another look once others contribute or a project requires it.
 - **No GitHub Actions for now.** The commit hooks run the same checks, faster, and are enough while one person works on this. Worth another look once others contribute.
@@ -68,6 +68,6 @@ For a new release, such as Debian 14 (forky):
 
 ## Open points
 
-1. A complete run in a new virtual machine, for Ubuntu and for Debian, with [the checks by hand](testing.md). Checks that a container cannot do belong there.
+1. A complete run in a new virtual machine, for Ubuntu and for Debian, with [the checks by hand](../docs/testing.md). Checks that a container cannot do belong there.
 2. Then a pull request to `main`. With it, take `--branch octanevz/ubuntu` and the sentence about it out of `docs/setup.md`.
 3. Undecided: which side leads on versions, this machine or the images.

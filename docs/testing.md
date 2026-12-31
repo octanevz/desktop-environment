@@ -21,7 +21,7 @@ What a container has no access to was left out or replaced:
 
 ## Checks in a real virtual machine
 
-What a container cannot show, see "Testing" in [the project context](project-context.md). Take a line out once it is confirmed; if something is different, correct the scripts or the guide first.
+What a container cannot show, see "Testing" in [the project context](../context/project-context.md). Take a line out once it is confirmed; if something is different, correct the scripts or the guide first.
 
 After a complete run in a new virtual machine, `check-setup` says what does not work. Check by hand:
 

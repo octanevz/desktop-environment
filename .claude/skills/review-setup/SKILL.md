@@ -24,16 +24,16 @@ The checks are in [`checklist.md`](checklist.md), in this skill's folder: `${CLA
 
 ## Limits
 
-- These two documents are the only files in the repository you may change. Fix nothing and build nothing, however small, and do not update `docs/project-context.md`.
+- These two documents are the only files in the repository you may change. Fix nothing and build nothing, however small, and do not update `context/project-context.md`.
 - Do not stage or commit anything, least of all the two documents.
-- Never run the setup, update or clean scripts on this machine; it may not even be a system they know. To see how a step behaves, copy the folder `linux` into a throwaway container of the release in question, as "Testing" in `docs/project-context.md` describes. Do not give the container the Docker socket or the home folder.
+- Never run the setup, update or clean scripts on this machine; it may not even be a system they know. To see how a step behaves, copy the folder `linux` into a throwaway container of the release in question, as "Testing" in `context/project-context.md` describes. Do not give the container the Docker socket or the home folder.
 - The repository is public: no secrets, email addresses or names of private projects in the documents.
 
 ## 1. Prepare
 
 1. Check that `codex` is installed and logged in (`codex login status`) and that the skill `codex-debate:codex-debate` is available. If not, stop and say what is missing; `setup-agents.sh` installs the plugin. Do not carry on with a review by one model. Check `docker info` too: without Docker, say so and go on by reading. What reading cannot settle goes to "Not checked", even if the rest of the check is done.
 2. Note `git rev-parse HEAD` and `git status --short`, and copy the repository without `.git` into the scratchpad directory. The review covers the working tree as it is now, and step 4 compares with this copy. `git check-ignore docs/review/findings.md docs/review/ideas.md` has to print both paths; its exit code is 0 for one already. If one is missing, stop and say that `/docs/review/` is missing in `.gitignore`.
-3. Read the checklist, `documents.md`, `docs/project-context.md`, and "Considered but dropped" and "Not checked" in the two documents, if they exist. What the user dropped there is only raised again if a fact behind the decision has changed; name that fact. Leave the open entries unread until your own list is fixed, so that they do not steer it.
+3. Read the checklist, `documents.md`, `context/project-context.md`, and "Considered but dropped" and "Not checked" in the two documents, if they exist. What the user dropped there is only raised again if a fact behind the decision has changed; name that fact. Leave the open entries unread until your own list is fixed, so that they do not steer it.
 
 ## 2. Your own findings, blind
 

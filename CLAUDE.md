@@ -2,7 +2,7 @@
 
 Scope, conventions, decisions, testing and open points:
 
-@docs/project-context.md
+@context/project-context.md
 
 ## Checks
 
@@ -30,5 +30,5 @@ Run these after changing the files they cover:
 - When a change alters what a script does, update the guides, `README.md` and
   `cheatsheet.html` that describe it in the same change.
 - When a decision, convention or open point changes, update
-  `docs/project-context.md`. Keep it short: no history, no repetition of the
+  `context/project-context.md`. Keep it short: no history, no repetition of the
   guides or comments.

@@ -134,7 +134,8 @@ SHELL_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/dev-workstation"
 
 # select_release - sets DISTRO_DIR to the folder with what is different on this
 # release of Ubuntu or Debian, and RELEASE_SUPPORTED to whether the setup knows
-# it. A new release gets a line of its own here, see docs/project-context.md.
+# it. A new release gets a line of its own here, see
+# context/project-context.md.
 #
 # The update and clean scripts have to work on after an upgrade to a release
 # that has no folder yet. They go by the latest one of the same system then,

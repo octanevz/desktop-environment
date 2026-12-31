@@ -24,7 +24,7 @@ For each release, note too what only it installs, sets or removes, and what the 
 
 **C2, `AGENTS.md`:** Does it exist, and does it refer to `CLAUDE.md` instead of repeating it? It has to work for agents that do not follow `@` imports.
 
-**C3, project context:** Does `docs/project-context.md` make sense, or can it be shortened or removed? Look at what in it is found nowhere else, what repeats the Git history, the script comments or the guides, what is out of date, and what the upkeep costs. End with one recommendation: keep, shrink or remove, and where the parts worth keeping would go. That `CLAUDE.md` imports it is no argument for it. If it goes, `AGENTS.md`, `README.md` and the skills in `.claude/skills` need its parts elsewhere: the scope, the conventions, "Adding a release", "Testing", "Decisions" and "Open points".
+**C3, project context:** Does `context/project-context.md` make sense, or can it be shortened or removed? Look at what in it is found nowhere else, what repeats the Git history, the script comments or the guides, what is out of date, and what the upkeep costs. End with one recommendation: keep, shrink or remove, and where the parts worth keeping would go. That `CLAUDE.md` imports it is no argument for it. If it goes, `AGENTS.md`, `README.md` and the skills in `.claude/skills` need its parts elsewhere: the scope, the conventions, "Adding a release", "Testing", "Decisions" and "Open points".
 
 ## Scripts
 
@@ -50,7 +50,7 @@ For each release, note too what only it installs, sets or removes, and what the 
 
 **C14, quality of the shell code:** Is the code easy to read and to change? Look above all for logic that is there more than once, also in other words: in two scripts, in setup and update, or in the folders of two releases. A tool only finds copied text, so this takes reading. One place is `common.sh` for functions, `lists.sh` for lists, and `distro.sh` for what differs between releases. Look also for functions that do several things, the same task solved in different ways, detours where a simpler command does, code that nothing uses, and names that mislead. Copies that would have to change together are a finding. Lines that only look alike are none, nor is a repetition whose shared version would be harder to understand, with switches for each caller. One entry is one change that keeps the behaviour, and "Done when" names the test that shows it.
 
-**C15, errors and inconsistencies:** Everything the other checks do not cover: bugs, steps that cannot safely be repeated, security, and comments that say something else than the scripts do. Check every statement in `README.md`, `docs/` without `docs/review/`, and `cheatsheet.html` against the scripts. Run all checks from `CLAUDE.md`, also over the scripts in `config/` that do not end in `.sh`, as far as the tools know their shell. Do `test-lists.sh`, `.editorconfig` and the commit hooks cover what they should? Does Neovim support the languages named in `docs/project-context.md`, as far as it says?
+**C15, errors and inconsistencies:** Everything the other checks do not cover: bugs, steps that cannot safely be repeated, security, and comments that say something else than the scripts do. Check every statement in `README.md`, `docs/` without `docs/review/`, `context/`, and `cheatsheet.html` against the scripts. Run all checks from `CLAUDE.md`, also over the scripts in `config/` that do not end in `.sh`, as far as the tools know their shell. Do `test-lists.sh`, `.editorconfig` and the commit hooks cover what they should? Does Neovim support the languages named in `context/project-context.md`, as far as it says?
 
 ## Documentation
 
@@ -70,4 +70,4 @@ Look for further steps in the scripts: logins, confirmations, settings that only
 
 ## Ideas
 
-**C19, missing tools and settings:** Which useful tools or settings are missing for the work described in `docs/project-context.md`? Its scope and its out-of-scope list apply. Which installed tools have been overtaken by better ones, or are not needed? These are ideas, not findings, and all ideas belong to this check.
+**C19, missing tools and settings:** Which useful tools or settings are missing for the work described in `context/project-context.md`? Its scope and its out-of-scope list apply. Which installed tools have been overtaken by better ones, or are not needed? These are ideas, not findings, and all ideas belong to this check.
