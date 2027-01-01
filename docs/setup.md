@@ -93,7 +93,14 @@ cd ~/github/octanevz/dev-workstation/linux/_shared &&
   ./setup-07-git.sh && ./setup-08-azure.sh
 ```
 
-To log in later, run `./setup-07-git.sh --force` for GitHub or `az login` for Azure.
+GitHub also asks whether Git may use the login: press Enter, the selected answer is right.
+
+To log in later, run `az login` for Azure, and these two commands for GitHub:
+
+```bash
+gh auth login --hostname github.com --git-protocol https --web
+gh auth setup-git --hostname github.com
+```
 
 ### 6. Set up the AI agents
 
@@ -145,6 +152,8 @@ Now run this in a terminal on the desktop:
 - With drag and drop, VMware keeps copies of the files. The script finds those of your private keys and asks whether to delete them.
 
 Run it again whenever you add a key; GNOME then only asks for the new one.
+
+`gh repo clone` uses HTTPS and the login to GitHub, which needs no key. To have it clone with SSH instead: `gh config set git_protocol ssh --host github.com`.
 
 The passphrases are in the GNOME keyring, encrypted with your login password. It opens when you log in with that password. With automatic login, GNOME asks for it instead. While you are logged in, every program you start can use the keys.
 

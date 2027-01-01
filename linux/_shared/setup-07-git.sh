@@ -316,11 +316,12 @@ attempt "the Git LFS filters" register_lfs
 # github.com being unauthenticated. --active leaves out a second account there,
 # which may have expired.
 #
-# The login names every choice the wizard would otherwise ask about.
-# --git-protocol ssh, because the remotes here are SSH; --skip-ssh-key, because
-# with SSH chosen the wizard next offers to generate a key and upload it to
-# GitHub, while setup-ssh.sh sets up the keys you already have.
+# The login names the choices the wizard would otherwise ask about, except for
+# one that has no option: whether Git may use the login. --git-protocol https,
+# because "gh repo clone" goes by it, and there is no SSH key yet, or never.
+# Who has one can switch gh to SSH later, see docs/setup.md.
 step "Log in to GitHub (optional)"
+GITHUB_LOGIN=(--hostname github.com --git-protocol https --web)
 github_logged_in() {
     gh auth status --active --hostname github.com > /dev/null 2>&1
 }
@@ -330,12 +331,16 @@ log_in_to_github() {
     if github_logged_in; then
         log "Already logged in to GitHub."
     elif ask_yes_no "Log in to GitHub now?"; then
-        gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web || true
+        log "Press Enter when it asks about Git and your credentials: the answer"
+        log "that is selected, to let Git use the login, is right."
+        gh auth login "${GITHUB_LOGIN[@]}" || true
         if ! github_logged_in; then
             failed "the GitHub login, which did not go through"
         fi
     else
-        log "Not logging in. To do it later: $0 --force"
+        log "Not logging in. To do it later:"
+        log "  gh auth login ${GITHUB_LOGIN[*]}"
+        log "  gh auth setup-git --hostname github.com"
         return
     fi
 

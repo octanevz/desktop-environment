@@ -662,7 +662,7 @@ const data = [
         ['Rebuild Alacritty', '`./setup-03-alacritty.sh --force`'],
       ]},
       { title: 'Logins', label: 'once per machine', rows: [
-        ['GitHub (asks)', '`./setup-07-git.sh --force`'],
+        ['GitHub', '`gh auth login`', '$ gh auth login --hostname github.com --git-protocol https --web\n$ gh auth setup-git --hostname github.com'],
         ['Azure', '`az login`', '# no browser? az login --use-device-code'],
         ['Set up the SSH keys in ~/.ssh', '`./setup-ssh.sh`', '# again after you have added one'],
         ['Test the SSH key for GitHub', '`ssh -T git@github.com`'],
@@ -1222,7 +1222,7 @@ const data = [
         ['New console / web app', '`dotnet new console` · `webapi`'],
         ['Run / rerun on changes', '`dotnet run` · `dotnet watch`'],
         ['Test / add a package', '`dotnet test` · `dotnet add package x`'],
-        ['Pin the SDK for a project', '`dotnet new globaljson`', '$ dotnet new globaljson --sdk-version "$(dotnet --version)" --roll-forward latestFeature\n# the newest SDK of an older major version stays; any other only exists in a container'],
+        ['Pin the SDK for a project', '`dotnet new globaljson`', '$ dotnet new globaljson --sdk-version "$(dotnet --version)" --roll-forward latestFeature\n# update-all keeps only the newest SDK of each major version, hence latestFeature'],
         ['Run a single file', '`dotnet run app.cs`'],
       ]},
       { title: 'Rust: Projects', label: 'in a container', rows: [

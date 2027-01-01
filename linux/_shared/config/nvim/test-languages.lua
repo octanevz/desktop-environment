@@ -41,10 +41,16 @@ local LANGUAGES = {
 -- with the first file. Copilot is not tested and would ask for a login.
 local function install_nothing()
   local plugins = require("lazy.core.config").plugins
-  plugins["mason.nvim"].config = function(_, opts)
-    require("mason").setup(opts)
+  local function replace_config(name, config)
+    -- The extra that brings the plugin may have been removed.
+    if plugins[name] then
+      plugins[name].config = config
+    end
   end
-  plugins["copilot.lua"].config = function() end
+  replace_config("mason.nvim", function(_, opts)
+    require("mason").setup(opts)
+  end)
+  replace_config("copilot.lua", function() end)
   require("lazyvim.util.treesitter").build = function() end
 end
 
@@ -133,4 +139,12 @@ local ok, result = xpcall(test, debug.traceback)
 if not ok then
   out("  Error: " .. tostring(result))
 end
+-- The server of Solidity outlives Neovim here and keeps a core busy, also when
+-- it is asked to stop. So all of them are ended by force.
+for _, client in ipairs(vim.lsp.get_clients()) do
+  client:stop(true)
+end
+vim.wait(5000, function()
+  return #vim.lsp.get_clients() == 0
+end, 100)
 vim.cmd(ok and result and "qall!" or "cquit 1")

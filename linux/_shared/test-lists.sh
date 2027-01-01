@@ -75,8 +75,8 @@ UPDATE="$(code update-*.sh)"
 # -----------------------------------------------------------------------------
 # Two are used in another way: TYPESCRIPT_MAJOR in NPM_PACKAGES, and the tools
 # in GITHUB_TOOLS have a step each, see below. Not in check-setup.sh are the
-# keys, which update-sys needs. APT_SOURCES and HERDR_AGENTS go through a
-# function.
+# keys, which update-sys needs, and ALACRITTY_LIBS, which are in APT_PACKAGES.
+# APT_SOURCES, COMPLETIONS and HERDR_AGENTS go through a function.
 mapfile -t LISTS < <(sed -n 's/^\([A-Z_]*\)=.*/\1/p' lists.sh "$RELEASE/packages.sh")
 for list in "${LISTS[@]}"; do
     case "$list" in
@@ -84,8 +84,9 @@ for list in "${LISTS[@]}"; do
         *) grep -qw "$list" <<< "$SETUP" || wrong "$list is used by no setup script." ;;
     esac
     case "$list" in
-        APT_KEYS) ;;
+        APT_KEYS | ALACRITTY_LIBS) ;;
         APT_SOURCES) grep -qw missing_sources <<< "$CHECK" || wrong "missing_sources is not used by check-setup.sh." ;;
+        COMPLETIONS) grep -qw wanted_completions <<< "$CHECK" || wrong "wanted_completions is not used by check-setup.sh." ;;
         HERDR_AGENTS) grep -qw herdr_agents <<< "$CHECK" || wrong "herdr_agents is not used by check-setup.sh." ;;
         *) grep -qw "$list" <<< "$CHECK" || wrong "$list is not used by check-setup.sh." ;;
     esac
@@ -221,6 +222,23 @@ done
 while read -r name; do
     [[ " ${GITHUB_TOOLS[*]} " == *" $name "* ]] || wrong "$name is not in GITHUB_TOOLS."
 done < <(grep -oE 'install_github_tool [a-z-]+$' <<< "$SETUP" | awk '{ print $2 }' | sort -u)
+
+# Each completion is written by the setup and by the update. Those of
+# GITHUB_TOOLS go by the list in both, unless the setup has a step of its own
+# for the tool.
+for entry in "${COMPLETIONS[@]}"; do
+    IFS='|' read -r name _ from <<< "$entry"
+    if [ "$from" = "GITHUB_TOOLS" ]; then
+        grep -qE "install_tool $name( |\$)|write_completion $name\$" <<< "$SETUP" ||
+            wrong "No setup script writes the completion of $name."
+    else
+        grep -qE "write_completion $name\$" <<< "$SETUP" || wrong "No setup script writes the completion of $name."
+        grep -qE "^completion_step $name\$" <<< "$UPDATE" || wrong "update-all.sh does not update the completion of $name."
+    fi
+done
+while read -r name; do
+    [[ " ${COMPLETIONS[*]%%|*} " == *" $name "* ]] || wrong "$name is not in COMPLETIONS."
+done < <(grep -ohE '(write_completion|^completion_step) [a-z-]+$' <<< "$SETUP"$'\n'"$UPDATE" | awk '{ print $2 }' | sort -u)
 
 for name in "${ALIAS_SCRIPTS[@]}"; do
     [ -x "$name.sh" ] || wrong "There is no script $name.sh for the alias."

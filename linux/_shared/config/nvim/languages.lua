@@ -27,9 +27,6 @@ return {
         fsautocomplete = { enabled = false },
         csharp_ls = { mason = false },
 
-        -- Only in Angular projects, not in every TypeScript or HTML file.
-        angularls = { workspace_required = true },
-
         -- HTML, which the extras only format.
         html = {},
 
@@ -46,9 +43,19 @@ return {
     },
   },
   {
+    "neovim/nvim-lspconfig",
+    opts = function(_, opts)
+      -- Only in Angular projects, not in every TypeScript or HTML file. The
+      -- server comes with the lang.angular extra, and naming it without that
+      -- would install it.
+      if opts.servers.angularls then
+        opts.servers.angularls.workspace_required = true
+      end
+    end,
+  },
+  {
     "nvim-treesitter/nvim-treesitter",
-    -- The one for SCSS comes with the lang.angular extra.
-    opts = { ensure_installed = { "css" } },
+    opts = { ensure_installed = { "css", "scss" } },
   },
   {
     "mason-org/mason.nvim",

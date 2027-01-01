@@ -22,14 +22,15 @@
 #   refuse_other_system: end a script that was started in the wrong way
 # - stop_at_failure or collect_failures: whether a part that fails ends the
 #   script, as in the setup scripts, or not, as in the others
-# - attempt, gather, need, failed, left_out and show_results: run the parts of
-#   a script and say what became of them
+# - attempt, gather, need, failed, succeeded, left_out and show_results: run
+#   the parts of a script and say what became of them
 # - run_script: starts another of these scripts as a part, and takes over its
 #   list of what became of the parts
 # - need_root and as_root: the same for the password of sudo
 # - listed: whether something is still on its list
-# - need_from and need_desktop: check at the start of a script what it needs
-#   from an earlier script, and that there is a desktop session
+# - need_from, need_docker_daemon and need_desktop: check at the start of a
+#   script what it needs from an earlier script, and that Docker answers or
+#   that there is a desktop session
 # - ask_yes_no and ask_once: ask a yes/no question
 # - offer and offer_alacritty: ask whether to move to a newer version
 # - log_run: records a long run in a log file
@@ -50,23 +51,28 @@
 # - reboot_needed: whether an update asks for a reboot
 # - git_config, git_effective, git_origin, lfs_registered and notebook_rule:
 #   what the settings of Git are
-# - zsh_plugin_installed, missing_alacritty_files and font_state: whether all
-#   of it is there
+# - zsh_plugin_installed, missing_alacritty_files, alacritty_theme_installed
+#   and font_state: whether all of it is there
+# - application_installed: whether a program has a desktop entry
 # - github_latest: prints the version of a repository's latest release
 # - github_download: downloads a file of a release and checks it
 # - verify_tag: checks the signature of a Git tag
 # - apt_source, missing_sources and source_advice: the package sources outside
 #   of Ubuntu and Debian
+# - pull_clone: updates a clone of Git
 # - install_apt_key, renew_apt_keys and untrusted_apt_keys: the keys of these
 # - install_github_tool: installs or updates one of the command line tools that
 #   come as a single binary from GitHub
-# - write_completion: writes the completions of a tool for Zsh
+# - write_completion, has_completion and wanted_completions: the completions of
+#   the tools for Zsh
 # - install_shell_config: sets up Zsh, and PATH for every shell
 # - load_node and need_node: select the default Node.js, and check that it is
 # - install_docker_helper, install_neovim, install_nerd_fonts, install_codex,
 #   drop_npm_codex, install_nvm, allow_npm_scripts, install_node,
 #   install_uv_release, install_dotnet, install_csharp_ls, install_orca and
 #   install_az_extension: the steps the setup scripts share with update-all.sh
+# - dotnet_releases and install_dotnet_version: the supported versions of .NET,
+#   and the installation of one
 # - setup_begin: parses the arguments, then stops the script when it has
 #   already completed, which setup_pending tells
 # - setup_invalidate: drops the script's completion marker at the point it
@@ -196,9 +202,9 @@ ALACRITTY_CACHE_VOLUME="alacritty-rust-cache"
 # literal path, and Alacritty expands only "~" in it.
 # shellcheck disable=SC2034 # used by the scripts that source this file
 ALACRITTY_THEME_DIR="$HOME/.config/alacritty/themes/alacritty-theme"
-# The one it imports, as a path in that clone.
-# shellcheck disable=SC2034 # used by the scripts that source this file
-ALACRITTY_THEME=themes/horizon_dark.toml
+# The one it imports, as a path in that clone. Empty when there is none.
+ALACRITTY_THEME="$(sed -n "s|^[^#]*/alacritty-theme/\(themes/[^\"']*\)[\"'].*|\1|p" \
+    "$SETUP_DIR/config/alacritty/alacritty.toml" | sed -n 1p)"
 
 # Where the Zsh plugins go: under Oh My Zsh's custom directory, wherever
 # ZSH_CUSTOM puts that.
@@ -641,6 +647,12 @@ failed() {
     error "This failed: $what"
 }
 
+# succeeded WHAT - for the part that is done, when it goes on with something
+# that can have a result of its own. attempt records any other one.
+succeeded() {
+    printf 'done|%s\n' "$1" >> "$RESULTS"
+}
+
 # left_out WHAT - for what was not done on purpose: a question answered with
 # no, a program that is not installed, a cache that is in use. Not a failure,
 # and not a success either.
@@ -768,6 +780,19 @@ need_from() {
         else
             echo "$script.sh installs that, but only on $SUPPORTED_RELEASES." >&2
         fi
+        exit 1
+    fi
+}
+
+# need_docker_daemon - the same for Docker, and ends the script when the daemon
+# cannot be reached: the docker group is not in effect yet, most likely.
+# Otherwise, the first command that needs it would only print its raw error.
+need_docker_daemon() {
+    need_from setup-01-devtools docker
+    if ! docker info > /dev/null 2>&1; then
+        echo "Cannot talk to the Docker daemon. Make sure it is running and that" >&2
+        echo "you have logged out and back in since setup-01-devtools.sh added you" >&2
+        echo "to the docker group." >&2
         exit 1
     fi
 }
@@ -1098,6 +1123,29 @@ clone_into() (
     mv -T "$copy" "$dir"
 )
 
+# pull_clone NAME DIRECTORY - fast-forwards a clone that a setup script has
+# made straight from GitHub, such as the plugins of Oh My Zsh and the themes
+# for Alacritty, which nothing else updates. Says that it is unchanged, or the
+# commits it has moved by. A directory that is not a clone is left out, not an
+# error, since it means that the setup script has not run. Always called as a
+# plain statement, never under if or ||: that would switch set -e off inside
+# the function, and a failed pull would then read as "up to date".
+pull_clone() {
+    local name=$1 dir=$2 before after
+    if [ ! -d "$dir/.git" ]; then
+        left_out "$name (not installed - the setup script that clones it has not run)"
+        return
+    fi
+    before="$(git -C "$dir" rev-parse --short HEAD)"
+    git -C "$dir" pull --ff-only --quiet
+    after="$(git -C "$dir" rev-parse --short HEAD)"
+    if [ "$before" = "$after" ]; then
+        log "$name: up to date ($after)."
+    else
+        log "$name: updated ($before -> $after)."
+    fi
+}
+
 # move_aside PATH [FOLDER] - keeps something that is replaced, under a new name,
 # next to it or in FOLDER.
 move_aside() {
@@ -1234,6 +1282,25 @@ missing_alacritty_files() {
         [ -s "$file" ] || printf '%s\n' "$file"
     done
     infocmp alacritty > /dev/null 2>&1 || echo "the terminfo of alacritty"
+}
+
+# alacritty_theme_installed - whether the theme that config/alacritty imports
+# is there.
+alacritty_theme_installed() {
+    [ -n "$ALACRITTY_THEME" ] && [ -s "$ALACRITTY_THEME_DIR/$ALACRITTY_THEME" ]
+}
+
+# application_installed FILE - whether a program has its desktop entry: in the
+# folder of the user, in those of the system, such as /usr/local/share for
+# Alacritty, or in the one of Snap, which is on XDG_DATA_DIRS inside a session
+# but not over SSH. The dock only gets those that have one.
+application_installed() {
+    local dir dirs
+    IFS=: read -r -a dirs <<< "${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/var/lib/snapd/desktop"
+    for dir in "${dirs[@]}"; do
+        [ ! -f "$dir/applications/$1" ] || return 0
+    done
+    return 1
 }
 
 # gnome_ssh_agent - whether SSH uses an agent that keeps the passphrases in the
@@ -1571,12 +1638,46 @@ untrusted_apt_keys() {
     done
 }
 
-# write_completion NAME COMMAND... - writes the completions of a tool for Zsh
-# with the tool's own command. Written again after each update, so that they
-# fit the version. When the command fails, the old file stays.
+# completion_command NAME - prints the command with which a tool of COMPLETIONS
+# prints its completions. Fails for any other.
+completion_command() {
+    local entry name arguments
+    for entry in "${COMPLETIONS[@]}"; do
+        IFS='|' read -r name arguments _ <<< "$entry"
+        if [ "$name" = "$1" ]; then
+            printf '%s %s\n' "$name" "$arguments"
+            return
+        fi
+    done
+    return 1
+}
+has_completion() {
+    completion_command "$1" > /dev/null
+}
+
+# wanted_completions - prints the tools whose completions have to be there, a
+# line each: those of COMPLETIONS, without one that was taken off GITHUB_TOOLS.
+wanted_completions() {
+    local entry name from
+    for entry in "${COMPLETIONS[@]}"; do
+        IFS='|' read -r name _ from <<< "$entry"
+        if [ "$from" != "GITHUB_TOOLS" ] || listed "$name" "${GITHUB_TOOLS[@]}"; then
+            printf '%s\n' "$name"
+        fi
+    done
+}
+
+# write_completion NAME - writes the completions of a tool for Zsh with the
+# tool's own command, see COMPLETIONS in lists.sh. Written again after each
+# update, so that they fit the version. When the command fails, the old file
+# stays.
 write_completion() {
-    local name="$1"
-    shift
+    local name="$1" line command
+    if ! line="$(completion_command "$name")"; then
+        echo "COMPLETIONS in lists.sh does not have $name." >&2
+        return 1
+    fi
+    read -r -a command <<< "$line"
     if [ ! -e "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]; then
         # Not written anyway, because the installer of Oh My Zsh would take the
         # directory for an installation.
@@ -1587,7 +1688,7 @@ write_completion() {
         fi
         return
     fi
-    if "$@" > "$TMP_DIR/completion" && [ -s "$TMP_DIR/completion" ]; then
+    if "${command[@]}" > "$TMP_DIR/completion" && [ -s "$TMP_DIR/completion" ]; then
         install -D -m 644 "$TMP_DIR/completion" "$ZSH_COMPLETIONS/_$name"
     else
         failed "the completion of $name"
@@ -2185,9 +2286,10 @@ global_packages() {
 # what it resolves to before the install - a no-op where it is exact already.
 #
 # The superseded version is NOT removed. Every open terminal has its bin
-# directory on PATH - nvm puts the exact version there - and deleting it would
-# leave node, npm and the global tools failing in all of them until they are
-# restarted. The command to remove it is printed instead.
+# directory on PATH - nvm puts the exact version there - and so has all that
+# the desktop starts until the next login. Deleting it would leave node, npm
+# and the global tools failing there, those of the commit hooks of an editor
+# for example. The command to remove it is printed instead.
 install_node() {
     local before after packages_before packages_after missing name
     # N/A, with an exit status of its own, when there is no default yet.
@@ -2241,7 +2343,8 @@ install_node() {
         nvm alias default "$after"
         nvm use default > /dev/null
         log "Node.js $before -> $after; the global packages were carried over."
-        log "Once the terminals that were open are restarted, remove the old version with:"
+        log "Programs that are running still use the old version, and what the desktop"
+        log "starts does until the next login. Log out and in once, then remove it with:"
         log "  nvm uninstall $before"
     fi
     node -v
@@ -2322,16 +2425,46 @@ install_csharp_ls() {
     rm -rf "$dir"
 }
 
+# dotnet_releases - prints the versions of .NET that Microsoft supports, the
+# newest first, a line each: the major version, its latest SDK and the address
+# of the list with the downloads. Previews do not count.
+dotnet_releases() {
+    local index releases
+    index="$(fetch_text https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)" || return 1
+    releases="$(jq -r '
+        [."releases-index"[] | select(."support-phase" == "active" or ."support-phase" == "maintenance")]
+            | sort_by(."channel-version" | tonumber) | reverse[]
+            | "\(."channel-version" | split(".")[0]) \(."latest-sdk") \(."releases.json")"' <<< "$index")" || return 1
+    if [[ ! "$releases" =~ ^[0-9]+\ [0-9]+\.[^\ ]+\ https:// ]]; then
+        echo "Could not read the current .NET version from Microsoft's release index." >&2
+        return 1
+    fi
+    printf '%s\n' "$releases"
+}
+
 # Installs the newest SDK of the latest .NET release into ~/.dotnet; a version
 # already there and working is a no-op. Which one that is, the address and the
 # checksum are read from Microsoft's index, so a new .NET is picked up without
-# an edit here. Previews do not count. This is what Microsoft's
-# dotnet-install.sh does, except that it does not compare the checksum.
+# an edit here.
 #
 # One version is enough: projects are built in containers with the SDK they
 # need. This one is for csharp-ls, the C# language server, which moves to a
 # new .NET early (it needs the 11 SDK from 0.29 on) and also loads projects
-# for older ones.
+# for older ones. An older version that is there stays, and update-all.sh
+# updates it.
+install_dotnet() {
+    local releases version url
+    releases="$(dotnet_releases)"
+    read -r _ version url <<< "$releases"
+    install_dotnet_version "$version" "$url"
+}
+
+# install_dotnet_version VERSION ADDRESS [older] - installs one SDK, with its
+# runtime, from the list at that address, see dotnet_releases. This is what
+# Microsoft's dotnet-install.sh does, except that it does not compare the
+# checksum. With "older", for a major version before the latest, the files in
+# ~/.dotnet itself stay: the program dotnet starts every older version, but
+# none that is newer than itself.
 #
 # Unpacked straight into ~/.dotnet, an interrupted run would leave a broken SDK
 # that nothing repairs, and update-all.sh would remove the working one before
@@ -2341,16 +2474,8 @@ install_csharp_ls() {
 # That directory has a fixed name, unlike the copies of clone_into: only .NET
 # is in ~/.dotnet, and with a name from mktemp, each interrupted run would
 # leave hundreds of megabytes that nothing removes.
-install_dotnet() {
-    local root="$HOME/.dotnet" stage="$HOME/.dotnet/.new-sdk" index version url checksum
-    index="$(fetch_text https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json)"
-    read -r version url <<< "$(jq -r '
-        [."releases-index"[] | select(."support-phase" == "active" or ."support-phase" == "maintenance")]
-            | max_by(."channel-version" | tonumber) | "\(."latest-sdk" // "") \(."releases.json" // "")"' <<< "$index")"
-    if [ -z "$version" ]; then
-        echo "Could not read the current .NET version from Microsoft's release index." >&2
-        return 1
-    fi
+install_dotnet_version() {
+    local version="$1" url="$2" root="$HOME/.dotnet" stage="$HOME/.dotnet/.new-sdk" checksum parts=()
     rm -rf "$stage"
     if dotnet_works "$root" "$version"; then
         log "The .NET SDK $version is up to date."
@@ -2376,8 +2501,11 @@ install_dotnet() {
     mv "$stage/sdk/$version" "$stage/complete-sdk"
     rm -rf "${root:?}/sdk/$version"
     mkdir -p "$root/sdk"
+    if [ "${3:-}" = "older" ]; then
+        parts=(-type d)
+    fi
     # Not over the files in place: a running dotnet could not be written to.
-    find "$stage" -mindepth 1 -maxdepth 1 ! -name complete-sdk \
+    find "$stage" -mindepth 1 -maxdepth 1 "${parts[@]}" ! -name complete-sdk \
         -exec cp -a --remove-destination -t "$root" {} +
     mv "$stage/complete-sdk" "$root/sdk/$version"
     rm -rf "$stage"

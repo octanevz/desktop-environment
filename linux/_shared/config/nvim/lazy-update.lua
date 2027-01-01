@@ -1,6 +1,8 @@
--- Updates the LazyVim plugins, and installs those that are missing. ":Lazy
--- update" does the first, but run headlessly Neovim then ends with 0 even when
--- a plugin could not be updated. Run by update-all.sh, with headless.lua:
+-- Updates the LazyVim plugins, and installs those that are missing. Then it
+-- brings the treesitter parsers to the versions nvim-treesitter is made for.
+-- ":Lazy update" does the first, but run headlessly Neovim then ends with 0
+-- even when a plugin could not be updated. Run by update-all.sh, with
+-- headless.lua:
 --
 --   nvim --headless "+luafile lazy-update.lua"
 --
@@ -14,6 +16,7 @@ local ok, err = pcall(function()
   local config = require("lazy.core.config")
   local lazy = require("lazy")
   _G.dev_workstation.record_failures()
+  _G.dev_workstation.hold_parsers()
 
   local missing, failed = {}, {}
   local unbuilt = {}
@@ -84,6 +87,10 @@ local ok, err = pcall(function()
   local ended = _G.dev_workstation.wait_for_jobs()
   if ended and not _G.dev_workstation.check_markdown_preview() then
     failed["markdown-preview.nvim (the download of its program)"] = true
+  end
+  local parsers = _G.dev_workstation.install_parsers()
+  if #parsers > 0 then
+    failed["nvim-treesitter (the parsers " .. table.concat(parsers, " ") .. ")"] = true
   end
   local names = vim.tbl_keys(failed)
   table.sort(names)

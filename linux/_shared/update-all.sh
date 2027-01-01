@@ -9,8 +9,8 @@ set -euo pipefail
 # - Runs update-sys.sh (apt packages and snaps)
 # - Renews the helper that keeps the logins of Docker in the keyring
 # - Updates the tldr pages
-# - Updates to the latest .NET SDK, and prunes the
-#   older SDKs and runtimes
+# - Updates to the latest .NET SDK, and the SDKs of older major versions that
+#   are there and still supported, and prunes what they replace
 # - Updates Codex, and removes the one from npm of earlier versions of the
 #   scripts
 # - Updates nvm and Node.js, carrying the global packages over to the new
@@ -125,38 +125,11 @@ run_step() {
 
 # The same for the completions of a tool, which belong to its step above.
 completion_step() {
-    attempt "the completion of $1" update_completion "$@"
+    attempt "the completion of $1" update_completion "$1"
 }
 update_completion() {
-    need "$2"
-    write_completion "$@"
-}
-
-# -----------------------------------------------------------------------------
-# Pull one git clone
-# -----------------------------------------------------------------------------
-# The setup scripts clone a few things straight from GitHub - the Oh My Zsh
-# custom plugins, the Alacritty themes - which nothing else updates. Each is
-# fast-forwarded here and reported as unchanged or as the commit range it moved
-# by. Called with a name for the log and the clone's directory; a directory
-# that is not a clone is left out, not an error, since it means the setup
-# script that makes it has not run. Always called as a plain statement, never
-# under if or ||: that would switch set -e off inside the function, and a
-# failed pull would then read as "up to date".
-pull_clone() {
-    local name=$1 dir=$2 before after
-    if [ ! -d "$dir/.git" ]; then
-        left_out "$name (not installed - the setup script that clones it has not run)"
-        return
-    fi
-    before="$(git -C "$dir" rev-parse --short HEAD)"
-    git -C "$dir" pull --ff-only --quiet
-    after="$(git -C "$dir" rev-parse --short HEAD)"
-    if [ "$before" = "$after" ]; then
-        log "$name is up to date ($after)."
-    else
-        log "Updated $name ($before -> $after)."
-    fi
+    need "$1"
+    write_completion "$1"
 }
 
 # -----------------------------------------------------------------------------
@@ -204,6 +177,11 @@ run_step "the tldr pages" "tldr --update" tldr --update
 # no-op for an SDK that is already there. It fails unless that SDK starts, and
 # nothing is pruned then.
 #
+# When that moves on to a new major version, the older one stays, because a
+# project may need it. Microsoft goes on closing security holes in it, so it is
+# updated as well, as long as it is supported. What is not any more is only
+# named.
+#
 # The installer adds the new version next to the old ones and never removes
 # anything, so every versioned directory under ~/.dotnet is pruned: the SDKs,
 # the shared runtimes (Microsoft.NETCore.App and Microsoft.AspNetCore.App), the
@@ -216,8 +194,8 @@ run_step "the tldr pages" "tldr --update" tldr --update
 # major go. Only ~/.dotnet is touched - an SDK from apt lives elsewhere. A
 # preview does not count as the newest while there is a release of that major,
 # and one that is newer than the release stays: you have put it there yourself.
-# Note that a project whose global.json pins an older SDK patch would stop
-# building after this; none here do.
+# A project whose global.json pins an older SDK only builds after this with
+# "rollForward": "latestFeature", which docs/tools.md says.
 prune_versions() {
     local dir="$1"
     [ -d "$dir" ] || return 0
@@ -240,10 +218,8 @@ prune_versions() {
     done <<< "$versions"
 }
 
-update_dotnet() {
-    install_dotnet
-    dotnet --list-sdks
-
+prune_dotnet() {
+    local dir
     log "Pruning the older .NET SDKs and runtimes..."
     prune_versions "$DOTNET_ROOT/sdk"
     prune_versions "$DOTNET_ROOT/host/fxr"
@@ -252,8 +228,43 @@ update_dotnet() {
         prune_versions "${dir%/}"
     done
 }
+
+update_dotnet() {
+    install_dotnet
+    prune_dotnet
+    dotnet --list-sdks
+}
 run_step "the .NET SDK" "" update_dotnet
-completion_step dotnet dotnet completions script zsh
+
+# list_older_dotnet - prints the major versions of the SDKs that are there, a
+# line each, without the latest .NET and what is newer. Behind it are the
+# latest SDK of that version and the address install_dotnet_version needs, or
+# nothing when it is not supported any more.
+list_older_dotnet() {
+    local releases latest major
+    releases="$(dotnet_releases)"
+    latest="${releases%% *}"
+    while IFS= read -r major; do
+        if [ "$major" -lt "$latest" ]; then
+            grep "^$major " <<< "$releases" || echo "$major"
+        fi
+    done < <(find "$DOTNET_ROOT/sdk" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' -printf '%f\n' | cut -d. -f1 | sort -un)
+}
+update_older_dotnet() {
+    install_dotnet_version "$1" "$2" older
+    prune_dotnet
+}
+if [ -d "$DOTNET_ROOT/sdk" ]; then
+    gather "$TMP_DIR/older-dotnet" "the older versions of .NET" list_older_dotnet
+    while read -r major version url <&3; do
+        if [ -n "$version" ]; then
+            run_step "the .NET SDK $major" "" update_older_dotnet "$version" "$url"
+        else
+            left_out "the .NET SDK $major, which gets no security updates from Microsoft any more. If no project needs it - find ~/.dotnet -maxdepth 3 -name '$major.*' -prune -exec rm -r {} +"
+        fi
+    done 3< "$TMP_DIR/older-dotnet"
+fi
+completion_step dotnet
 
 # -----------------------------------------------------------------------------
 # Update Codex
@@ -263,7 +274,7 @@ completion_step dotnet dotnet completions script zsh
 # drop_npm_codex in common.sh.
 run_step "Codex" "" install_codex
 drop_npm_codex
-completion_step codex codex completion zsh
+completion_step codex
 
 # -----------------------------------------------------------------------------
 # Update nvm and Node.js
@@ -347,8 +358,8 @@ update_uv() {
     uv --version
 }
 run_step "uv" "" update_uv
-completion_step uv uv generate-shell-completion zsh
-completion_step uvx uvx --generate-shell-completion zsh
+completion_step uv
+completion_step uvx
 
 # The tools uv installed: Ruff, nbdime, nbstripout and whatever has been added
 # by hand since - they are versioned independently of uv itself and do not move
@@ -359,7 +370,7 @@ update_uv_tools() {
     uv tool upgrade --all
 }
 run_step "the uv tools" "uv tool upgrade --all" update_uv_tools
-completion_step ruff ruff generate-shell-completion zsh
+completion_step ruff
 
 # -----------------------------------------------------------------------------
 # Update csharp-ls
@@ -462,7 +473,7 @@ list_integrations() {
     herdr integration status | awk -F: '!/: not installed/ { print $1 }'
 }
 run_step "herdr" "herdr update" update_herdr
-completion_step herdr herdr completion zsh
+completion_step herdr
 gather "$TMP_DIR/integrations" "the herdr integrations" list_integrations
 readarray -t INTEGRATIONS < "$TMP_DIR/integrations"
 for agent in "${INTEGRATIONS[@]}"; do
@@ -530,9 +541,9 @@ done
 # setup-06-configs.sh clones the theme repository alacritty.toml imports from
 # and leaves it tracking master.
 update_alacritty_themes() {
-    pull_clone "The Alacritty themes" "$ALACRITTY_THEME_DIR"
-    if [ -d "$ALACRITTY_THEME_DIR" ] && [ ! -s "$ALACRITTY_THEME_DIR/$ALACRITTY_THEME" ]; then
-        failed "the theme of Alacritty, because $ALACRITTY_THEME is not in $ALACRITTY_THEME_DIR - $(setup_command setup-06-configs --force)"
+    pull_clone "The clone of the Alacritty themes" "$ALACRITTY_THEME_DIR"
+    if [ -d "$ALACRITTY_THEME_DIR" ] && ! alacritty_theme_installed; then
+        failed "the theme of Alacritty, because ${ALACRITTY_THEME:-the one to import} is not in $ALACRITTY_THEME_DIR - $(setup_command setup-06-configs --force)"
     fi
 }
 run_step "the Alacritty themes" "" update_alacritty_themes
@@ -589,11 +600,9 @@ done
 for tool in "${GITHUB_TOOLS[@]}"; do
     run_step "$tool" "" install_github_tool "$tool"
 done
-completion_step yq yq shell-completion zsh
-completion_step tree-sitter tree-sitter complete --shell zsh
-for tool in dive sqlcmd; do
-    if listed "$tool" "${GITHUB_TOOLS[@]}"; then
-        completion_step "$tool" "$tool" completion zsh
+for tool in "${GITHUB_TOOLS[@]}"; do
+    if has_completion "$tool"; then
+        completion_step "$tool"
     fi
 done
 

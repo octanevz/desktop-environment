@@ -82,7 +82,7 @@ Before a newer Neovim, Alacritty or font replaces one that works, the scripts as
 | `setup-00-packages.sh` | The language and the formats, and the line with the plugins in `~/.zshrc` if some are missing | Only for the formats of GNOME, [see below](#putting-the-gnome-settings-back). Set the language in the GNOME settings, and edit the line by hand |
 | `setup-04-lazyvim.sh` | The whole Neovim configuration with its plugins | The old folders stay as `<name>.bak-<timestamp>`. Rename them back |
 | `setup-05-gnome-extensions.sh` | The settings of Caffeine and Tiling Shell; both are turned on | [See below](#putting-the-gnome-settings-back) |
-| `setup-06-configs.sh` | The configuration of Alacritty, herdr and lazygit, the GNOME settings and the whole dock | The files as `<name>.bak-<timestamp>` next to the new ones. For the GNOME settings and the dock, [see below](#putting-the-gnome-settings-back) |
+| `setup-06-configs.sh` | The configuration of Alacritty, herdr and lazygit, the GNOME settings and the whole dock, the default terminal (Alacritty) and browser (Chrome), the file picker of herdr, and on Debian "Open in Terminal" of the file manager | The files as `<name>.bak-<timestamp>` next to the new ones, also `~/.config/xdg-terminals.list` for the terminal, `~/.config/mimeapps.list` for the browser if there was one, `~/.local/bin/file-picker`, and `~/.local/share/nautilus-python/extensions/open-terminal.py`. For the GNOME settings and the dock, [see below](#putting-the-gnome-settings-back) |
 | `setup-07-git.sh` | The Git settings that are in `lists.sh`, and those of `delta` | None. Copy `~/.gitconfig` first if you have changed some |
 
 Two more replace settings every time they run. `setup-agents.sh` installs the skills of Orca again; Orca keeps the old ones in `~/.agents/.orca-skill-backups`. `update-all` replaces the files in `~/.config/dev-workstation`, without a backup: put settings of your own into `~/.zshrc`.
@@ -107,7 +107,7 @@ Log out and in again for the extensions.
 
 When `check-setup` only notes that a configuration file differs, compare it with the one in `config/` and take over by hand what you like.
 
-**`languages.lua` of Neovim** has the settings for the languages. As long as you have not changed your copy, `update-all` replaces it with the current version and installs the language servers that are new in it. Start Neovim afterwards, which installs the parsers for the colours. A copy you have changed stays as it is, and `update-all` says so at the end. Then:
+**`languages.lua` of Neovim** has the settings for the languages. As long as you have not changed your copy, `update-all` replaces it with the current version and installs the language servers and the parsers for the colours that are new in it. A copy you have changed stays as it is, and `update-all` says so at the end. Then:
 
 1. Compare the two, in the folder of the scripts:
 

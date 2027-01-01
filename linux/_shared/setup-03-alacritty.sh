@@ -64,14 +64,7 @@ use_local_docker
 step "Check what Alacritty needs"
 log "Checking the prerequisites..."
 need_from setup-00-packages curl git gpg
-need_from setup-01-devtools docker
-
-if ! docker info > /dev/null 2>&1; then
-    echo "Cannot talk to the Docker daemon. Make sure it is running and that" >&2
-    echo "you have logged out and back in since setup-01-devtools.sh added you" >&2
-    echo "to the docker group." >&2
-    exit 1
-fi
+need_docker_daemon
 
 # -----------------------------------------------------------------------------
 # Verify the runtime dependencies
@@ -90,18 +83,9 @@ fi
 # and python3 are on the host as well, but for LazyVim's treesitter and
 # friends - setup-00-packages.sh installs them in its own right, not for
 # this build.)
-ALACRITTY_RUNTIME_LIBS=(
-    libfontconfig1
-    libfreetype6
-    libwayland-client0
-    libxcb-xfixes0
-    libxkbcommon0
-    libxkbcommon-x11-0
-)
-
 log "Verifying the Alacritty runtime libraries..."
 MISSING_LIBS=()
-for pkg in "${ALACRITTY_RUNTIME_LIBS[@]}"; do
+for pkg in "${ALACRITTY_LIBS[@]}"; do
     if ! dpkg-query -W -f='${Status}' "$pkg" 2> /dev/null | grep -q "^install ok installed$"; then
         MISSING_LIBS+=("$pkg")
     fi

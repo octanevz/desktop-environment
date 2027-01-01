@@ -30,9 +30,14 @@ if [ "${1:-}" != "--in-container" ]; then
     trap '[ ${#CONTAINERS[@]} -eq 0 ] || docker rm -f "${CONTAINERS[@]}" > /dev/null' EXIT
     trap 'exit 130' INT
     # The image of each release is the one Alacritty is built in.
-    mapfile -t IMAGES < <(sed -n 's/^BUILD_IMAGE="\(.*\)"$/\1/p' ../*/*/distro.sh)
-    for image in "${IMAGES[@]}"; do
-        container="$(docker create "$image" bash /setup/_shared/test-failures.sh --in-container)" || exit 1
+    FOLDERS=()
+    IMAGES=()
+    for file in ../*/*/distro.sh; do
+        FOLDERS+=("$(dirname "${file#../}")")
+        IMAGES+=("$(sed -n 's/^BUILD_IMAGE="\(.*\)"$/\1/p' "$file")")
+    done
+    for index in "${!IMAGES[@]}"; do
+        container="$(docker create "${IMAGES[index]}" bash /setup/_shared/test-failures.sh --in-container "${FOLDERS[index]}")" || exit 1
         CONTAINERS+=("$container")
         docker cp -q .. "$container:/setup" || exit 1
         docker start "$container" > /dev/null || exit 1
@@ -309,25 +314,31 @@ os_release() {
     printf 'ID=%s\nVERSION_ID="%s"\nVERSION_CODENAME=other\nID_LIKE="%s"\n' "$1" "$2" "${3:-}" > /etc/os-release.new
     ln -sf os-release.new /etc/os-release
 }
-# folder WHAT NAME - which release the scripts go by.
+# folder WHAT SUPPORTED FOLDER - whether the scripts know the release, and the
+# folder they go by.
 folder() {
     # shellcheck disable=SC2016 # for the bash that is started
     run 0 "$1" bash -c 'source ./common.sh; echo "$RELEASE_SUPPORTED $DISTRO_DIR"'
-    says "$2"
+    [ "$OUTPUT" = "$2 /setup/$3" ] || wrong "$1: the scripts go by \"$OUTPUT\", not by \"$2 /setup/$3\"."
 }
-folder "this release" "1 /setup/"
+# latest SYSTEM - the folder of its latest release, which an unknown one has to
+# go by. The names begin with the version.
+latest() {
+    (cd /setup && printf '%s\n' "$1"/*/) | sort -V | sed -n '$s|/$||p'
+}
+folder "this release" 1 "$2"
 stand_in 00-test true
 os_release debian 14
-folder "a newer Debian" "0 /setup/debian/"
+folder "a newer Debian" 0 "$(latest debian)"
 run 1 "the setup on a newer Debian" ./setup-00-test.sh --force
 says "Ubuntu 26.04 and Debian 13"
 says_not "STARTED"
 os_release debian ""
-folder "Debian testing, which has no number" "0 /setup/debian/"
+folder "Debian testing, which has no number" 0 "$(latest debian)"
 os_release ubuntu 28.04 debian
-folder "a newer Ubuntu" "0 /setup/ubuntu/"
+folder "a newer Ubuntu" 0 "$(latest ubuntu)"
 os_release linuxmint 23 "ubuntu debian"
-folder "a system made from Ubuntu" "0 /setup/ubuntu/"
+folder "a system made from Ubuntu" 0 "$(latest ubuntu)"
 os_release fedora 45
 run 1 "another system" ./setup-00-test.sh --force
 says "only know Ubuntu and Debian"

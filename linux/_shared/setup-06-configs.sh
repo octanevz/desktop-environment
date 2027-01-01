@@ -156,20 +156,12 @@ install_alacritty_themes() {
     fi
     if [ -d "$ALACRITTY_THEME_DIR/.git" ]; then
         # A file that somebody has deleted does not come back with a pull.
-        if [ ! -s "$ALACRITTY_THEME_DIR/$ALACRITTY_THEME" ] &&
+        if [ -n "$ALACRITTY_THEME" ] && ! alacritty_theme_installed &&
             git -C "$ALACRITTY_THEME_DIR" cat-file -e "HEAD:$ALACRITTY_THEME" 2> /dev/null; then
             git -C "$ALACRITTY_THEME_DIR" checkout --quiet HEAD -- "$ALACRITTY_THEME"
             log "  Restored $ALACRITTY_THEME."
         fi
-        THEME_BEFORE="$(git -C "$ALACRITTY_THEME_DIR" rev-parse --short HEAD)"
-        git -C "$ALACRITTY_THEME_DIR" pull --ff-only --quiet
-        THEME_AFTER="$(git -C "$ALACRITTY_THEME_DIR" rev-parse --short HEAD)"
-
-        if [ "$THEME_BEFORE" = "$THEME_AFTER" ]; then
-            log "  Alacritty themes are already up to date ($THEME_AFTER)."
-        else
-            log "  Updated the Alacritty themes ($THEME_BEFORE -> $THEME_AFTER)."
-        fi
+        pull_clone "The clone of the Alacritty themes" "$ALACRITTY_THEME_DIR"
     else
         log "Cloning the Alacritty themes..."
         clone_into "$ALACRITTY_THEME_DIR" "$ALACRITTY_THEME_REPO" --quiet
@@ -178,8 +170,8 @@ install_alacritty_themes() {
 
     # Alacritty skips an import it cannot find without a word on the screen, so
     # a theme that was renamed upstream is pointed out here.
-    if [ ! -s "$ALACRITTY_THEME_DIR/$ALACRITTY_THEME" ]; then
-        failed "the Alacritty theme - $ALACRITTY_THEME is not in $ALACRITTY_THEME_DIR; name another one in config/alacritty/alacritty.toml"
+    if ! alacritty_theme_installed; then
+        failed "the Alacritty theme - ${ALACRITTY_THEME:-the one to import} is not in $ALACRITTY_THEME_DIR; name another one in $CONFIG_DIR/alacritty/alacritty.toml"
     fi
 }
 attempt "the Alacritty themes" install_alacritty_themes
@@ -323,28 +315,10 @@ attempt "the GNOME settings" apply_gnome_settings
 # Toolbox writes its .desktop file on its first launch, not at install, which is
 # why setup-01-devtools.sh starts it and waits for the file.
 pin_dock_favorites() {
-    # Where .desktop files live: the user's own, then the system directories
-    # (/usr/local/share for Alacritty, /usr/share for packages) and the snap
-    # dir, which is on XDG_DATA_DIRS inside a session but not over SSH.
-    APPLICATION_DIRS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-    IFS=: read -r -a data_dirs <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-    for dir in "${data_dirs[@]}" /var/lib/snapd/desktop; do
-        APPLICATION_DIRS="$APPLICATION_DIRS:$dir/applications"
-    done
-
     log "Pinning the installed applications to the dock..."
     FAVORITES=""
     for app in "${DOCK_FAVORITES[@]}"; do
-        found=0
-        IFS=: read -r -a app_dirs <<< "$APPLICATION_DIRS"
-        for dir in "${app_dirs[@]}"; do
-            if [ -f "$dir/$app" ]; then
-                found=1
-                break
-            fi
-        done
-
-        if [ "$found" = "1" ]; then
+        if application_installed "$app"; then
             FAVORITES="$FAVORITES${FAVORITES:+, }'$app'"
         else
             log "  $app is not installed - not pinned."

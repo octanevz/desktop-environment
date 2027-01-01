@@ -80,19 +80,10 @@ fi
 # -----------------------------------------------------------------------------
 # Check the prerequisites
 # -----------------------------------------------------------------------------
-# The same check setup-03-alacritty.sh makes, and for the same reason: a
-# daemon that cannot be reached - the docker group not in effect yet, most
-# likely - is reported with the fix, rather than as the raw error of the
-# first pull. Above setup_invalidate, since it leaves the machine untouched.
+# Only after a yes, because a no needs no Docker. Above setup_invalidate, since
+# it leaves the machine untouched.
 log "Checking the prerequisites..."
-need_from setup-01-devtools docker
-
-if ! docker info > /dev/null 2>&1; then
-    echo "Cannot talk to the Docker daemon. Make sure it is running and that" >&2
-    echo "you have logged out and back in since setup-01-devtools.sh added you" >&2
-    echo "to the docker group." >&2
-    exit 1
-fi
+need_docker_daemon
 
 # Nothing between here and the end leaves the machine untouched - it pulls
 # images straight away - so the completion marker goes now.
@@ -138,10 +129,13 @@ pull_image() {
     docker pull "$image"
 
     # From here on, the next run would no longer know the old image.
-    if ! new_id="$(image_info '{{.Id}}' "$image")" || [ -z "$new_id" ]; then
-        if [ -z "$old_id" ]; then
-            return 1
-        fi
+    new_id="$(image_info '{{.Id}}' "$image")" || new_id=""
+    if [ -z "$new_id" ] && [ -z "$old_id" ]; then
+        return 1
+    fi
+    # Before the old image, which can have a line of its own in the list.
+    succeeded "the image $image"
+    if [ -z "$new_id" ]; then
         not_checked "$image" "$old_id"
         return
     fi

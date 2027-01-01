@@ -269,20 +269,14 @@ if [ "$(state editor)" = "nvim" ]; then
 else
     note "EDITOR is \"$(state editor)\", not nvim"
 fi
-COMPLETIONS=""
-COMPLETIONS_WANTED=(yq uv uvx ruff herdr codex dotnet tree-sitter)
-for name in dive sqlcmd; do
-    if listed "$name" "${GITHUB_TOOLS[@]}"; then
-        COMPLETIONS_WANTED+=("$name")
-    fi
-done
-for name in "${COMPLETIONS_WANTED[@]}"; do
-    [ -s "$ZSH_COMPLETIONS/_$name" ] || COMPLETIONS+=" $name"
-done
-if [ -z "$COMPLETIONS" ]; then
+COMPLETIONS_MISSING=""
+while IFS= read -r name; do
+    [ -s "$ZSH_COMPLETIONS/_$name" ] || COMPLETIONS_MISSING+=" $name"
+done < <(wanted_completions)
+if [ -z "$COMPLETIONS_MISSING" ]; then
     ok "The completions are there"
 else
-    problem "Missing completions:$COMPLETIONS" "update-all"
+    problem "Missing completions:$COMPLETIONS_MISSING" "update-all"
 fi
 
 # -----------------------------------------------------------------------------
@@ -660,7 +654,7 @@ CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 compare alacritty/alacritty.toml "$CONFIG_HOME/alacritty/alacritty.toml"
 # The theme config/alacritty/alacritty.toml imports. Alacritty does not say on
 # the screen that it is missing.
-if [ -s "$ALACRITTY_THEME_DIR/$ALACRITTY_THEME" ]; then
+if alacritty_theme_installed; then
     ok "The theme of Alacritty is there"
 else
     problem "The theme of Alacritty is missing: $ALACRITTY_THEME_DIR/$ALACRITTY_THEME" "setup-06-configs.sh --force"
@@ -716,16 +710,6 @@ if [ -z "$BROWSER" ]; then
 else
     note "Chrome is not the default for:$BROWSER"
 fi
-# application_installed FILE - whether a program has its desktop entry. The
-# setup only pins those that have one.
-application_installed() {
-    local dir dirs
-    IFS=: read -r -a dirs <<< "${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/var/lib/snapd/desktop"
-    for dir in "${dirs[@]}"; do
-        [ ! -f "$dir/applications/$1" ] || return 0
-    done
-    return 1
-}
 DOCK="$(dconf read /org/gnome/shell/favorite-apps 2> /dev/null)"
 DOCK_MISSING=""
 for name in "${DOCK_FAVORITES[@]}"; do
@@ -895,6 +879,14 @@ step "Result"
 if [ ${#PROBLEMS[@]} -eq 0 ]; then
     log "Everything that was checked works."
     exit 0
+fi
+# The checks name the setup scripts all the same, because they say what is
+# missing.
+if ! supported_system; then
+    echo "This is not one of the systems the setup is for ($SUPPORTED_RELEASES"
+    echo "on x86-64): run-setup.sh and every setup-*.sh named below refuse to run here."
+    echo "update-all does, and still updates the Docker images and Alacritty."
+    echo
 fi
 printf '\033[31m%s\033[0m\n' "Problems (${#PROBLEMS[@]}), each with what solves it:"
 printf '  %s\n' "${PROBLEMS[@]}"

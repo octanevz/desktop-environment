@@ -63,7 +63,7 @@ For a new release, such as Debian 14 (forky):
 - `setup-agents.sh` needs a container that allows sandboxes. Start it without root rights: `--user`, `--cap-drop ALL`, and `--security-opt` with `no-new-privileges`, `seccomp=unconfined`, `apparmor=unconfined` and `systempaths=unconfined`.
 - Questions need a terminal: `script -qec "<command>" <log>` provides one.
 - Without the package `gsettings-desktop-schemas`, `setup-00-packages.sh` fails at the locale, as on a system without GNOME: install it first.
-- Neovim is tested headlessly, its languages with `test-languages.sh` after a first start in a terminal, which installs the parsers. `cheatsheet.html` is tested in headless Chrome.
+- Neovim is tested headlessly, its languages with `test-languages.sh`. `cheatsheet.html` is tested in headless Chrome.
 - GNOME, reboots, logins and starting Docker need a real virtual machine.
 
 ## Open points

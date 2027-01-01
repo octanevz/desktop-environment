@@ -9,11 +9,10 @@ set -euo pipefail
 # - the parser that colours the file
 # - the formatter that is available
 #
-# Run it on a machine where setup-04-lazyvim.sh has completed and Neovim was
-# started once, which installs the parsers. It installs and repairs nothing.
-# The servers start in a copy of the files, because some write into the folder
-# of a project. It takes a few seconds, and half a minute when something is
-# missing.
+# Run it on a machine where setup-04-lazyvim.sh has completed. It installs and
+# repairs nothing. The servers start in a copy of the files, because some write
+# into the folder of a project. It takes a few seconds, and half a minute when
+# something is missing.
 #
 # When languages.lua or the extras of setup-04-lazyvim.sh change, change the
 # list and the files, too.
@@ -41,9 +40,8 @@ if ! timeout --kill-after=10 90 nvim --headless -n -i NONE \
     "+luafile $SETUP_DIR/config/nvim/test-languages.lua" 2> "$TMP_DIR/messages"; then
     echo
     tail -n 20 "$TMP_DIR/messages" >&2
-    echo "Something is missing or does not start. A parser comes with the next start of" >&2
-    echo "Neovim. For the rest, run update-all; :LspInfo and :ConformInfo in the file" >&2
-    echo "say more." >&2
+    echo "Something is missing or does not start. update-all installs what is missing;" >&2
+    echo ":LspInfo, :ConformInfo and :InspectTree in the file say more." >&2
     exit 1
 fi
 log "Neovim supports all of them."

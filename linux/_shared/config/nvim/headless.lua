@@ -66,9 +66,84 @@ function _G.dev_workstation.wait_for_jobs()
   end, 200))
 end
 
--- That download can also fail without a word. So the program is started, and
--- downloaded once more when it is missing or was cut off. Returns whether it
--- works, or is not needed because the plugin is not there.
+-- LazyVim compiles the parsers of nvim-treesitter in the background: the
+-- missing ones when it loads the plugin, and the old ones after an update.
+-- These are no jobs either, so Neovim would end in the middle of it. This
+-- keeps LazyVim from starting that, and install_parsers does it instead.
+-- Called once the configuration is loaded, before anything is installed.
+function _G.dev_workstation.hold_parsers()
+  -- Not there yet when LazyVim itself is still to be installed.
+  if _G.LazyVim then
+    LazyVim.treesitter.build = function() end
+  end
+end
+
+-- Installs every parser that the configuration asks for, or that is there
+-- already, unless it is complete and the one that the plugin is made for. With
+-- queries newer than the parser, a file opens with an error and without
+-- colours. Returns the names of those that are still not right after two
+-- tries.
+function _G.dev_workstation.install_parsers()
+  local plugin = require("lazy.core.config").plugins["nvim-treesitter"]
+  if not plugin or not plugin._.installed then
+    return {}
+  end
+  local treesitter = require("nvim-treesitter")
+  local config = require("nvim-treesitter.config")
+  -- The one from before an update could still be loaded.
+  package.loaded["nvim-treesitter.parsers"] = nil
+  local parsers = require("nvim-treesitter.parsers")
+
+  -- By the files, in the order they are written: the parser, its revision, the
+  -- queries. What the installation returns does not tell, because it can be a
+  -- success after a download that failed.
+  local function complete(name)
+    local info = parsers[name].install_info
+    if info then
+      local parser = vim.uv.fs_stat(config.get_install_dir("parser") .. "/" .. name .. ".so")
+      local file = config.get_install_dir("parser-info") .. "/" .. name .. ".revision"
+      local revision = vim.uv.fs_stat(file) and vim.fn.readfile(file)[1]
+      if not parser or parser.size == 0 or not revision or info.revision and info.revision ~= revision then
+        return false
+      end
+    end
+    local queries = vim.uv.fs_realpath(config.get_install_dir("queries") .. "/" .. name)
+    if info and info.queries then
+      -- A copy from the source code of the parser.
+      return queries ~= nil
+    end
+    -- A link into the plugin, which has none for some.
+    local source = vim.uv.fs_realpath(plugin.dir .. "/runtime/queries/" .. name)
+    return source == nil or queries == source
+  end
+
+  local names = vim.list_extend({}, LazyVim.opts("nvim-treesitter").ensure_installed or {})
+  vim.list_extend(names, config.get_installed())
+  -- With those that others need, and without those the plugin does not know.
+  names = config.norm_languages(names, { unsupported = true })
+  local function wrong()
+    return vim.tbl_filter(function(name)
+      return not complete(name)
+    end, names)
+  end
+  for _ = 1, 2 do
+    local languages = wrong()
+    if #languages > 0 then
+      -- Four at once, like the plugins, for a slow link and a small machine.
+      pcall(function()
+        treesitter.install(languages, { force = true, max_jobs = 4 }):wait()
+      end)
+    end
+  end
+  local left = wrong()
+  table.sort(left)
+  return left
+end
+
+-- The download of markdown-preview.nvim, see wait_for_jobs, can also fail
+-- without a word. So the program is started, and downloaded once more when it
+-- is missing or was cut off. Returns whether it works, or is not needed
+-- because the plugin is not there.
 function _G.dev_workstation.check_markdown_preview()
   local name = "markdown-preview.nvim"
   local plugin = require("lazy.core.config").plugins[name]

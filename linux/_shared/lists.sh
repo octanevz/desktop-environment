@@ -52,10 +52,20 @@ FORMAT_CATEGORIES=(
     LC_TIME
 )
 
+# The libraries Alacritty needs to run. setup-00-packages.sh installs them with
+# APT_PACKAGES, and setup-03-alacritty.sh checks that they are there.
+ALACRITTY_LIBS=(
+    libfontconfig1
+    libfreetype6
+    libwayland-client0
+    libxcb-xfixes0
+    libxkbcommon0
+    libxkbcommon-x11-0
+)
+
 # setup-00-packages.sh. Some of them are for the other scripts, which install
 # no packages of their own:
-# - desktop-file-utils and the libraries libfontconfig1, libfreetype6,
-#   libwayland-client0, libxcb-xfixes0 and libxkbcommon*: Alacritty
+# - desktop-file-utils: Alacritty, like the libraries in ALACRITTY_LIBS
 # - dconf-cli: the GNOME settings; git-delta: the pager of Git
 # - gnupg: checks the keys of package sources and the signatures of releases
 # - golang-docker-credential-helpers: keeps the logins of Docker in the keyring
@@ -66,6 +76,7 @@ FORMAT_CATEGORIES=(
 # instead of libfuse2. libicu-dev brings the matching libicu version along.
 APT_PACKAGES=(
     # Needed by other parts
+    "${ALACRITTY_LIBS[@]}"
     atuin
     bat
     bubblewrap
@@ -90,17 +101,11 @@ APT_PACKAGES=(
     gnupg
     golang-docker-credential-helpers
     jq
-    libfontconfig1
-    libfreetype6
     libfuse2t64
     libicu-dev
     liblttng-ust1t64
     libsecret-1-0
     libssl3t64
-    libwayland-client0
-    libxcb-xfixes0
-    libxkbcommon0
-    libxkbcommon-x11-0
     locales
     openssh-client
     pre-commit
@@ -246,6 +251,22 @@ UV_TOOLS=(
 
     # Optional
     nbstripout
+)
+
+# The tools that print their own completions for Zsh: tool|arguments for it.
+# The ones with GITHUB_TOOLS behind it are in that list, and wanted as long as
+# they are. Alacritty has its completions in its source code instead.
+COMPLETIONS=(
+    "codex|completion zsh"
+    "dive|completion zsh|GITHUB_TOOLS"
+    "dotnet|completions script zsh"
+    "herdr|completion zsh"
+    "ruff|generate-shell-completion zsh"
+    "sqlcmd|completion zsh|GITHUB_TOOLS"
+    "tree-sitter|complete --shell zsh|GITHUB_TOOLS"
+    "uv|generate-shell-completion zsh"
+    "uvx|--generate-shell-completion zsh"
+    "yq|shell-completion zsh|GITHUB_TOOLS"
 )
 
 # The host keys of the two servers setup-ssh.sh sets up: host, type and key.

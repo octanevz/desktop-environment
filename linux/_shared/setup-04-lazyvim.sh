@@ -369,8 +369,10 @@ fi
 # config/nvim/lazy-install.lua clones what is missing, and tries again once
 # when that hits the timeout above for example. What still fails is named, and
 # so is a plugin whose build step failed, which a continued run repeats. The
-# program of the Markdown preview is started to see whether its download, which
-# lazy.nvim does not watch, went through.
+# treesitter parsers are compiled and checked there too, because LazyVim does
+# that in the background and would be cut off. The program of the Markdown
+# preview is started to see whether its download, which lazy.nvim does not
+# watch, went through.
 #
 # mason logging that it aborted an installation meanwhile is expected and
 # leaves nothing behind: its tools are installed in the next step. The same
@@ -417,8 +419,7 @@ log "Plugins installed."
 # -----------------------------------------------------------------------------
 # Language servers, linters, formatters and debuggers, more than 25, which
 # Neovim keeps to itself through mason.nvim. Left out, they would be downloaded
-# at the first start instead. The treesitter parsers do come at the first
-# start; they take a few seconds.
+# at the first start instead.
 log "Installing the language servers and other tools (a few minutes)..."
 if ! without_lock "${NVIM_HEADLESS[@]}" "+luafile $SETUP_DIR/config/nvim/mason-sync.lua"; then
     failed "the language servers and other tools - :Mason inside Neovim shows which are missing"

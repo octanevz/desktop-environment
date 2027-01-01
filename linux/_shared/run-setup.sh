@@ -118,8 +118,9 @@ if [ "$FORCE" = "1" ]; then
     log "Running the scripts 02 to 06 again. This replaces, after saving the old state:"
     log "- the Neovim configuration with its plugins"
     log "- the settings of the GNOME extensions"
-    log "- the configuration of Alacritty, herdr and lazygit, the GNOME settings and"
-    log "  the dock"
+    log "- the configuration of Alacritty, herdr and lazygit, the file picker of herdr,"
+    log "  the GNOME settings and the dock, and on Debian the entry \"Open in Terminal\""
+    log "- the default terminal and browser, which are Alacritty and Chrome again"
 fi
 take_lock
 if pending 03; then

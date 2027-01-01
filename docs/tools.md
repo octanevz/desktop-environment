@@ -62,7 +62,7 @@ Passwords and tokens do not belong on the command line. What you type there is k
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Neovim with LazyVim | Default editor, also for Git | LazyVim defaults plus the extras below; language servers, linters, formatters and debuggers are installed right away, so that none is missing without a network. The parsers for the highlighting are only downloaded at the first start, so start it once while you have one. CSV files are shown in columns. Spelling is US English. Git has more time for a slow connection |
+| Neovim with LazyVim | Default editor, also for Git | LazyVim defaults plus the extras below; language servers, linters, formatters, debuggers and the parsers for the highlighting are installed right away, so that none is missing without a network. CSV files are shown in columns. Spelling is US English. Git has more time for a slow connection |
 | `tree-sitter`, `build-essential` | Compile the grammars for Neovim | The packaged version of `tree-sitter` is too old for that |
 | Visual Studio Code | Editor with a window, for notebooks and Dev Containers | No settings: its own Settings Sync brings them, and the extensions |
 | JetBrains Toolbox | Installs the JetBrains IDEs, and updates them by hand | None |
@@ -116,7 +116,7 @@ Only what editors and agents need runs on the machine itself.
 | `uv` | Python packages, environments and versions | Replaces `pip`, `venv` and `pyenv` in daily use |
 | `ruff` | Checks and formats Python | A `uv` tool, so that editors find it |
 | `nbdime`, `nbstripout` | Readable diffs of notebooks, commits without their outputs | `nbstripout` does nothing until you turn it on in a repository |
-| .NET SDK, `csharp-ls` | Language server for C# | One SDK, the newest, straight from Microsoft, because the server needs it. When a new major version comes out, the older one stays, because a project may need it; within a version, only the newest is kept. Usage data is turned off |
+| .NET SDK, `csharp-ls` | Language server for C# | One SDK, the newest, straight from Microsoft, because the server needs it. When a new major version comes out, the older one stays, because a project may need it. `update-all` updates it too, as long as Microsoft supports it, and then names it with the command that deletes it. Only the latest SDK of each major version is kept, so a project that pins one in `global.json` needs `"rollForward": "latestFeature"` there. Usage data is turned off |
 | `build-essential`, `pkg-config`, `cmake`, `python3-venv`, and the libraries `lib*` | Build and run other tools | From apt |
 
 ## AI agents

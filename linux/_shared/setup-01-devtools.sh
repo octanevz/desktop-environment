@@ -104,16 +104,16 @@ Signed-By: /etc/apt/keyrings/$3
 EOF
 }
 
-# install_tool NAME [ARGUMENT...] - for the tools that need nothing but
-# common.sh's install_github_tool. With the arguments, the tool prints its
-# completions for Zsh. One that has been removed from the list is left out
-# without a word.
+# install_tool NAME - for the tools that need nothing but common.sh's
+# install_github_tool, and their completions for Zsh if they are in COMPLETIONS
+# of lists.sh. One that has been removed from the list is left out without a
+# word.
 install_tool() {
     if listed "$1" "${GITHUB_TOOLS[@]}"; then
         step "Install $1"
         install_github_tool "$1"
-        if [ $# -gt 1 ]; then
-            write_completion "$1" "$@"
+        if has_completion "$1"; then
+            write_completion "$1"
         fi
     fi
 }
@@ -298,7 +298,7 @@ install_tree_sitter() {
 
     install_github_tool tree-sitter
 
-    write_completion tree-sitter tree-sitter complete --shell zsh
+    write_completion tree-sitter
 }
 attempt "the tree-sitter CLI" install_tree_sitter
 
@@ -328,7 +328,7 @@ attempt "lazydocker" install_tool lazydocker
 # The release carries a .deb as well, but the tarball is used for the same
 # reason it is for the other two: nothing else here needs dpkg to know about
 # the binary, and /usr/local/bin keeps all three together.
-attempt "dive" install_tool dive completion zsh
+attempt "dive" install_tool dive
 
 # -----------------------------------------------------------------------------
 # Install ast-grep
@@ -366,7 +366,7 @@ install_yq() {
 
     install_github_tool yq
 
-    write_completion yq yq shell-completion zsh
+    write_completion yq
 }
 attempt "yq" install_yq
 
@@ -578,7 +578,7 @@ done
 #
 # Its completion has the options but not the subcommands, such as "create":
 # sqlcmd answers for the older program, which has none.
-attempt "sqlcmd" install_tool sqlcmd completion zsh
+attempt "sqlcmd" install_tool sqlcmd
 
 # -----------------------------------------------------------------------------
 # Install Codex
@@ -590,7 +590,7 @@ install_codex_step() {
     step "Install Codex"
     install_codex
 
-    write_completion codex codex completion zsh
+    write_completion codex
 }
 attempt "Codex" install_codex_step
 drop_npm_codex
@@ -676,8 +676,8 @@ install_uv() {
         install_uv_release "$version"
     fi
 
-    write_completion uv uv generate-shell-completion zsh
-    write_completion uvx uvx --generate-shell-completion zsh
+    write_completion uv
+    write_completion uvx
 
     uv --version
 }
@@ -712,7 +712,7 @@ install_uv_tool() {
         uv tool install "$tool"
     fi
     if [ "$tool" = "ruff" ]; then
-        write_completion ruff ruff generate-shell-completion zsh
+        write_completion ruff
     fi
 }
 for tool in "${UV_TOOLS[@]}"; do
@@ -749,7 +749,7 @@ install_dotnet_sdk() {
 
     dotnet --list-sdks
 
-    write_completion dotnet dotnet completions script zsh
+    write_completion dotnet
 }
 attempt "the .NET SDK" install_dotnet_sdk
 
@@ -796,7 +796,7 @@ install_herdr() {
         run_installer sh https://herdr.dev/install.sh
     fi
 
-    write_completion herdr herdr completion zsh
+    write_completion herdr
 
     herdr --version
     log "herdr installation completed successfully!"

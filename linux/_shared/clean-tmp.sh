@@ -568,7 +568,8 @@ done
 if [ ${#OLD_NODES[@]} -gt 0 ]; then
     log "Node.js versions that are not the default ($NODE_DEFAULT):"
     du -sh "${OLD_NODES[@]}" || true
-    log "To remove one: nvm uninstall <version>"
+    log "To remove one, log out and in once if it was the default since your last login,"
+    log "because running programs still use it. Then: nvm uninstall <version>"
     echo
 fi
 
