@@ -57,6 +57,13 @@ zstyle ':completion:*:*:*:*:*' menu no
 zstyle ':completion:*:descriptions' format '[%d]'
 zstyle ':fzf-tab:complete:(cd|z):*' fzf-preview 'eza -1 --icons=always --color=always $realpath'
 
+# az: its package has completions for Bash only, which bashcompinit makes work
+# in Zsh. az itself answers each Tab, so that takes a moment.
+if [ -r /etc/bash_completion.d/azure-cli ]; then
+    autoload -U +X bashcompinit && bashcompinit
+    . /etc/bash_completion.d/azure-cli
+fi
+
 # fzf: Ctrl-T inserts a file path, Alt-C changes the directory. It looks for
 # files with fd instead of find, which respects .gitignore, and shows them with
 # bat and eza. It binds Ctrl-R too, and the last one wins, so atuin has to come

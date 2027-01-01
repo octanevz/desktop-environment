@@ -171,6 +171,7 @@ ZSH_STATE="$(new_shell zsh -ic '
     echo "@editor $EDITOR"
     echo "@scripts $DEV_WORKSTATION"
     echo "@plugins $plugins"
+    echo "@az $_comps[az]"
     echo "@search $(bindkey "^R")"
     echo "@files $(bindkey "^T")"')"
 SHELL_WANTED="$(lines l lf ld cls "${ALIAS_SCRIPTS[@]}" z nvm _direnv_hook FZF_CTRL_T_COMMAND MANPAGER ATUIN_SESSION)"
@@ -273,6 +274,10 @@ COMPLETIONS_MISSING=""
 while IFS= read -r name; do
     [ -s "$ZSH_COMPLETIONS/_$name" ] || COMPLETIONS_MISSING+=" $name"
 done < <(wanted_completions)
+# The one of az is no file, zsh.zsh takes it over from Bash.
+if command -v az > /dev/null 2>&1 && [ -z "$(state az)" ]; then
+    COMPLETIONS_MISSING+=" az"
+fi
 if [ -z "$COMPLETIONS_MISSING" ]; then
     ok "The completions are there"
 else
