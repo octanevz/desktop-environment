@@ -36,7 +36,6 @@
     --c-nvim:   #7c3aed;
     --c-gnome:  #ea580c;
     --c-agents: #db2777;
-    --c-chain:  #4d7c0f;
 
     --sample-bg: #f1f3f5;
     --sample-text: #1f2937;
@@ -69,7 +68,6 @@
     --c-nvim:   #6d28d9;
     --c-gnome:  #c2410c;
     --c-agents: #be185d;
-    --c-chain:  #4d7c0f;
 
     --sample-bg: #f1eadc;
     --sample-text: #1c1611;
@@ -102,7 +100,6 @@
     --c-nvim:   #6d28d9;
     --c-gnome:  #c2410c;
     --c-agents: #a21caf;
-    --c-chain:  #4d7c0f;
 
     --sample-bg: #e2eaeb;
     --sample-text: #0f1e23;
@@ -135,7 +132,6 @@
     --c-nvim:   #a78bfa;
     --c-gnome:  #fb923c;
     --c-agents: #f472b6;
-    --c-chain:  #a3e635;
 
     --sample-bg: #0f172a;
     --sample-text: #e2e8f0;
@@ -168,7 +164,6 @@
     --c-nvim:   #6c71c4;
     --c-gnome:  #cb4b16;
     --c-agents: #d33682;
-    --c-chain:  #b58900;
 
     --sample-bg: #002b36;
     --sample-text: #eee8d5;
@@ -201,7 +196,6 @@
     --c-nvim:   #bc8cff;
     --c-gnome:  #db6d28;
     --c-agents: #db61a2;
-    --c-chain:  #d29922;
 
     --sample-bg: #0d1117;
     --sample-text: #e6edf3;
@@ -234,7 +228,6 @@
     --c-nvim:   #bb9af7;
     --c-gnome:  #ff9e64;
     --c-agents: #c574dd;
-    --c-chain:  #e0af68;
 
     --sample-bg: #1a1b26;
     --sample-text: #c0caf5;
@@ -267,7 +260,6 @@
     --c-nvim:   #5c00a3;
     --c-gnome:  #b35200;
     --c-agents: #a3005c;
-    --c-chain:  #3f6212;
 
     --sample-bg: #f0f0f0;
     --sample-text: #000000;
@@ -300,7 +292,6 @@
     --c-nvim:   #6e3a8a;
     --c-gnome:  #b8651b;
     --c-agents: #9e3870;
-    --c-chain:  #5c6b1e;
 
     --sample-bg: #ebe0c4;
     --sample-text: #3a2d18;
@@ -334,7 +325,6 @@
     --c-nvim:   #1f2937;
     --c-gnome:  #1f2937;
     --c-agents: #1f2937;
-    --c-chain:  #1f2937;
 
     --sample-bg: #f1f3f5;
     --sample-text: #1f2937;
@@ -611,7 +601,7 @@
 
 <header>
   <div class="search-bar">
-    <input type="search" id="search" placeholder="Search: several words narrow it down   ( / to focus, Esc to clear, 0–9 to switch tabs )" aria-label="Search" autocomplete="off" spellcheck="false">
+    <input type="search" id="search" placeholder="Search: several words narrow it down   ( / to focus, Esc to clear, 1–9 to switch tabs )" aria-label="Search" autocomplete="off" spellcheck="false">
     <span class="stats" id="stats" aria-live="polite"></span>
     <select id="theme" aria-label="Theme"></select>
   </div>
@@ -1372,58 +1362,6 @@ const data = [
       ]},
     ],
   },
-
-  /* ===================== BLOCKCHAIN ===================== */
-  {
-    id: 'chain', label: 'Blockchain',
-    note: '<strong>In a container</strong>These tools are not installed on this machine: run them in a development container that has them. Use test wallets only, because Docker volumes and project folders are part of every backup of the machine.',
-    groups: [
-      { title: 'Solana: First program', label: 'Anchor', rows: [
-        ['New project', '`anchor init name`', '# the first build and the first test take a minute or two each'],
-        ['Build / test', '`anchor build` · `anchor test`'],
-        ['The program', '`programs/name/src/lib.rs`'],
-        ['Program addresses / write them into the code', '`anchor keys list` · `anchor keys sync`'],
-        ['Add another program', '`anchor new name`'],
-        ['See what the macros generate', '`anchor expand`'],
-        ['Use another Anchor version', '`avm list` · `avm install x` · `avm use x`'],
-      ]},
-      { title: 'Solana: Try it out locally', label: 'Surfpool', rows: [
-        ['Start a local network', '`surfpool start`', '# in a second terminal; fetches accounts from mainnet when needed'],
-        ['The same without internet', '`surfpool start --offline`'],
-        ['Let the CLI talk to it', '`solana config set -u localhost`'],
-        ['Deploy the program', '`anchor program deploy`'],
-        ['Look at the program', '`solana program show <address>`'],
-        ['Follow the logs', '`solana logs`'],
-      ]},
-      { title: 'Solana: Wallet and network', label: 'solana', rows: [
-        ['Create a test wallet', '`solana-keygen new`', '# ~/.config/solana/id.json, not encrypted'],
-        ['Address / balance', '`solana address` · `solana balance`'],
-        ['Get test SOL', '`solana airdrop 2`', '# devnet limits this; more at faucet.solana.com'],
-        ['Which network is used', '`solana config get`'],
-        ['Public test network', '`solana config set -u devnet`'],
-        ['Look at a transaction', '`solana confirm -v <signature>`'],
-        ['Send', '`solana transfer <address> 0.1`', '# --allow-unfunded-recipient for a new address'],
-      ]},
-      { title: 'Ethereum: Projects', label: 'forge', rows: [
-        ['New project', '`forge init name`'],
-        ['Build / format', '`forge build` · `forge fmt`'],
-        ['Tests / matching a name / with traces', '`forge test` · `--mt name` · `-vvvv`'],
-        ['Coverage / gas used', '`forge coverage` · `forge test --gas-report`'],
-        ['Add a library', '`forge install owner/repo`'],
-        ['Find security mistakes', '`slither .`'],
-        ['Try out Solidity', '`chisel`'],
-      ]},
-      { title: 'Ethereum: Local chain', label: 'anvil · cast', rows: [
-        ['Start a chain with funded test accounts', '`anvil`', '# in a second terminal; prints the accounts and their keys'],
-        ['Start it as a copy of a real one', '`anvil --fork-url <rpc>`'],
-        ['Deploy', '', '$ forge create src/Counter.sol:Counter --broadcast \\\n    --rpc-url localhost:8545 --private-key <key>'],
-        ['Read from a contract', '`cast call`', '$ cast call <address> "number()(uint256)"'],
-        ['Send a transaction', '`cast send`', '$ cast send <address> "increment()" --private-key <key>'],
-        ['Balance', '`cast balance -e <address>`'],
-        ['Convert units', '`cast to-wei 1.5` · `cast from-wei x`'],
-      ]},
-    ],
-  },
 ];
 
 /* ===================== RENDERING ===================== */
@@ -1473,7 +1411,7 @@ const renderPanel = tab => `<section class="panel" id="panel-${tab.id}" style="-
     <div class="groups">${tab.groups.map(group => renderGroup(group, tab)).join('')}</div>
   </section>`;
 
-const renderTab = (tab, i) => `<button class="tab" id="tab-${tab.id}" style="--accent: var(--c-${tab.id})" role="tab" aria-controls="panel-${tab.id}"><span class="num">${(i + 1) % 10}</span>${escapeHtml(tab.label)}</button>`;
+const renderTab = (tab, i) => `<button class="tab" id="tab-${tab.id}" style="--accent: var(--c-${tab.id})" role="tab" aria-controls="panel-${tab.id}"><span class="num">${i + 1}</span>${escapeHtml(tab.label)}</button>`;
 
 /* ===================== TABS ===================== */
 const tabsEl = document.getElementById('tabs');
@@ -1592,8 +1530,8 @@ document.addEventListener('keydown', e => {
   if (e.key === '/') {
     e.preventDefault();
     searchEl.select();
-  } else if (/^[0-9]$/.test(e.key) && !document.body.classList.contains('searching')) {
-    activate(data[(Number(e.key) + 9) % 10].id); // 0 is the tenth tab
+  } else if (/^[1-9]$/.test(e.key) && !document.body.classList.contains('searching')) {
+    activate(data[Number(e.key) - 1].id);
   }
 });
 </script>

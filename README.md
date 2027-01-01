@@ -27,7 +27,7 @@ The same on Ubuntu 26.04 LTS and Debian 13 (Trixie):
 | **Editors** | Neovim with LazyVim, Visual Studio Code, JetBrains Toolbox |
 | **Containers** | Docker with Compose, `lazydocker`, `dive`, `hadolint` |
 | **Docker images** (optional) | Jupyter, PyTorch, PostgreSQL |
-| **Languages** | Python (`uv`, Ruff), Node.js LTS, latest .NET; Neovim is set up for these and for Rust, SQL and Solidity |
+| **Languages** | Python (`uv`, Ruff), Node.js LTS, latest .NET; Neovim is set up for these and for Rust and SQL |
 | **AI agents** | Claude Code, Codex, OpenCode and Orca ADE, with plugins and skills |
 | **Git and cloud** | `lazygit`, `delta`, GitHub CLI, Azure CLI, readable notebook diffs |
 | **Desktop** | GNOME settings, tiling, dock, Google Chrome, GIMP |

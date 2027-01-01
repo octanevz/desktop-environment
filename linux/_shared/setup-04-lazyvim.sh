@@ -7,7 +7,7 @@ set -euo pipefail
 #   setup-00-packages.sh and setup-01-devtools.sh
 # - Installs the LazyVim starter into ~/.config/nvim
 # - Enables the LazyVim extras for Python, C#, Rust, TypeScript, React,
-#   Angular, Tailwind, SQL, Solidity, Docker, JSON, YAML, TOML and Markdown,
+#   Angular, Tailwind, SQL, Docker, JSON, YAML, TOML and Markdown,
 #   the debugger, ESLint and Prettier, and the ones LazyVim recommends
 # - Installs config/nvim/languages.lua: csharp-ls for C#, HTML, CSS, Rust
 #   without its toolchain on this machine, SQL dialects, and CSV files shown as

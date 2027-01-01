@@ -11,7 +11,7 @@
 -- parser     the treesitter parser that has to colour the file
 -- formatters the programs that format the file, or else the language server
 --
--- Rust and Solidity need a toolchain for the rest, which is not on the machine.
+-- Rust needs a toolchain for the rest, which is not on the machine.
 local LANGUAGES = {
   { file = "python/main.py", servers = { "pyright", "ruff" }, parser = "python", formatters = { "ruff" } },
   { file = "csharp/Program.cs", servers = { "csharp_ls" }, parser = "c_sharp", formatters = { "csharpier" } },
@@ -26,7 +26,6 @@ local LANGUAGES = {
   { file = "sql/query.sql", servers = {}, parser = "sql", formatters = { "sqlfluff" } },
   { file = "rust/src/main.rs", servers = {}, parser = "rust", formatters = {} },
   { file = "rust/Cargo.toml", servers = { "taplo" }, parser = "toml", formatters = { "taplo" } },
-  { file = "solidity/Counter.sol", servers = { "solidity_ls" }, parser = "solidity", formatters = {} },
   { file = "docker/Dockerfile", servers = { "dockerls" }, parser = "dockerfile", formatters = { "dockerls" } },
   { file = "docker/compose.yaml", servers = { "docker_compose_language_service", "yamlls" }, parser = "yaml", formatters = { "prettier" } },
   { file = "data/example.json", servers = { "jsonls" }, parser = "json", formatters = { "prettier" } },
@@ -139,12 +138,4 @@ local ok, result = xpcall(test, debug.traceback)
 if not ok then
   out("  Error: " .. tostring(result))
 end
--- The server of Solidity outlives Neovim here and keeps a core busy, also when
--- it is asked to stop. So all of them are ended by force.
-for _, client in ipairs(vim.lsp.get_clients()) do
-  client:stop(true)
-end
-vim.wait(5000, function()
-  return #vim.lsp.get_clients() == 0
-end, 100)
 vim.cmd(ok and result and "qall!" or "cquit 1")

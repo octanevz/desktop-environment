@@ -7,7 +7,7 @@ For AI agents and contributors: what is not obvious from the code. The comments 
 - Setup scripts that turn a fresh Linux into a development workstation, with as little manual work as possible. The machine is a VMware virtual machine without a GPU.
 - **Ubuntu 26.04 and Debian 13** get the same setup, with the same tools, settings and shortcuts. The scripts are in `linux/_shared/`; what differs is in a folder for each release, such as `linux/debian/13-trixie-dev/`.
 - **The machine edits and controls, containers build, run and test.** Small tools are fine on it. A toolchain of several gigabytes belongs into an image: no Rust, Solana or Ethereum tools.
-- **Neovim supports all languages in use,** as far as that works without their toolchains: Python, C#, TypeScript, React, Angular, HTML, CSS, SQL and T-SQL, Rust, Solidity, and the usual data and config formats.
+- **Neovim supports all languages in use,** as far as that works without their toolchains: Python, C#, TypeScript, React, Angular, HTML, CSS, SQL and T-SQL, Rust, and the usual data and config formats.
 - **`update-all` updates everything** the scripts installed, or asks about it.
 - Somebody else can do the same setup with the guides, starting with the virtual machine.
 

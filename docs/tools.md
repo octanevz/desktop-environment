@@ -73,7 +73,7 @@ The extras of LazyVim, each with the tools it needs. All of them keep their defa
 |--------|----------|
 | None, only `languages.lua` | HTML, CSS and SCSS, with completion and checks. CSS rules the language server does not know are not marked, because Tailwind has its own, such as `@apply` |
 | `lang.python`, `lang.typescript`, `lang.angular`, `lang.tailwind`, `linting.eslint` | Python, TypeScript and React, Angular, Tailwind CSS, ESLint. The last three only in projects that use them |
-| `lang.dotnet`, `lang.rust`, `lang.solidity` | C#, Rust, Solidity. `csharp-ls` takes the place of the language server of the extra, because Claude Code uses it too. Without `rust-analyzer`, only highlighting and the versions in `Cargo.toml` work. A project for Solana is not checked with all features at once, because they exclude each other |
+| `lang.dotnet`, `lang.rust` | C# and Rust. `csharp-ls` takes the place of the language server of the extra, because Claude Code uses it too. Without `rust-analyzer`, only highlighting and the versions in `Cargo.toml` work. A project for Solana is not checked with all features at once, because they exclude each other |
 | `lang.sql` | A database browser and `sqlfluff`, which goes by the `.sqlfluff` of a project or else by PostgreSQL |
 | `lang.docker`, `lang.json`, `lang.yaml`, `lang.toml`, `lang.markdown`, `util.dot` | Data and configuration files, with schemas for the well-known ones, and a preview for Markdown |
 | `formatting.prettier` | Formats web files, JSON and YAML the way the projects do |

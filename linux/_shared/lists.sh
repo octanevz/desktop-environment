@@ -288,7 +288,6 @@ COMPLETIONS=(
 #   lang.rust              Rust: crate versions in Cargo.toml; language server,
 #                          debugger and tests only where rust-analyzer is
 #                          installed (see languages.lua)
-#   lang.solidity          Solidity; formats with Foundry's forge if installed
 #   lang.sql               a database browser under <leader>D, for PostgreSQL,
 #                          SQL Server, SQLite and others, and sqlfluff
 #   lang.tailwind          Tailwind CSS classes, in projects that use it
@@ -319,7 +318,6 @@ LAZYVIM_EXTRAS=(
     lang.markdown
     lang.python
     lang.rust
-    lang.solidity
     lang.sql
     lang.tailwind
     lang.toml
