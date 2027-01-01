@@ -191,7 +191,23 @@ If the icon of Toolbox is missing in the dock, open it from the application list
 
 `setup-agents.sh` adds a hook to Codex with which herdr reopens its conversations after a restart. Codex only runs it once you have approved it under `/hooks`. After an update has changed the hook, it can ask again.
 
-### 7. Check the result
+### 7. A browser for Claude Code
+
+Optional, for web projects. With the MCP server of Playwright, Claude Code can look at the pages it builds: it opens them in Chrome, clicks through them, reads the errors of the console and takes screenshots. Add it for all your projects:
+
+```bash
+claude mcp add --scope user playwright -- npx -y @playwright/mcp@latest --headless --isolated
+```
+
+Then start a new session and ask for it, for example: "Open localhost:5173 and check the console."
+
+- **Each session gets a browser of its own,** without a window and without the logins of your Chrome. So several sessions can use it in the same folder, which the official plugin `playwright` cannot do.
+- **It runs outside the sandbox,** and `npx` always fetches its latest version. Claude Code asks before it uses it, depending on the permission mode.
+- **Screenshots and logs** go into the folder `.playwright-mcp` of the project, which Git ignores by itself. You can delete it at any time.
+
+To remove it: `claude mcp remove --scope user playwright`.
+
+### 8. Check the result
 
 Open a new terminal and run:
 

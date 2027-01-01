@@ -1018,6 +1018,7 @@ const data = [
         ['List, including remote ones', '`git branch -a`'],
         ['Delete: merged / regardless', '`git branch -d x` · `-D x`'],
         ['Rebase onto main', '`git rebase main`'],
+        ['Compare before and after a rebase', '`git range-diff main \'@{1}\' HEAD`', '# right after the rebase. = unchanged, ! changed, < only before, > only after'],
         ['Edit the last 5 commits', '`git rebase -i HEAD~5`'],
         ['After a conflict: continue / give up', '`grbc` · `grba`', '# solved conflicts are remembered and replayed (rerere)'],
         ['Merge into this branch', '`git merge name`'],
