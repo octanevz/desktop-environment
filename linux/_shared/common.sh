@@ -49,8 +49,8 @@
 # - gnome_ssh_agent: whether the SSH agent of GNOME is the active one
 # - kernel_limit: reads a setting of the kernel
 # - reboot_needed: whether an update asks for a reboot
-# - SANDBOX_PROBE and sandbox_folders: whether the sandboxes of the agents can
-#   start, and the folders that of Claude Code may write to
+# - DEBATE_PROBE: whether the sandbox for the debates with Codex can start
+# - codex_rules_state and codex_docker_decision: the rule of Codex for Docker
 # - git_config, git_effective, git_origin, lfs_registered and notebook_rule:
 #   what the settings of Git are
 # - zsh_plugin_installed, missing_alacritty_files, alacritty_theme_installed
@@ -766,21 +766,11 @@ herdr_agents() {
     done
 }
 
-# The command that shows whether the sandboxes of the agents work. Claude Code
-# starts a helper in its sandbox that makes a user namespace of its own, which
-# blocks Unix sockets. So bubblewrap being able to start is not enough. An
-# array and not a function, for "timeout" in check-setup.sh.
+# The command that shows whether the read-only sandbox works in which
+# codex-debate starts Codex. It needs no login, and the settings of Codex do not
+# change it. An array and not a function, for "timeout" in check-setup.sh.
 # shellcheck disable=SC2034 # used by the scripts that source this file
-SANDBOX_PROBE=(bwrap --ro-bind / / --dev /dev --proc /proc
-    --unshare-user --unshare-pid --unshare-net
-    unshare --user --map-root-user true)
-
-# sandbox_folders - prints the folders outside of a project that Claude Code
-# may write to in its sandbox, a line each.
-sandbox_folders() {
-    jq -r --arg home "$HOME" '.sandbox.filesystem.allowWrite[] | sub("^~"; $home)' \
-        "$SETUP_DIR/config/claude/settings.json"
-}
+DEBATE_PROBE=(codex sandbox --permission-profile :read-only -- true)
 
 # need_from SCRIPT NAME... - the same at the start of a script, before it
 # changes anything: ends it when something is missing that the earlier SCRIPT
@@ -1888,6 +1878,23 @@ languages_state() {
 CLAUDE_STATUS_LINE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/statusline-command.sh"
 status_line_state() {
     copy_state "$CLAUDE_STATUS_LINE" config/claude/statusline-command.sh
+}
+
+# The same for the rule that has Codex ask before it uses Docker.
+CODEX_RULES="${CODEX_HOME:-$HOME/.codex}/rules/dev-workstation.rules"
+codex_rules_state() {
+    copy_state "$CODEX_RULES" config/codex/dev-workstation.rules
+}
+
+# codex_docker_decision COMMAND... - prints what the rules of Codex say about a
+# command: allow, prompt or forbidden, or nothing when none is about it.
+codex_docker_decision() {
+    local file rules=()
+    for file in "${CODEX_RULES%/*}"/*.rules; do
+        [ ! -f "$file" ] || rules+=(--rules "$file")
+    done
+    [ ${#rules[@]} -gt 0 ] || return 0
+    codex execpolicy check "${rules[@]}" -- "$@" 2> /dev/null | jq -r '.decision // empty'
 }
 
 # Prints the version of the installed Neovim, or nothing.

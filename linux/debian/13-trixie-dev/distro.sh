@@ -27,8 +27,8 @@ AZURE_SUITE="bookworm"
 # does not know.
 DOCKER_CONFLICTS=(docker.io docker-doc docker-compose podman-docker containerd runc)
 
-# What to do when the sandboxes of the agents do not work. Debian allows them
-# to every user, unless somebody has turned that off.
+# What to do when the sandbox for the debates with Codex does not work. Debian
+# allows it to every user, unless somebody has turned that off.
 SANDBOX_ADVICE="check that these print 1 and not 0: sysctl kernel.unprivileged_userns_clone user.max_user_namespaces"
 
 # Nothing to do: all packages are in main, which every installation has.
@@ -36,8 +36,11 @@ prepare_package_sources() {
     :
 }
 
-# Nothing to do: Debian does not restrict user namespaces.
-allow_sandboxes() {
+# Nothing to do: only Ubuntu had its AppArmor profile for bwrap replaced.
+bwrap_profile_replaced() {
+    false
+}
+restore_bwrap_profile() {
     :
 }
 

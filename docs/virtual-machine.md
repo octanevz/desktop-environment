@@ -138,6 +138,12 @@ Follow the same steps as above, with two differences. **Give each archive a name
 
 Keep the password somewhere else than in this virtual machine. Without it, the backup is lost.
 
+### Back up regularly
+
+Claude Code and Codex run without a sandbox here, because [the virtual machine is the protection layer](setup.md#what-the-agents-may-do). That only helps if there is a recent state to go back to. So repeat the backup of the finished setup regularly, for example once a week, and before you let an agent do something big on its own.
+
+Everything since the last backup is lost when you go back, so push your work often. Keep more than one backup, because you may notice some damage late, and keep them outside of the virtual machine and its shared folders.
+
 ### Restore the backup
 
 1. Shut the virtual machine down and close its tab.

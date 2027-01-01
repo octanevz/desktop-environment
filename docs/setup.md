@@ -194,7 +194,7 @@ claude mcp add --scope user playwright -- npx -y @playwright/mcp@latest --headle
 Then start a new session and ask for it, for example: "Open localhost:5173 and check the console."
 
 - **Each session gets a browser of its own,** without a window and without the logins of your Chrome. So several sessions can use it in the same folder, which the official plugin `playwright` cannot do.
-- **It runs outside the sandbox,** and `npx` always fetches its latest version. Claude Code asks before it uses it, depending on the permission mode.
+- **`npx` always fetches its latest version.** Claude Code asks before it uses it, depending on the permission mode.
 - **Screenshots and logs** go into the folder `.playwright-mcp` of the project, which Git ignores by itself. You can delete it at any time.
 
 To remove it: `claude mcp remove --scope user playwright`.
@@ -264,56 +264,103 @@ devcontainer up --workspace-folder . &&
 
 The first start takes a few minutes, because the plugins and tools are downloaded into the container. Those for languages the image does not have, such as `csharpier` for C#, report an error, which does no harm.
 
-## The sandbox of the agents
+### Agents in a container
 
-Claude Code and Codex run their shell commands in a sandbox: these can write only to the project and a few caches, and Claude Code asks before they reach a new address in the network. That catches mistakes, but it is no protection from a malicious repository.
+An agent can also do the whole work in a container: write the code, run it, push it and create the pull request. That suits projects that only run there, such as machine learning. The container has none of the logins of this machine, so it gets its own. You need an image with `git`, `gh`, the agents, and a user with the same number as yours, which `id -u` prints. That user has to own a folder `~/.codex` in the image, or the volume below belongs to root.
 
-Two limits you should know:
+**Once:**
 
-- **If the sandbox cannot start, Claude Code runs the commands without it.** `/status` and `check-setup` tell you. If you would rather have Claude Code refuse to start then, set `"failIfUnavailable": true` under `"sandbox"` in `~/.claude/settings.json`.
-- **Some permission modes do not ask before using the network.** With `bypassPermissions`, a command connects to any address. In `auto` mode, a classifier decides instead of you.
+1. Create a [fine-grained token](https://github.com/settings/personal-access-tokens) on GitHub, for **only the repositories in question** and with an end date. Give it read and write access to **Contents** and **Pull requests**, and to **Workflows** if the agents may change GitHub Actions. Do not use the login of `gh` on this machine, which reaches all your repositories.
+2. Run `claude setup-token`. It prints a token for Claude Code that is valid for a year, and needs a paid plan of Claude.
+3. Write both into a file outside of every project, which only you can read:
 
-### Git and the Azure CLI
+   ```bash
+   install -m 600 /dev/null ~/.config/agents.env
+   nvim ~/.config/agents.env
+   ```
 
-The sandbox hides `~/.ssh` and `~/.azure` and blocks the SSH agent, so Git over SSH and `az` have no login in it. That is why `setup-agents.sh` has Claude Code run `git fetch`, `git pull`, `git push` and `az` outside of it, where they work as in your terminal. They are under `"excludedCommands"` in `~/.claude/settings.json`.
+   Docker takes the values as they are, so write them **without quotes**, also the name with its space:
 
-- **Whether Claude Code asks before that** depends on the permission mode. To be asked before every push, also with `--dangerously-skip-permissions`, add `"Bash(git push *)"` to `"ask"` under `"permissions"` in that file.
-- **Nothing limits these commands:** `az` can do all that your account can, and Git runs the hooks of the repository, such as those before a push. Claude Code can write to files that such hooks run.
-- **These commands have to stand alone.** Combined with a command that is not in the list, by `&&`, `;`, `||` or a pipe, they start in the sandbox and can fail there with a message about a missing key or login. Examples are `git commit … && git push`, `git push 2>&1 | tail -3` and `cd <folder> && git push`. The same happens with `git -C <folder> push`, because it does not start with `git push`. Your keys are fine then: tell Claude Code to run `git push` by itself, in the folder of the project.
-- **Another command that needs a login,** such as `git clone` or `git ls-remote` over SSH, can be added to the list, for example as `"git clone *"`.
-- **If you take one of the four out,** the next run of `setup-agents.sh` adds it again.
+   ```text
+   GH_TOKEN=github_pat_…
+   CLAUDE_CODE_OAUTH_TOKEN=sk-ant-…
+   GIT_AUTHOR_NAME=Your Name
+   GIT_AUTHOR_EMAIL=you@example.com
+   GIT_COMMITTER_NAME=Your Name
+   GIT_COMMITTER_EMAIL=you@example.com
+   ```
 
-### The AppArmor profile on Ubuntu
+4. On GitHub, add a [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) to each repository that lets changes into `main` only through a pull request, because the token could push there. For private repositories, this needs a paid plan. The pull requests come from your account, so you cannot approve them yourself there.
+5. For Codex, turn on the login with a device code in the security settings of ChatGPT.
 
-With Ubuntu's own AppArmor profile for `bwrap`, the program that makes the sandbox, every command of Claude Code fails in it with `apply-seccomp: … Permission denied`. So on Ubuntu, `setup-00-packages.sh` tests whether the sandbox works. If not, it puts [the profile from the documentation of Claude Code](https://code.claude.com/docs/en/sandbox-troubleshooting) into `/etc/apparmor.d/bwrap` and turns off Ubuntu's, `bwrap-userns-restrict`, with a link in `/etc/apparmor.d/disable/`. When that does not help, it puts Ubuntu's back. Debian needs none of this.
-
-**What it costs:** Ubuntu wants to keep programs from getting a user namespace with full rights, because mistakes in the kernel can be easier to exploit from there. With the new profile, every program can get one through `bwrap`, as on Debian, which has no such restriction.
-
-**To undo it,** which leaves Claude Code without a working sandbox:
+**For each agent,** make a clone of its own, with an HTTPS address, because the token does not work with SSH. A worktree is not enough: its `.git` only names a folder of the main clone, which the container does not see.
 
 ```bash
-sudo rm /etc/apparmor.d/bwrap /etc/apparmor.d/disable/bwrap-userns-restrict
-sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+git clone https://github.com/OWNER/PROJECT.git ~/agents/PROJECT-1 &&
+  cd ~/agents/PROJECT-1 &&
+  docker run -it --rm --env-file ~/.config/agents.env \
+    -v "$PWD":/work -w /work \
+    -v codex-login:/home/USER/.codex \
+    YOUR-IMAGE bash
 ```
 
-`setup-00-packages.sh --force` makes the change again. If you have a profile of your own in `/etc/apparmor.d/bwrap`, it changes nothing and says so.
+`USER` is the user of the image. Then, in the container:
 
-### Claude Code and Docker
+```bash
+gh auth setup-git
+codex login --device-auth
+```
 
-Docker does not work in the sandbox. So `setup-agents.sh` has Claude Code run `docker` commands outside of it, and **ask you each time**. This also holds in `auto` mode and with `--dangerously-skip-permissions`. In the mode `dontAsk`, which never asks, Claude Code refuses these commands instead.
+The first command has Git use the token, and is needed in every new container. The second one shows a code to enter in the browser, and is only needed once, because the volume `codex-login` keeps the login. Start `claude` or `codex` after that, and have each agent work on a branch of its own.
+
+- **Every program in the container can read the tokens,** and send them elsewhere. That is why they should reach as little as possible. If one gets out, delete it on GitHub, and create a new one for Claude Code.
+- **The settings of this setup do not apply there.** The agents have their defaults, without the status line, the plugins and the question before Docker. The sandbox of Codex usually cannot start in a container. There, the container itself is the limit: `codex --sandbox danger-full-access` starts it without one.
+- **No Docker socket in the container,** because that would give the agent the rights of root on this machine.
+
+## What the agents may do
+
+Claude Code and Codex run their commands as you do in your terminal: with your files, your logins and your keys. So `git push`, `gh`, `az` and everything else with a login works for them too. **Nothing keeps a command inside the project.** What is left are the questions an agent asks before it runs something, and how many these are depends on its permission mode.
+
+- **Claude Code** asks as its mode says: `/permissions` shows the rules, `Shift+Tab` changes the mode. With `bypassPermissions`, it asks before hardly anything except Docker. To be asked before every push too, in every mode, add `"Bash(git push *)"` to `"ask"` under `"permissions"` in `~/.claude/settings.json`.
+- **Codex** mostly asks when a command wants to leave its sandbox. Without one, it only asks before commands it takes for dangerous, such as `rm -rf`, and before Docker.
+
+> [!IMPORTANT]
+> The sandboxes of the agents are **off on purpose: the virtual machine is the protection layer.** What an agent breaks, it breaks in there, and a backup brings it back. So [back the machine up regularly](virtual-machine.md#back-up-regularly), and push your work often. Do not use this setup for agents on a computer that runs Linux directly, unless you turn the sandboxes on.
+
+The virtual machine protects the host, but not everything:
+
+- **What your logins reach** is outside of it: repositories on GitHub and Azure DevOps, resources in Azure. A backup does not undo a forced push or a deleted resource. Protect important branches with rules there, and only log in to what you need.
+- **Shared folders of VMware** are files of the host. Turn them off when you do not need them, or make them read-only.
+- **What has left the machine stays out:** an agent that is misled can send files or keys elsewhere.
+
+For a repository you do not trust, use [a container](#agents-in-a-container) without your tokens, or a virtual machine of its own.
+
+### Why the sandboxes are off
+
+Both agents have a sandbox that lets commands write only to the project. Logins do not work in it: it hides `~/.ssh` and `~/.azure` and blocks the SSH agent and the keyring, so `git push`, `gh` and `az` fail there, and so does Docker. That of Claude Code is off by default. `setup-agents.sh` turns off that of Codex, unless you have set `sandbox_mode` or `default_permissions` yourself.
+
+**To turn them on,** which `setup-agents.sh` leaves that way:
+
+- **Claude Code:** `/sandbox`, for one project. It needs the package `socat`. On Ubuntu, it also needs [another AppArmor profile](https://code.claude.com/docs/en/sandbox-troubleshooting), which lifts a protection of the whole system: every program can then get a user namespace with full rights.
+- **Codex:** `sandbox_mode = "workspace-write"` in `~/.codex/config.toml`, in place of the line that is there.
+
+`check-setup` has a note as long as one of them is on. The plugin `codex-debate` always starts Codex in a read-only sandbox, whatever these settings say. That is what `bubblewrap` is installed for.
+
+### The agents and Docker
+
+`setup-agents.sh` has both agents **ask you each time** before they run a `docker` command. In Claude Code, this also holds in `auto` mode and with `--dangerously-skip-permissions`. Where an agent cannot ask, it does not run the command: Claude Code in the mode `dontAsk`, and Codex with `codex exec` or with its questions turned off.
 
 > [!WARNING]
-> Whoever may use Docker is as good as root on this machine, because a container can mount the whole disk. So look at the command before you say yes, and at what it starts, such as a Compose file that Claude has just changed.
+> Whoever may use Docker is as good as root on this machine, because a container can mount the whole disk. So look at the command before you say yes, and at what it starts, such as a Compose file that the agent has just changed.
 
-The question is no complete protection: the rule only knows commands that are written as `docker …`, not `/usr/bin/docker` or a script that calls Docker. Those start in the sandbox and fail there. Claude Code can then try them again outside, and whether it asks before that depends on the permission mode.
+The question is no complete protection: the rules only know commands that are written as `docker …`, and for Codex also as `/usr/bin/docker …`. A script that calls Docker, or `sh -c 'docker …'`, gets past them and has the rights of root. Whether Claude Code asks before such a command depends on the permission mode; Codex does not.
 
-The command also has to stand alone. Combined with one that is not under `"excludedCommands"`, as in `docker ps | grep <name>` or `cd <folder> && docker compose up -d`, it asks as well, but still starts in the sandbox and fails there. `docker ps --filter name=<name>` and `docker compose --project-directory <folder> up -d` run outside at once.
+**Without the question:**
 
-**Without the question:** in `~/.claude/settings.json`, take `"Bash(docker *)"` out of `"ask"` under `"permissions"` and put it into `"allow"` there. `setup-agents.sh` then leaves it that way. Claude Code has the rights of root after that, also when a malicious repository misleads it. A rule under `"allow"` alone changes nothing, not even for a single command such as `docker ps`, because `"ask"` goes first.
+- **Claude Code:** in `~/.claude/settings.json`, take `"Bash(docker *)"` out of `"ask"` under `"permissions"` and put it into `"allow"` there. A rule under `"allow"` alone changes nothing, not even for a single command such as `docker ps`, because `"ask"` goes first.
+- **Codex:** in `~/.codex/rules/dev-workstation.rules`, write `"allow"` in place of `"prompt"`. Here too, a rule for a single command, which Codex can add when you say yes, changes nothing, because the strictest one wins. OpenAI calls these rules experimental.
 
-### Turning the sandbox off
-
-`/sandbox` in Claude Code turns it off for one project. With `"enabled": false` in `~/.claude/settings.json` it stays off everywhere, also after `setup-agents.sh` runs again.
+`setup-agents.sh` then leaves it that way. The agent has the rights of root after that, also when a malicious repository misleads it.
 
 ## If something goes wrong
 
@@ -343,7 +390,7 @@ The comments at the top of each script describe in detail what it does and why. 
 
 | Script | What it does |
 |--------|--------------|
-| `setup-00-packages.sh` | System update, packages, on Ubuntu the AppArmor profile for the sandbox of Claude Code, locale, Zsh with its tools and aliases, fonts, the folder `~/.ssh`; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
+| `setup-00-packages.sh` | System update, packages, on Ubuntu the return of its AppArmor profile for `bwrap` if an earlier version has replaced it, locale, Zsh with its tools and aliases, fonts, the folder `~/.ssh`; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
 | `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools |
 | `setup-02-docker-images.sh` | Asks once whether to pull the Docker images (about 3 GB), and shows the free space |
 | `setup-03-alacritty.sh` | Builds Alacritty in a container and installs it |
@@ -353,7 +400,7 @@ The comments at the top of each script describe in detail what it does and why. 
 | `run-setup.sh` | Runs 02 to 06 one after the other and stops when one fails; hands `--force` on to them |
 | `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS |
 | `setup-services.sh` | Asks for GitHub and Azure whether to log in; GitHub asks whether Git may use its login; can be repeated at any time |
-| `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, the sandbox of Claude Code with its rules for Docker, and its status line; can be repeated at any time |
+| `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode; for the first two also the question before Docker, no sandbox and no automatic memory, and the status line of Claude Code; can be repeated at any time |
 | `setup-ssh.sh` | Permissions, passphrases, configuration and test of the SSH keys in `~/.ssh`, and SSH for this clone; can be repeated at any time |
 | `check-setup.sh` | Checks whether everything works; changes no settings |
 | `test-languages.sh` | Opens an example file for each language in Neovim, and says which language server, parser or formatter is missing. Started by hand, for example after an update of the plugins. What belongs to an extra you have left out counts as missing too, and that is no fault |

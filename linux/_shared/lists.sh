@@ -113,7 +113,6 @@ APT_PACKAGES=(
     ripgrep
     shellcheck
     shfmt
-    socat
     tealdeer
     unzip
     wl-clipboard

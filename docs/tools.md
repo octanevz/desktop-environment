@@ -124,12 +124,12 @@ Only what editors and agents need runs on the machine itself.
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Claude Code | Coding agent | Its sandbox is on, except for `docker`, before which it asks, and for `git fetch`, `git pull`, `git push` and `az`, which need your logins, see [the guide](setup.md#the-sandbox-of-the-agents). [Its status line](../linux/_shared/config/claude/statusline-command.sh) shows the model with its effort, the version, how much of the context is left and how much of the weekly limit is used, and in a repository the worktree, the branch, and how many files are changed and commits not pushed. One of your own stays. Its plugins are in the next table |
-| Codex | Coding agent | From the installer of OpenAI, so that it needs no Node.js and starts whichever version a terminal has selected. Turns its sandbox on by itself, otherwise defaults |
+| Claude Code | Coding agent | Asks before it uses `docker`, which gives the rights of root. Its sandbox is off, because logins do not work in it, see [the guide](setup.md#what-the-agents-may-do). Makes no [notes by itself](#no-automatic-memory). [Its status line](../linux/_shared/config/claude/statusline-command.sh) shows the model with its effort, the version, how much of the context is left and how much of the weekly limit is used, and in a repository the worktree, the branch, and how many files are changed and commits not pushed. One of your own stays. Its plugins are in the next table |
+| Codex | Coding agent | From the installer of OpenAI, so that it needs no Node.js and starts whichever version a terminal has selected. Asks before it uses `docker`, has no sandbox and makes no notes by itself, for the same reasons as Claude Code; otherwise defaults |
 | OpenCode (`opencode-ai`) | Coding agent | Defaults. Without `opencode-ai` in the list, nothing is set up for it |
 | Orca ADE | Several agents side by side, each in its own copy of the project | Its skills are installed for all agents: `orca-cli` lets them use its terminals and copies, `orchestration` hand work to each other, and `orca-computer-use` operate windows |
 | `find-skills` | Lets the agents find and install more skills | |
-| `bubblewrap`, `socat` | Needed by the sandboxes | On Ubuntu, with another AppArmor profile for `bwrap`, see [the guide](setup.md#the-apparmor-profile-on-ubuntu) |
+| `bubblewrap` | Makes the read-only sandbox in which `codex-debate` starts Codex | On Ubuntu, its own AppArmor profile for `bwrap` is enough for that |
 
 The plugins of Claude Code are the official ones, except for `codex-debate`. They keep their defaults:
 
@@ -142,6 +142,12 @@ The plugins of Claude Code are the official ones, except for `codex-debate`. The
 | `context7` | Current documentation of libraries |
 | `claude-code-setup`, `hookify`, `skill-creator` | Suggest settings for a project, write hooks and skills |
 | `codex-debate` | Has Claude and Codex discuss a question. `/review-setup` in this repository needs it |
+
+### No automatic memory
+
+Claude Code would write notes about your projects by itself and read them in later sessions. That is turned off with `"autoMemoryEnabled": false` in `~/.claude/settings.json`, and for Codex, where it is off by default, with `memories = false` under `[features]` in `~/.codex/config.toml`. What an agent should know about a project belongs into its `CLAUDE.md` or `AGENTS.md`, where you can see it. A value you have set yourself stays.
+
+Notes that are there already are not deleted: those of Claude Code are in `~/.claude/projects/<project>/memory/`, those of Codex in `~/.codex/memories/`.
 
 ## Git, cloud and databases
 

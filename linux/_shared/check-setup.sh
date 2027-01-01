@@ -13,8 +13,7 @@ set -uo pipefail
 #   file watchers
 # - Checks the plugins and tools of Neovim
 # - Checks the Git settings and the SSH keys
-# - Checks the agents, their plugins, skills and integrations, and whether
-#   their sandboxes work
+# - Checks the agents, their plugins, skills, integrations and settings
 # - Compares the configuration files and GNOME settings with config/
 # - Shows which logins are missing
 # - Lists the problems, each with the script that solves it, and then exits
@@ -610,44 +609,55 @@ check_list "Claude Code finds the skills" "Skills that Claude Code does not find
 check_list "The herdr integrations are installed" "Missing herdr integrations" "setup-agents.sh" \
     "$(herdr_agents)" \
     "$(timeout 30 herdr integration status 2> /dev/null < /dev/null | awk -F: '!/: not installed/ { print $1 }')"
-check_present "setup-00-packages.sh --force" socat
-check "The sandboxes work" "The sandboxes do not work" "$SANDBOX_ADVICE" "${SANDBOX_PROBE[@]}"
-CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
-if [ "$(jq -r '.sandbox.enabled' "$CLAUDE_SETTINGS" 2> /dev/null)" = "true" ]; then
-    ok "The sandbox of Claude Code is on"
-    # The sandbox cannot write to one that is missing when Claude Code starts.
-    SANDBOX_MISSING=""
-    while IFS= read -r dir; do
-        [ -d "$dir" ] || SANDBOX_MISSING+=" $dir"
-    done < <(sandbox_folders)
-    if [ -z "$SANDBOX_MISSING" ]; then
-        ok "The folders for the caches in the sandbox are there"
+# codex-debate starts Codex in a read-only sandbox.
+if listed codex-debate@octanevz "${CLAUDE_PLUGINS[@]}"; then
+    if PROBE_ERROR="$(timeout 30 "${DEBATE_PROBE[@]}" 2>&1 < /dev/null)"; then
+        ok "The sandbox for the debates with Codex works"
     else
-        problem "Folders that the sandbox of Claude Code needs are missing:$SANDBOX_MISSING" "setup-agents.sh"
+        # Codex can write warnings before the error.
+        problem "The sandbox for the debates with Codex does not work: $(tail -n 1 <<< "${PROBE_ERROR:-no message}")" "$SANDBOX_ADVICE"
     fi
-    # Docker has its own check below.
-    EXCEPTIONS_MISSING="$(jq -r --slurpfile yours "$CLAUDE_SETTINGS" \
-        '.sandbox.excludedCommands - ["docker *"] - [$yours[0].sandbox.excludedCommands[]?] | join(", ")' \
-        "$SETUP_DIR/config/claude/settings.json")"
-    if [ -z "$EXCEPTIONS_MISSING" ]; then
-        ok "Claude Code runs Git and the Azure CLI where they have their logins"
-    else
-        note "Claude Code runs these in its sandbox first, where they have no login: $EXCEPTIONS_MISSING. setup-agents.sh changes that"
-    fi
-else
-    note "The sandbox of Claude Code is off; setup-agents.sh turns it on unless the settings say no"
 fi
-# Outside of the sandbox, because Docker does not work in it, and only after a
-# question. "deny" goes before "ask", and "ask" before "allow". A rule of your
-# own that refuses or allows Docker is a decision.
+if bwrap_profile_replaced; then
+    note "An earlier version of this setup has replaced Ubuntu's AppArmor profile for bwrap, which lifts a protection. Run setup-agents.sh, then setup-00-packages.sh --force, to bring it back"
+fi
+
+# The setup leaves the sandboxes and the automatic memory of both off. One that
+# is on can be a decision.
+CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+CODEX_SETTINGS="${CODEX_HOME:-$HOME/.codex}/config.toml"
+if [ "$(jq -r '.sandbox.enabled' "$CLAUDE_SETTINGS" 2> /dev/null)" = "true" ]; then
+    note "The sandbox of Claude Code is on, and logins such as those for Git do not work in it. To turn it off: setup-agents.sh, or if that leaves it on, \"enabled\": false under \"sandbox\" in $CLAUDE_SETTINGS"
+else
+    ok "The sandbox of Claude Code is off"
+fi
+case "$(timeout 30 codex doctor --json 2> /dev/null < /dev/null |
+    jq -r '.checks["sandbox.helpers"].details["filesystem sandbox"] // empty' 2> /dev/null)" in
+    unrestricted) ok "The sandbox of Codex is off" ;;
+    "") note "Whether the sandbox of Codex is off could not be found out, see: codex doctor" ;;
+    *) note "The sandbox of Codex is on, and logins such as those for Git do not work in it. To turn it off: setup-agents.sh, or if that leaves it on, sandbox_mode = \"danger-full-access\" in place of sandbox_mode or default_permissions in $CODEX_SETTINGS" ;;
+esac
+# Not "//", for which false is the same as missing.
+if [ "$(jq -r '.autoMemoryEnabled' "$CLAUDE_SETTINGS" 2> /dev/null)" = "false" ]; then
+    ok "Claude Code makes no notes by itself"
+else
+    note "Claude Code makes notes about your projects by itself. To turn that off: setup-agents.sh, or if that leaves it on, \"autoMemoryEnabled\": false in $CLAUDE_SETTINGS"
+fi
+if [ "$(timeout 30 codex features list 2> /dev/null < /dev/null | awk '$1 == "memories" { print $NF }')" = "true" ]; then
+    note "Codex makes notes about your projects by itself. To turn that off: memories = false under [features] in $CODEX_SETTINGS"
+else
+    ok "Codex makes no notes by itself"
+fi
+
+# Only after a question, because Docker gives the rights of root. "deny" goes
+# before "ask", and "ask" before "allow". A rule of your own that refuses or
+# allows Docker is a decision.
 claude_docker() {
     jq -e --arg kind "$1" '[.permissions[$kind][]?] |
         any(. == "Bash(docker *)" or . == "Bash(docker:*)")' "$CLAUDE_SETTINGS" > /dev/null 2>&1
 }
 if claude_docker deny; then
     ok "Claude Code may not use Docker, by a rule of your own"
-elif ! jq -e '[.sandbox.excludedCommands[]?] | index("docker *")' "$CLAUDE_SETTINGS" > /dev/null 2>&1; then
-    note "Claude Code runs Docker in its sandbox, where it fails; setup-agents.sh changes that"
 elif claude_docker ask; then
     ok "Claude Code asks before it uses Docker"
 elif claude_docker allow; then
@@ -655,6 +665,12 @@ elif claude_docker allow; then
 else
     note "Claude Code has no rule to ask before it uses Docker, which gives it the rights of root; setup-agents.sh adds it"
 fi
+case "$(codex_docker_decision docker)" in
+    forbidden) ok "Codex may not use Docker, by a rule of your own" ;;
+    prompt) ok "Codex asks before it uses Docker" ;;
+    allow) note "Codex uses Docker without a question, by a rule of your own in ${CODEX_RULES%/*}. That gives it the rights of root" ;;
+    *) note "Codex has no rule to ask before it uses Docker, which gives it the rights of root; setup-agents.sh adds it" ;;
+esac
 
 # Without one, or with another: that can be intended.
 STATUS_LINE="$(jq -r '.statusLine.command // empty' "$CLAUDE_SETTINGS" 2> /dev/null)"

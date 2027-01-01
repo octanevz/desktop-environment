@@ -302,9 +302,7 @@ clean_nvm() {
 
 # npm wants --force because it considers its cache self-healing and never in
 # need of cleaning; the reason here is its size. Programs started with npx live
-# in another directory, see clean_npx. The folder comes back empty: the sandbox
-# of Claude Code cannot write to one that is missing when Claude Code starts,
-# see setup-agents.sh.
+# in another directory, see clean_npx.
 #
 # An installation that is running would end with an error. npm shows in the
 # list of processes with its command as it was typed, such as "npm i". The
@@ -315,7 +313,6 @@ npm_in_use() {
         grep -vE '^[0-9]+ npm (exec|x|init|innit|create|run|run-script|rum|urn|start|stop|restart|test|tst|t)( |$)' > /dev/null
 }
 clean_npm() {
-    local cache
     log "npm..."
     if ! load_node 2> /dev/null; then
         left_out "the caches of npm and npx (Node.js has no default version)"
@@ -325,9 +322,7 @@ clean_npm() {
         left_out "the cache of npm (in use)"
         return
     fi
-    cache="$(npm config get cache)"
     npm cache clean --force --loglevel=error
-    mkdir -p "$cache/_cacache"
 }
 
 # The programs npx has installed, each in a folder with a key for its name. npm
@@ -592,7 +587,7 @@ fi
 BACKUP_DIRS=()
 for dir in "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_DATA_HOME:-$HOME/.local/share}" \
     "${XDG_STATE_HOME:-$HOME/.local/state}" "${XDG_CACHE_HOME:-$HOME/.cache}" "$HOME/.local/bin" \
-    "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins" \
+    "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "${CODEX_HOME:-$HOME/.codex}" "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins" \
     "${DOCKER_CONFIG:-$HOME/.docker}" /etc/docker; do
     if [ -d "$dir" ]; then
         BACKUP_DIRS+=("$dir")

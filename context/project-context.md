@@ -6,7 +6,7 @@ For AI agents and contributors: what is not obvious from the code. The comments 
 
 - Setup scripts that turn a fresh Linux into a development workstation, with as little manual work as possible. The machine is a VMware virtual machine without a GPU.
 - **Ubuntu 26.04 and Debian 13** get the same setup, with the same tools, settings and shortcuts. The scripts are in `linux/_shared/`; what differs is in a folder for each release, such as `linux/debian/13-trixie-dev/`.
-- **The machine edits and controls, containers build, run and test.** Small tools are fine on it. A toolchain of several gigabytes belongs into an image: no Rust, Solana or Ethereum tools.
+- **The machine edits and controls, containers build, run and test.** Small tools are fine on it. A toolchain of several gigabytes belongs into an image: no Rust, Solana or Ethereum tools. Agents can also do the whole work in a container, up to the pull request.
 - **Neovim supports all languages in use,** as far as that works without their toolchains: Python, C#, TypeScript, React, Angular, HTML, CSS, SQL and T-SQL, Rust, and the usual data and config formats.
 - **`update-all` updates everything** the scripts installed, or asks about it.
 - Somebody else can do the same setup with the guides, starting with the virtual machine.
@@ -37,9 +37,9 @@ For a new release, such as Debian 14 (forky):
 ## Decisions
 
 - **Zsh is the shell to work in, Bash only runs scripts.** So Bash gets the `PATH` and the variables, but no aliases, completions or history.
-- **Claude Code asks before it uses Docker,** in every permission mode, because Docker gives it the rights of root, see [the guide](../docs/setup.md#claude-code-and-docker). `sandbox.failIfUnavailable` is not set, because Claude Code could then not help to repair the sandbox.
-- **Claude Code runs `git fetch`, `git pull`, `git push` and `az` outside its sandbox,** because they have no login in it, and agents need them. The cost is that hooks run there too, and that `setup-agents.sh` adds an exception again that somebody has removed.
-- **On Ubuntu, the setup replaces the AppArmor profile for `bwrap`,** although this lifts a protection for the whole system, see [the guide](../docs/setup.md#the-apparmor-profile-on-ubuntu). Without it, the sandbox of Claude Code does not work there. Letting it use all Unix sockets instead would open the one of Docker.
+- **Claude Code asks before it uses Docker,** in every permission mode, because Docker gives it the rights of root, see [the guide](../docs/setup.md#the-agents-and-docker). So does Codex, by a rule of its own.
+- **The sandboxes of Claude Code and Codex are off,** because logins do not work in them: exceptions only held for commands that stood alone, and programs with a login in the keyring failed. The virtual machine is the protection layer instead, with regular backups; inside it, only the questions of the agents are left. So Ubuntu also keeps its own AppArmor profile for `bwrap`, which the sandbox of Claude Code does not work with. `codex-debate` starts Codex in a read-only sandbox, for which that profile is enough.
+- **The agents have no automatic memory.** What they should know is in `CLAUDE.md` or `AGENTS.md`, where it can be seen.
 - **Claude Code stays with the installer of Anthropic,** not its apt repository, although that installer does not check the signature of the checksums. Claude Code also updates itself in the background, where the scripts could not check it anyway.
 - **herdr is the only terminal multiplexer.**
 - **HTTP requests are sent with `xh`, not from Neovim.** The plugin behind LazyVim's `util.rest` needs a closed-source program and a personal license token.
@@ -62,7 +62,7 @@ For a new release, such as Debian 14 (forky):
 - `test-failures.sh` checks in containers what all setup scripts share: stopping at a failure, continuing, and downloads. It does not test their single steps.
 - A container has no desktop session: set `DISPLAY` and put a `busctl` that ends with 0 in the `PATH`.
 - `clean-tmp.sh` reads the processes of other users, which root may not do in a container: start it with `--cap-add SYS_PTRACE --cap-add CHECKPOINT_RESTORE`.
-- `setup-agents.sh` needs a container that allows sandboxes. Start it without root rights: `--user`, `--cap-drop ALL`, and `--security-opt` with `no-new-privileges`, `seccomp=unconfined`, `apparmor=unconfined` and `systempaths=unconfined`.
+- `setup-agents.sh` tests the sandbox for `codex-debate`, so it needs a container that allows sandboxes. Start it without root rights: `--user`, `--cap-drop ALL`, and `--security-opt` with `no-new-privileges`, `seccomp=unconfined`, `apparmor=unconfined` and `systempaths=unconfined`.
 - Questions need a terminal: `script -qec "<command>" <log>` provides one.
 - Without the package `gsettings-desktop-schemas`, `setup-00-packages.sh` fails at the locale, as on a system without GNOME: install it first.
 - Neovim is tested headlessly, its languages with `test-languages.sh`. `cheatsheet.html` is tested in headless Chrome.

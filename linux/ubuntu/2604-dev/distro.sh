@@ -25,8 +25,8 @@ AZURE_SUITE="<release>"
 # does not know.
 DOCKER_CONFLICTS=(docker.io docker-doc docker-compose docker-compose-v2 podman-docker containerd runc)
 
-# What to do when the sandboxes of the agents do not work, see allow_sandboxes.
-SANDBOX_ADVICE="setup-00-packages.sh --force, which replaces the AppArmor profile of Ubuntu for bwrap"
+# What to do when the sandbox for the debates with Codex does not work.
+SANDBOX_ADVICE="look whether sudo aa-status lists unpriv_bwrap; if not: sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict"
 
 # universe carries btop, eza, ripgrep, the GNOME tweak tools and friends;
 # everything else is in main. Ubuntu Desktop enables universe out of the box,
@@ -39,71 +39,55 @@ prepare_package_sources() {
     sudo add-apt-repository -y -n universe
 }
 
-# Ubuntu lets only programs with an AppArmor profile use a user namespace. Its
-# own profile for bwrap takes the rights in it away from what bwrap starts, and
-# with them those the helper of Claude Code needs: every command in the sandbox
-# fails. An exception in /etc/apparmor.d/local does not help. So the profile
-# from the documentation of Claude Code takes its place:
-# https://code.claude.com/docs/en/sandbox-troubleshooting
+# Ubuntu lets only programs with an AppArmor profile use a user namespace, and
+# has one for bwrap. It is enough for the sandbox of Codex, but not for that of
+# Claude Code. Earlier versions of this setup turned that one on, and for it
+# put a profile of their own into /etc/apparmor.d/bwrap, which lifts the
+# protection for every program, and turned off Ubuntu's with a link.
 #
-# Ubuntu's has to be turned off for that. Both are called "bwrap", and which of
-# them applies would be chance at every start. docs/setup.md says what this
-# costs and how to undo it.
-#
-# Nothing is changed while the sandboxes work, or where there is no AppArmor,
-# as in a container. A subshell, whose trap brings back Ubuntu's profile unless
-# the sandboxes work at the end.
-allow_sandboxes() (
-    file=/etc/apparmor.d/bwrap
-    old=/etc/apparmor.d/bwrap-userns-restrict
-    disabled="/etc/apparmor.d/disable/${old##*/}"
-    if "${SANDBOX_PROBE[@]}" 2> /dev/null; then
-        log "The sandboxes of the agents work."
-        return
-    fi
-    if [ ! -e /sys/kernel/security/apparmor/profiles ]; then
-        left_out "the AppArmor profile for the sandboxes of the agents (there is no AppArmor here)"
-        return
-    fi
-    cat > "$TMP_DIR/bwrap" << 'END'
-# From dev-workstation, in place of bwrap-userns-restrict, with which the
-# sandbox of Claude Code does not work.
-abi <abi/4.0>,
-include <tunables/global>
-
-profile bwrap /usr/bin/bwrap flags=(unconfined) {
-  userns,
-  include if exists <local/bwrap>
+# bwrap_profile_replaced says whether that is still so. The checksum is that of
+# the one profile they wrote.
+bwrap_profile_replaced() {
+    local ubuntu=/etc/apparmor.d/bwrap-userns-restrict
+    [ -f "$ubuntu" ] && [ -L "/etc/apparmor.d/disable/${ubuntu##*/}" ] &&
+        [ "$(readlink -f "/etc/apparmor.d/disable/${ubuntu##*/}")" = "$ubuntu" ] &&
+        sha256sum /etc/apparmor.d/bwrap 2> /dev/null |
+        grep -q '^c2f3ed5deb34b851373a818443c0508787e0da830c36dcd4477635fe861fafb2 '
 }
-END
-    if [ -e "$file" ] && ! cmp -s "$TMP_DIR/bwrap" "$file"; then
-        left_out "the AppArmor profile for the sandboxes of the agents, because $file is another one. They do not work with it"
+
+# Brings back the profile of Ubuntu. Any other profile is not touched. A
+# subshell, whose trap puts back the link and the profile unless the one of
+# Ubuntu could be loaded.
+restore_bwrap_profile() (
+    file=/etc/apparmor.d/bwrap
+    ubuntu=/etc/apparmor.d/bwrap-userns-restrict
+    disabled="/etc/apparmor.d/disable/${ubuntu##*/}"
+    if ! bwrap_profile_replaced; then
+        if [ -e "$file" ]; then
+            left_out "the AppArmor profile for bwrap, because $file is not the one of this setup"
+        else
+            log "There is no AppArmor profile of an earlier version of this setup."
+        fi
         return
     fi
-    need "$old"
-
-    log "Replacing the AppArmor profile for bwrap, so that the sandboxes of the agents work..."
+    log "Bringing back the AppArmor profile of Ubuntu for bwrap..."
     # Every command of it has to run, also after one that fails.
     # shellcheck disable=SC2317,SC2329 # called by the trap
     undo() {
         set +e
         trap '' INT
-        echo "That did not work. Putting back the profile of Ubuntu." >&2
-        sudo rm -f "$file" "$disabled"
-        sudo apparmor_parser -r "$old" ||
-            echo "That failed. Until it is loaded, no sandbox starts: sudo apparmor_parser -r $old" >&2
+        echo "That did not work. Putting back the profile from before." >&2
+        sudo ln -sfn "$ubuntu" "$disabled"
+        sudo apparmor_parser -r "$file"
     }
     trap undo EXIT
     trap 'exit 130' INT
-    # The link first: with both files active after a power cut, the sandboxes
-    # could work by chance, and the next run would leave it at that.
-    sudo mkdir -p "${disabled%/*}"
-    sudo ln -sfn "$old" "$disabled"
-    sudo install -m 644 "$TMP_DIR/bwrap" "$file"
-    # Fails when it is not loaded.
-    sudo apparmor_parser -R "$old" || true
-    sudo apparmor_parser -r "$file"
-    "${SANDBOX_PROBE[@]}"
+    # The link first, because apparmor_parser skips what is turned off. Both
+    # profiles are called "bwrap", so the one of Ubuntu takes the place of the
+    # other.
+    sudo rm "$disabled"
+    sudo apparmor_parser -r "$ubuntu"
+    sudo rm "$file"
     trap - EXIT
 )
 
