@@ -86,21 +86,16 @@ cd ~/github/octanevz/dev-workstation/linux/_shared &&
 
 ### 5. Configure Git, log in to GitHub and Azure
 
-The first script asks for your name and email and whether you want to log in to GitHub, the second whether you want to log in to Azure. Both logins are optional and open the browser.
+The first script asks for your name and email, the second whether you want to log in to GitHub and to Azure. Both logins are optional and open the browser.
 
 ```bash
 cd ~/github/octanevz/dev-workstation/linux/_shared &&
-  ./setup-07-git.sh && ./setup-08-azure.sh
+  ./setup-07-git.sh && ./setup-services.sh
 ```
 
 GitHub also asks whether Git may use the login: press Enter, the selected answer is right.
 
-To log in later, run `az login` for Azure, and these two commands for GitHub:
-
-```bash
-gh auth login --hostname github.com --git-protocol https --web
-gh auth setup-git --hostname github.com
-```
+To log in later, run `./setup-services.sh` again. It only asks about the services you are not logged in to.
 
 ### 6. Set up the AI agents
 
@@ -186,7 +181,7 @@ If the icon of Toolbox is missing in the dock, open it from the application list
 | Codex, to let it run the hook of herdr | `codex`, then `/hooks` |
 | OpenCode, if you kept it | `opencode auth login` |
 | GitHub Copilot in Neovim | `nvim`, then `:Copilot auth` |
-| Azure, if you skipped it | `az login` |
+| GitHub and Azure, if you skipped them | `~/github/octanevz/dev-workstation/linux/_shared/setup-services.sh` |
 | Docker Hub or another registry, for private images | `docker login`, for example `docker login ghcr.io` |
 
 `setup-agents.sh` adds a hook to Codex with which herdr reopens its conversations after a restart. Codex only runs it once you have approved it under `/hooks`. After an update has changed the hook, it can ask again.
@@ -359,8 +354,8 @@ The comments at the top of each script describe in detail what it does and why. 
 | `setup-05-gnome-extensions.sh` | The Caffeine and Tiling Shell extensions with their settings; on Debian, it also turns on the dock, the desktop icons, the tray icons and the theme of the top bar |
 | `setup-06-configs.sh` | Deploys `config/`: Alacritty, herdr, lazygit, GNOME settings and the dock; makes Chrome the default browser |
 | `run-setup.sh` | Runs 02 to 06 one after the other and stops when one fails; hands `--force` on to them |
-| `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS; asks whether to log in to GitHub |
-| `setup-08-azure.sh` | Asks whether to log in to Azure |
+| `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS |
+| `setup-services.sh` | Asks for GitHub and Azure whether to log in, and has Git use the login to GitHub; can be repeated at any time |
 | `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, the sandbox of Claude Code with its rules for Docker, and its status line; can be repeated at any time |
 | `setup-ssh.sh` | Permissions, passphrases, configuration and test of the SSH keys in `~/.ssh`, and SSH for this clone; can be repeated at any time |
 | `check-setup.sh` | Checks whether everything works; changes no settings |

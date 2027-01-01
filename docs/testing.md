@@ -6,7 +6,7 @@ With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with
 
 | What | How |
 | --- | --- |
-| `setup-00` to `setup-08` | One after the other, as a normal user |
+| `setup-00` to `setup-07`, `setup-services` | One after the other, as a normal user |
 | `check-setup`, `update-all`, `clean-tmp` | After the setup, `check-setup` also after the updates |
 | `setup-agents`, twice, then `check-setup` | In a container of its own that allows sandboxes, without root rights |
 | Stopping at a failure, continuing, downloads, unknown releases | `test-failures.sh` |
@@ -33,7 +33,7 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - With SSH keys and after `az login`, `git fetch`, `git push` and `az account show` work in Claude Code at the first attempt, without a second one outside the sandbox.
 - Claude Code and Docker: in the manual mode, `docker ps` asks and then runs outside the sandbox.
 - Only Debian: in `auto` and with `--dangerously-skip-permissions`, `docker ps` and `docker compose --project-directory <folder> up -d` ask too; with `--permission-mode dontAsk`, `docker ps` is refused. With the rule moved from `ask` to `allow`, as in `docs/setup.md`, it runs without a question. What `cd <folder> && docker compose up -d` does has to fit that guide too.
-- After the login to GitHub in `setup-07-git.sh`, and before there are SSH keys: `gh config get git_protocol --host github.com` prints `https`, and `gh repo clone` works with a private repository.
+- After the login to GitHub in `setup-services.sh`, and before there are SSH keys: `gh config get git_protocol --host github.com` prints `https`, and `gh repo clone` works with a private repository.
 - SSH: dragging the keys from the host into `~/.ssh` works with Wayland. `setup-ssh.sh` tests both services with real keys, and after a restart, `git fetch` asks for no passphrase. Only Debian: after a login, `SSH_AUTH_SOCK` ends in `/keyring/ssh`.
 - Claude Code shows its status line: the model, the version and the context, after the first answer the weekly limit, and in a repository a second line with the branch.
 - Only Debian: Codex runs a command in its sandbox, for example with `codex exec "run ls"`.

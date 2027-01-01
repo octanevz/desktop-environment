@@ -95,11 +95,11 @@
 # settings back live under STATE_DIR too, in gnome-undo; a file or directory
 # that is replaced is backed up next to itself as <name>.bak-<timestamp>.
 #
-# The scripts that are meant to run repeatedly - setup-agents.sh, setup-ssh.sh,
-# update-sys.sh, update-all.sh, clean-tmp.sh and check-setup.sh - source this
-# file for log, step, sudo_keepalive, tmp_dir and the directories, and never
-# call setup_begin, setup_invalidate or setup_end, so they carry no marker and
-# run every time.
+# The scripts that are meant to run repeatedly - setup-services.sh,
+# setup-agents.sh, setup-ssh.sh, update-sys.sh, update-all.sh, clean-tmp.sh and
+# check-setup.sh - source this file for log, step, sudo_keepalive, tmp_dir and
+# the directories, and never call setup_begin, setup_invalidate or setup_end,
+# so they carry no marker and run every time.
 #
 # Sourcing this file sets the EXIT trap that ends the sudo loop and removes
 # TMP_DIR; no script sets an EXIT trap of its own, which would replace it.

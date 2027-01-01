@@ -527,7 +527,7 @@ attempt "the GitHub CLI" install_github_cli
 # Install Azure CLI
 # -----------------------------------------------------------------------------
 # From Microsoft's apt repository, so update-sys and update-all keep it
-# current. Always installed; whether to log in is asked by setup-08-azure.sh.
+# current. Always installed; whether to log in is asked by setup-services.sh.
 install_azure_cli() {
     step "Install Azure CLI"
     # The key is the one Visual Studio Code's repository is signed with.

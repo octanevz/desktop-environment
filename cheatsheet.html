@@ -652,6 +652,7 @@ const data = [
         ['Rebuild Alacritty', '`./setup-03-alacritty.sh --force`'],
       ]},
       { title: 'Logins', label: 'once per machine', rows: [
+        ['GitHub and Azure: asks for each that is not logged in', '`./setup-services.sh`'],
         ['GitHub', '`gh auth login`', '$ gh auth login --hostname github.com --git-protocol https --web\n$ gh auth setup-git --hostname github.com'],
         ['Azure', '`az login`', '# no browser? az login --use-device-code'],
         ['Set up the SSH keys in ~/.ssh', '`./setup-ssh.sh`', '# again after you have added one'],

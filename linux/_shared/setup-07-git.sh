@@ -9,11 +9,9 @@ set -euo pipefail
 # - Configures delta as the pager when it is installed
 # - Makes the diffs of Jupyter notebooks readable when nbdime is installed
 # - Registers the Git LFS filters when git-lfs is installed
-# - Asks whether to log in to GitHub, unless the GitHub CLI already is, and
-#   registers it as the credential helper for HTTPS remotes
 #
-# It does NOT touch SSH: setup-ssh.sh does, once you have copied your keys into
-# ~/.ssh.
+# It does NOT log in to GitHub: setup-services.sh does. Nor does it touch SSH:
+# setup-ssh.sh does, once you have copied your keys into ~/.ssh.
 #
 # It does NOT configure commit signing: signing everything by default fails
 # closed wherever the key cannot be reached - an SSH session, cron, a
@@ -21,8 +19,7 @@ set -euo pipefail
 # commits that want it with "git commit -S" instead.
 #
 # Run this AFTER setup-00-packages.sh (git, git-delta, git-lfs),
-# setup-01-devtools.sh (Neovim as the editor, nbdime, the GitHub CLI) and
-# setup-06-configs.sh.
+# setup-01-devtools.sh (Neovim as the editor, nbdime) and setup-06-configs.sh.
 #
 # Unlike the other scripts here, this one ASKS rather than assuming: the
 # identity is personal, and hardcoding one would put the author's address into
@@ -55,10 +52,6 @@ set -euo pipefail
 GIT_USER_NAME="${GIT_USER_NAME:-}"
 GIT_USER_EMAIL="${GIT_USER_EMAIL:-}"
 
-# The script stops at the first part that fails, and the next plain run
-# continues from there: a program that is missing, or a login that did not go
-# through. A login that was turned down is no failure.
-
 # Whether there is someone to ask. Everything interactive below is skipped
 # when there is not, so the script still runs unattended.
 if [ -t 0 ]; then
@@ -72,7 +65,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
 stop_at_failure
 need_from setup-00-packages delta git git-lfs
-need_from setup-01-devtools gh nbshow
+need_from setup-01-devtools nbshow
 
 # -----------------------------------------------------------------------------
 # Set one global configuration key
@@ -300,55 +293,6 @@ register_lfs() {
     fi
 }
 attempt "the Git LFS filters" register_lfs
-
-# -----------------------------------------------------------------------------
-# Log in to GitHub and register its CLI as the credential helper
-# -----------------------------------------------------------------------------
-# The credential helper is what makes an HTTPS remote work without a password
-# prompt or a personal access token in a file. It is only registered when gh is
-# logged in: otherwise it would fail on every push.
-#
-# The login is optional: a no completes the script like a yes does. A login
-# that was started and did not go through leaves it incomplete.
-#
-# Every call names the host: a bare "gh auth status" reports on every account
-# gh knows, so an unrelated expired login elsewhere would be taken for
-# github.com being unauthenticated. --active leaves out a second account there,
-# which may have expired.
-#
-# The login names the choices the wizard would otherwise ask about, except for
-# one that has no option: whether Git may use the login. --git-protocol https,
-# because "gh repo clone" goes by it, and there is no SSH key yet, or never.
-# Who has one can switch gh to SSH later, see docs/setup.md.
-step "Log in to GitHub (optional)"
-GITHUB_LOGIN=(--hostname github.com --git-protocol https --web)
-github_logged_in() {
-    gh auth status --active --hostname github.com > /dev/null 2>&1
-}
-
-log_in_to_github() {
-    need gh
-    if github_logged_in; then
-        log "Already logged in to GitHub."
-    elif ask_yes_no "Log in to GitHub now?"; then
-        log "Press Enter when it asks about Git and your credentials: the answer"
-        log "that is selected, to let Git use the login, is right."
-        gh auth login "${GITHUB_LOGIN[@]}" || true
-        if ! github_logged_in; then
-            failed "the GitHub login, which did not go through"
-        fi
-    else
-        log "Not logging in. To do it later:"
-        log "  gh auth login ${GITHUB_LOGIN[*]}"
-        log "  gh auth setup-git --hostname github.com"
-        return
-    fi
-
-    log "Registering the GitHub CLI as the credential helper..."
-    gh auth setup-git --hostname github.com
-    log "  HTTPS remotes on github.com authenticate through gh."
-}
-attempt "the GitHub login" log_in_to_github
 
 log "Review the result with: git config --global --list"
 

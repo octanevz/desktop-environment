@@ -161,7 +161,7 @@ done < <(
     # Without setup-03-alacritty.sh, which installs in a container. Options,
     # variables and anything after the command are not names, and neither is
     # what a message or the name of a step says: a quote is open there.
-    code setup-0[0-24-9]-*.sh setup-agents.sh common.sh update-*.sh "$RELEASE/distro.sh" |
+    code setup-0[0-24-9]-*.sh setup-agents.sh setup-services.sh common.sh update-*.sh "$RELEASE/distro.sh" |
         grep -oE '^([^"]|"[^"]*")*\b(apt|npm|uv tool|dotnet tool) install .*' |
         sed 's/.* install //; s/[;|&)].*//' | tr -d "\"'" | tr ' ' '\n' |
         grep -E '^[a-z@][a-z0-9@/.+-]*$' | sort -u

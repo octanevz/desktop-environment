@@ -891,7 +891,7 @@ if [[ "$(gh auth status --help 2> /dev/null)" == *--no-refresh* ]]; then
 fi
 if timeout 30 "${GH_STATUS[@]}" > /dev/null 2>&1 < /dev/null; then
     ok "GitHub"
-    # What "gh auth setup-git" in setup-07-git.sh writes.
+    # What "gh auth setup-git" in setup-services.sh writes.
     if git_config --get-all credential.https://github.com.helper 2> /dev/null | grep -q 'gh auth git-credential'; then
         ok "Git uses the login to GitHub"
     else
