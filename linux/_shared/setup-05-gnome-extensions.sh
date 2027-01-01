@@ -215,8 +215,8 @@ attempt "enabling the extensions" enable_extensions
 # -----------------------------------------------------------------------------
 # Load the extension settings
 # -----------------------------------------------------------------------------
-# Only the keys that are in the files; anything else under that path stays. This
-# overwrites changes made through Extension Manager since the files were
+# Only the keys that are in the files; anything else under that path stays.
+# This overwrites changes made through Extension Manager since the files were
 # written. Tiling Shell rewrites some of the keys itself (selected-layouts,
 # last-version-name-installed), so expect changes on most runs.
 #

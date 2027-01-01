@@ -1,7 +1,7 @@
 #!/bin/bash
 # Claude Code status line
-# Shows (line 1): model name and effort | CC version | inverted context-usage bar |
-# weekly usage limit
+# Shows (line 1): model name and effort | CC version | inverted context-usage
+# bar | weekly usage limit
 # Shows (line 2, git repos only): worktree | git branch, changed files,
 # unpushed commits
 # The JSON has decimal points, which printf rejects in a locale with commas
@@ -26,8 +26,8 @@ changed=0
 unpushed=0
 if [ -n "$toplevel" ]; then
     changed=$(git -C "$cwd" --no-optional-locks status --porcelain 2> /dev/null | wc -l)
-    # The first fails without an upstream branch, as before the first push. Then
-    # those count that are on no branch of a remote, if there is a remote
+    # The first fails without an upstream branch, as before the first push.
+    # Then those count that are on no branch of a remote, if there is a remote
     unpushed=$(git -C "$cwd" rev-list --count '@{upstream}..HEAD' 2> /dev/null ||
         { [ -n "$(git -C "$cwd" remote)" ] &&
             git -C "$cwd" rev-list --count HEAD --not --remotes 2> /dev/null; } || echo 0)

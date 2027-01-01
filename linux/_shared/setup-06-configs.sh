@@ -310,8 +310,8 @@ attempt "the GNOME settings" apply_gnome_settings
 # lists.sh REPLACES the default set of the system (Firefox, the software store
 # and so on); edit it to taste. Only entries whose .desktop file exists are
 # pinned, so a program that is missing leaves no dead icon behind. JetBrains
-# Toolbox writes its .desktop file on its first launch, not at install, which is
-# why setup-01-devtools.sh starts it and waits for the file.
+# Toolbox writes its .desktop file on its first launch, not at install, which
+# is why setup-01-devtools.sh starts it and waits for the file.
 pin_dock_favorites() {
     log "Pinning the installed applications to the dock..."
     FAVORITES=""

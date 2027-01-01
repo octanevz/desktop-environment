@@ -192,8 +192,8 @@ source "$DISTRO_DIR/packages.sh"
 # Where setup-03-alacritty.sh keeps the Alacritty source tree, the folder it
 # builds in, and the Docker volume holding the cargo/rustup caches, so that
 # building again does not download the toolchain again. clean-tmp.sh removes
-# the last two. The build folder is not the "target" of the source tree, because
-# ALACRITTY_SRC may name a checkout you build in yourself.
+# the last two. The build folder is not the "target" of the source tree,
+# because ALACRITTY_SRC may name a checkout you build in yourself.
 # shellcheck disable=SC2034 # used by the scripts that source this file
 ALACRITTY_SRC="${ALACRITTY_SRC:-$HOME/alacritty}"
 # shellcheck disable=SC2034 # used by the scripts that source this file
@@ -202,8 +202,8 @@ ALACRITTY_TARGET="${XDG_CACHE_HOME:-$HOME/.cache}/dev-workstation/alacritty-targ
 ALACRITTY_CACHE_VOLUME="alacritty-rust-cache"
 
 # The clone with the themes for Alacritty. It stays under $HOME/.config
-# whatever XDG_CONFIG_HOME says: config/alacritty/alacritty.toml imports a theme by that
-# literal path, and Alacritty expands only "~" in it.
+# whatever XDG_CONFIG_HOME says: config/alacritty/alacritty.toml imports a
+# theme by that literal path, and Alacritty expands only "~" in it.
 # shellcheck disable=SC2034 # used by the scripts that source this file
 ALACRITTY_THEME_DIR="$HOME/.config/alacritty/themes/alacritty-theme"
 # The one it imports, as a path in that clone. Empty when there is none.
@@ -768,15 +768,15 @@ herdr_agents() {
 
 # The command that shows whether the sandboxes of the agents work. Claude Code
 # starts a helper in its sandbox that makes a user namespace of its own, which
-# blocks Unix sockets. So bubblewrap being able to start is not enough. An array
-# and not a function, for "timeout" in check-setup.sh.
+# blocks Unix sockets. So bubblewrap being able to start is not enough. An
+# array and not a function, for "timeout" in check-setup.sh.
 # shellcheck disable=SC2034 # used by the scripts that source this file
 SANDBOX_PROBE=(bwrap --ro-bind / / --dev /dev --proc /proc
     --unshare-user --unshare-pid --unshare-net
     unshare --user --map-root-user true)
 
-# sandbox_folders - prints the folders outside of a project that Claude Code may
-# write to in its sandbox, a line each.
+# sandbox_folders - prints the folders outside of a project that Claude Code
+# may write to in its sandbox, a line each.
 sandbox_folders() {
     jq -r --arg home "$HOME" '.sandbox.filesystem.allowWrite[] | sub("^~"; $home)' \
         "$SETUP_DIR/config/claude/settings.json"
@@ -865,10 +865,11 @@ show_results() {
     [ "$failures" -eq 0 ]
 }
 
-# run_script COMMAND... - for a part that is another script of this folder. What
-# became of its parts goes into the list of this one, instead of a single line
-# for all of them. That line is still written when the parts do not explain the
-# result: the script has ended before its first one, or was interrupted.
+# run_script COMMAND... - for a part that is another script of this folder.
+# What became of its parts goes into the list of this one, instead of a single
+# line for all of them. That line is still written when the parts do not
+# explain the result: the script has ended before its first one, or was
+# interrupted.
 run_script() {
     local list="$TMP_DIR/handed-over" status=0 kind what
     rm -f "$list"
@@ -1166,8 +1167,8 @@ pull_clone() {
     fi
 }
 
-# move_aside PATH [FOLDER] - keeps something that is replaced, under a new name,
-# next to it or in FOLDER.
+# move_aside PATH [FOLDER] - keeps something that is replaced, under a new
+# name, next to it or in FOLDER.
 move_aside() {
     local backup
     backup="${2:-$(dirname "$1")}/$(basename "$1").bak-$(date +%Y%m%d%H%M%S)"
@@ -1201,12 +1202,12 @@ check_link() {
 # Through dconf, not "gsettings set", which ends with 0 even when it could not
 # write. What a key was before goes into a file of commands that puts it back,
 # "dconf reset" for one that was not set. One file for each run of a script.
-# Their names sort by date: put back from the newest to the oldest, they lead to
-# what was there before the setup.
+# Their names sort by date: put back from the newest to the oldest, they lead
+# to what was there before the setup.
 DCONF_UNDO="$STATE_DIR/gnome-undo/$(date +%Y%m%d-%H%M%S)-$SETUP_NAME"
 
-# set_dconf KEY VALUE - in the notation of "dconf read". Leaves a key alone that
-# has the value already.
+# set_dconf KEY VALUE - in the notation of "dconf read". Leaves a key alone
+# that has the value already.
 set_dconf() {
     local key="$1" value="$2" current undo
     current="$(dconf read "$key")"
@@ -1859,8 +1860,9 @@ install_github_tool() {
 
 # copy_state COPY FILE - prints what became of the COPY that a setup script has
 # made of a FILE of this folder: "current", "old" for an earlier version that
-# nobody has changed, "changed" or "missing". Unchanged is what Git has in its history as a version of the file. Without that history,
-# as in a shallow clone, an old one counts as changed, and so stays as it is.
+# nobody has changed, "changed" or "missing". Unchanged is what Git has in its
+# history as a version of the file. Without that history, as in a shallow
+# clone, an old one counts as changed, and so stays as it is.
 copy_state() {
     local copy="$1" file="$2" version versions
     if [ ! -e "$copy" ]; then
@@ -2087,8 +2089,8 @@ install_system_font() {
 # fall back to the npm of a project.
 #
 # A default can also be the Node.js of the system, with "nvm alias default
-# system". That one is not in a folder of nvm, which unsets NVM_BIN then, and it
-# does not have the global packages either.
+# system". That one is not in a folder of nvm, which unsets NVM_BIN then, and
+# it does not have the global packages either.
 NODE_READY=""
 load_node() {
     NODE_READY=""
@@ -2318,10 +2320,10 @@ dotnet_works() {
     [ -f "$dll" ] && [ "$(DOTNET_ROOT="$1" "$1/dotnet" "$dll" --version 2> /dev/null)" = "$2" ]
 }
 
-# nuget_latest PACKAGE - prints the newest version of a package on nuget.org that
-# is neither a preview nor withdrawn ("not listed"). The index has the versions
-# in ascending order, split into pages. Those of a larger package have to be
-# read one by one.
+# nuget_latest PACKAGE - prints the newest version of a package on nuget.org
+# that is neither a preview nor withdrawn ("not listed"). The index has the
+# versions in ascending order, split into pages. Those of a larger package have
+# to be read one by one.
 nuget_latest() {
     local index page version="" pages i
     index="$(fetch_text "https://api.nuget.org/v3/registration5-semver1/$1/index.json")" || return 1

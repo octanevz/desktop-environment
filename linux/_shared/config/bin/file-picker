@@ -8,8 +8,8 @@ set -euo pipefail
 #   popup's working directory and absolute otherwise
 #
 # Deployed to ~/.local/bin by setup-06-configs.sh and bound to prefix+C-f by
-# the herdr config.toml. It needs fd (fdfind on Debian and Ubuntu) and fzf, which
-# setup-00-packages.sh installs.
+# the herdr config.toml. It needs fd (fdfind on Debian and Ubuntu) and fzf,
+# which setup-00-packages.sh installs.
 #
 # herdr passes the pane id in HERDR_ACTIVE_PANE_ID for custom commands. Without
 # it the path is printed on stdout, so the script stays usable on its own and
@@ -50,8 +50,8 @@ read_nul root < <(
 # -----------------------------------------------------------------------------
 # Find fd
 # -----------------------------------------------------------------------------
-# Both systems ship the binary as fdfind; setup-00-packages.sh also links it as fd,
-# and either name will do.
+# Both systems ship the binary as fdfind; setup-00-packages.sh also links it as
+# fd, and either name will do.
 if command -v fdfind > /dev/null 2>&1; then
     fd_cmd=fdfind
 elif command -v fd > /dev/null 2>&1; then

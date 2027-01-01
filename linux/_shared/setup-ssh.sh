@@ -620,7 +620,8 @@ fi
 # -----------------------------------------------------------------------------
 # Delete the copies of VMware
 # -----------------------------------------------------------------------------
-# Found at the start. Compared once more, because a file may have changed since.
+# Found at the start. Compared once more, because a file may have changed
+# since.
 if [ ${#COPIES[@]} -gt 0 ]; then
     step "Delete the copies of VMware"
     echo "VMware has kept these copies of your private keys from drag and drop:"

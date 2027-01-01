@@ -200,10 +200,10 @@ attempt "the status line of Claude Code" install_status_line
 # can mount the whole disk. "ask" goes before "allow", so the rule is not added
 # for somebody whose own settings allow all of Docker: it would undo that.
 #
-# Git over SSH and the Azure CLI have no login in the sandbox, which hides their
-# files and blocks the SSH agent. So "git fetch", "git pull", "git push" and
-# "az" run outside at once as well, without a rule of their own: whether Claude
-# asks before them is up to the permission mode.
+# Git over SSH and the Azure CLI have no login in the sandbox, which hides
+# their files and blocks the SSH agent. So "git fetch", "git pull", "git push"
+# and "az" run outside at once as well, without a rule of their own: whether
+# Claude asks before them is up to the permission mode.
 #
 # Only what is missing is added to the settings: a value that is there wins, so
 # "enabled": false stays, a status line of your own too, and the lists are

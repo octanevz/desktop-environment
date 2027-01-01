@@ -21,8 +21,8 @@ set -euo pipefail
 #
 # Run this AFTER setup-00-packages.sh, which installs the LazyVim
 # prerequisites (git, curl, unzip, ripgrep, fd, fzf, jq, a C compiler,
-# python3, the clipboard tools and a Nerd Font), and setup-01-devtools.sh, which
-# installs Neovim itself, the tree-sitter CLI that compiles the parsers,
+# python3, the clipboard tools and a Nerd Font), and setup-01-devtools.sh,
+# which installs Neovim itself, the tree-sitter CLI that compiles the parsers,
 # lazygit for LazyVim's lazygit integration and Node.js for the Copilot
 # language server; this script verifies they are there.
 #
@@ -98,8 +98,8 @@ fi
 need_from setup-00-packages "${PACKAGE_COMMANDS[@]}"
 need_from setup-01-devtools lazygit node nvim tree-sitter
 
-# For the icons. grep reads fc-list to the end rather than quitting at the first
-# match (-q): under pipefail an early quit sends fc-list SIGPIPE and the
+# For the icons. grep reads fc-list to the end rather than quitting at the
+# first match (-q): under pipefail an early quit sends fc-list SIGPIPE and the
 # pipeline fails although the font is there.
 if ! fc-list 2> /dev/null | grep -i "nerd font" > /dev/null; then
     echo "There is no Nerd Font, which the icons of Neovim need. Run this first:" >&2

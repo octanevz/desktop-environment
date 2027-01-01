@@ -476,7 +476,8 @@ elif [ -e "$NVIM_CONFIG/.setup-04-unfinished" ]; then
 elif [ ! -f "$NVIM_CONFIG/lazyvim.json" ]; then
     note "Neovim has a configuration of your own, which is not checked"
 else
-    # Without these two, the file cannot be right, and nothing would be missing.
+    # Without these two, the file cannot be right, and nothing would be
+    # missing.
     if ! jq -e 'has("LazyVim") and has("lazy.nvim")' "$NVIM_LOCK" > /dev/null 2>&1; then
         problem "The list of the Neovim plugins is missing or incomplete: $NVIM_LOCK" "update-all"
     else
@@ -793,8 +794,8 @@ ssh_identities() {
         END { exit !found }' "$SSH_DIR/config" 2> /dev/null
 }
 
-# ssh_print FILE - the fingerprint of a key. For a private one, through a link in
-# a folder without its .pub file, which ssh-keygen would read instead.
+# ssh_print FILE - the fingerprint of a key. For a private one, through a link
+# in a folder without its .pub file, which ssh-keygen would read instead.
 tmp_dir
 ssh_print() {
     ln -sfn "$1" "$TMP_DIR/ssh-key"

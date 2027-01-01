@@ -70,8 +70,8 @@ local function parser(buf)
 end
 
 -- What LazyVim would format the file with: the programs conform.nvim has for
--- it, without those that are not there, or else a language server. Not asked of
--- LazyVim, which only registers conform.nvim once a window is shown.
+-- it, without those that are not there, or else a language server. Not asked
+-- of LazyVim, which only registers conform.nvim once a window is shown.
 local function formatters(buf)
   local names = vim.tbl_map(function(formatter)
     return formatter.name
@@ -103,8 +103,8 @@ local function test()
     language.buf = vim.api.nvim_get_current_buf()
   end
 
-  -- All of them start at the same time, so this is one wait for all. It takes a
-  -- few seconds unless something is missing.
+  -- All of them start at the same time, so this is one wait for all. It takes
+  -- a few seconds unless something is missing.
   vim.wait(30000, function()
     return vim.iter(LANGUAGES):all(function(language)
       return #missing(language.servers, servers(language.buf)) == 0

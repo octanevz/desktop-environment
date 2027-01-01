@@ -50,9 +50,9 @@ prepare_package_sources() {
 # them applies would be chance at every start. docs/setup.md says what this
 # costs and how to undo it.
 #
-# Nothing is changed while the sandboxes work, or where there is no AppArmor, as
-# in a container. A subshell, whose trap brings back Ubuntu's profile unless the
-# sandboxes work at the end.
+# Nothing is changed while the sandboxes work, or where there is no AppArmor,
+# as in a container. A subshell, whose trap brings back Ubuntu's profile unless
+# the sandboxes work at the end.
 allow_sandboxes() (
     file=/etc/apparmor.d/bwrap
     old=/etc/apparmor.d/bwrap-userns-restrict

@@ -14,10 +14,10 @@ set -uo pipefail
 #   by the latest release of that system
 #
 # It works with stand-ins for the setup scripts, so it says nothing about their
-# single steps. Everything happens in throwaway containers, one for each release
-# and all at once, so it is safe on any machine with Docker. It takes about half
-# a minute and needs the network, which is why no commit hook runs it: run it after changes to common.sh or
-# run-setup.sh.
+# single steps. Everything happens in throwaway containers, one for each
+# release and all at once, so it is safe on any machine with Docker. It takes
+# about half a minute and needs the network, which is why no commit hook runs
+# it: run it after changes to common.sh or run-setup.sh.
 # =============================================================================
 
 # -----------------------------------------------------------------------------

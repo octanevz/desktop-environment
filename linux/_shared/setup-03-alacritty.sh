@@ -25,9 +25,9 @@ set -euo pipefail
 # no Linux binaries. Why a container: the ~1.5 GB Rust toolchain is only needed
 # to compile, so it lives in a Docker volume and never touches the host. Why
 # the image of the system rather than rust:latest: the binary links against
-# glibc, fontconfig and freetype, and a binary built against a newer glibc than the
-# host's will not start - building on the image that matches the target makes
-# that question moot.
+# glibc, fontconfig and freetype, and a binary built against a newer glibc than
+# the host's will not start - building on the image that matches the target
+# makes that question moot.
 # =============================================================================
 
 # -----------------------------------------------------------------------------

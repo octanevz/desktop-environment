@@ -414,10 +414,10 @@ attempt "Visual Studio Code" install_vscode
 # Install Orca ADE
 # -----------------------------------------------------------------------------
 # Installed from the .deb on its GitHub releases by common.sh's install_orca,
-# which update-all.sh calls as well. The package also sets up an apt source with
-# a key of its own, and the app updates itself (Check for Updates / Restart to
-# Update). Each of them installs the .deb with dpkg, so the version that
-# install_orca compares is the real one.
+# which update-all.sh calls as well. The package also sets up an apt source
+# with a key of its own, and the app updates itself (Check for Updates /
+# Restart to Update). Each of them installs the .deb with dpkg, so the version
+# that install_orca compares is the real one.
 #
 # Dependencies are left to apt (the .deb is installed by path, not with dpkg).
 # Verified against Ubuntu 26.04 and Debian 13: the package's libgtk-3-0 and
@@ -721,8 +721,9 @@ install_dotnet_sdk() {
 }
 attempt "the .NET SDK" install_dotnet_sdk
 
-# csharp-ls is the server the csharp-lsp Claude Code plugin expects. Global tools
-# land in ~/.dotnet/tools. The function is in common.sh, for update-all.sh too.
+# csharp-ls is the server the csharp-lsp Claude Code plugin expects. Global
+# tools land in ~/.dotnet/tools. The function is in common.sh, for
+# update-all.sh too.
 step "Install csharp-ls"
 attempt "csharp-ls" install_csharp_ls
 

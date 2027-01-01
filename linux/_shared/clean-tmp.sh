@@ -228,15 +228,17 @@ CONFIG
         list_tmp_files "$config"
         return
     fi
-    # Without the sizes: du reads the folders, which then count as used and stay.
+    # Without the sizes: du reads the folders, which then count as used and
+    # stay.
     sudo systemd-tmpfiles --clean - <<< "$config"
     log "Removed what was unused for $TMP_MAX_DAYS days."
 }
 
 # Orca downloads each update of itself, over 250 MB, and keeps the file. Not in
 # the configuration above: these files belong to the user, and root would take
-# characters such as [ ] in the path for a pattern. The age is the same, but for
-# a folder without the last access, because looking whether it is empty is one.
+# characters such as [ ] in the path for a pattern. The age is the same, but
+# for a folder without the last access, because looking whether it is empty is
+# one.
 ORCA_DOWNLOADS="${XDG_CACHE_HOME:-$HOME/.cache}/orca-updater/pending"
 clean_orca() {
     local age=() days="+$((TMP_MAX_DAYS - 1))"
@@ -304,9 +306,10 @@ clean_nvm() {
 # of Claude Code cannot write to one that is missing when Claude Code starts,
 # see setup-agents.sh.
 #
-# An installation that is running would end with an error. npm shows in the list
-# of processes with its command as it was typed, such as "npm i". The commands
-# that only start a program do not count, because that can run for days.
+# An installation that is running would end with an error. npm shows in the
+# list of processes with its command as it was typed, such as "npm i". The
+# commands that only start a program do not count, because that can run for
+# days.
 npm_in_use() {
     pgrep -u "$UID" -af '^npm ' |
         grep -vE '^[0-9]+ npm (exec|x|init|innit|create|run|run-script|rum|urn|start|stop|restart|test|tst|t)( |$)' > /dev/null
@@ -424,10 +427,10 @@ if command -v uv > /dev/null 2>&1; then
     attempt "the cache of uv - uv cache clean" clean_uv
 fi
 
-# Mason, the package manager of Neovim, installs its Python tools with pip, each
-# in an environment of its own. The machine has no other pip. Any of them knows
-# where the cache is and empties the whole of it, also under a pip that is
-# running. -I keeps it from loading a module from the working folder.
+# Mason, the package manager of Neovim, installs its Python tools with pip,
+# each in an environment of its own. The machine has no other pip. Any of them
+# knows where the cache is and empties the whole of it, also under a pip that
+# is running. -I keeps it from loading a module from the working folder.
 clean_pip() {
     log "pip..."
     if pgrep -u "$UID" -f '(^|/)pip[0-9.]*( |$)|-m pip( |$)' > /dev/null; then
