@@ -156,10 +156,12 @@ for name in "${SSH_UNREADABLE[@]}"; do
     left_out "$(quoted "$SSH_DIR/$name"), which you may not read. If it is a key, correct that and run this again"
 done
 if [ ${#SSH_KEYS[@]} -eq 0 ]; then
+    # setup-00-packages.sh creates it too, but not in an older setup.
+    [ -d "$SSH_DIR" ] || mkdir -m 700 "$SSH_DIR"
     echo "There is no private key in $SSH_DIR. Copy yours there, each with its .pub file" >&2
     echo "if you have it, for example with:" >&2
-    echo "  mkdir -m 700 -p ~/.ssh && cp -i <your keys> ~/.ssh/" >&2
-    failed "no private key found. Nothing was changed"
+    echo "  cp -i <your keys> ~/.ssh/" >&2
+    failed "no private key found"
 fi
 
 # ssh-keygen refuses every private key others can read, so this comes first.

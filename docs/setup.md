@@ -114,13 +114,9 @@ Skip what you don't use. The order matters only for the first and the last step.
 
 If you have no key yet, create one with `ssh-keygen -t ed25519`; Azure DevOps only takes RSA keys, from `ssh-keygen -t rsa -b 4096`. Add the content of the `.pub` file [to GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account), or [to Azure DevOps](https://learn.microsoft.com/en-us/azure/devops/repos/git/use-ssh-keys-to-authenticate).
 
-If you have keys, copy them into `~/.ssh`. Name them as you like, best with letters, digits, `-` and `_` only. A key and its `.pub` file belong together: `work` and `work.pub`. Not possible for a key are `config`, `known_hosts`, `authorized_keys`, names that end in `.pub`, and names with `"`, `\`, `$` or control characters. Create the folder first:
+If you have keys, copy them into `~/.ssh`. Name them as you like, best with letters, digits, `-` and `_` only. A key and its `.pub` file belong together: `work` and `work.pub`. Not possible for a key are `config`, `known_hosts`, `authorized_keys`, names that end in `.pub`, and names with `"`, `\`, `$` or control characters.
 
-```bash
-mkdir -m 700 -p ~/.ssh
-```
-
-Then drag the files from the host into it. If that does not work, use a shared folder of VMware:
+The folder is there already. It is hidden: in the file manager, open your home folder and press `Ctrl+H` to see it. Then drag the files from the host into it. If that does not work, use a shared folder of VMware:
 
 1. In VMware, open the settings of the virtual machine, **Options**, **Shared Folders**. Choose **Always enabled**, add the folder on the host that has the keys, give it the name `keys` and tick **Read-only**.
 2. In the virtual machine, mount it and copy your keys, here `work` and `work.pub`:
@@ -346,7 +342,7 @@ The comments at the top of each script describe in detail what it does and why. 
 
 | Script | What it does |
 |--------|--------------|
-| `setup-00-packages.sh` | System update, packages, on Ubuntu the AppArmor profile for the sandbox of Claude Code, locale, Zsh with its tools and aliases, fonts; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
+| `setup-00-packages.sh` | System update, packages, on Ubuntu the AppArmor profile for the sandbox of Claude Code, locale, Zsh with its tools and aliases, fonts, the folder `~/.ssh`; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
 | `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools |
 | `setup-02-docker-images.sh` | Asks once whether to pull the Docker images (about 3 GB), and shows the free space |
 | `setup-03-alacritty.sh` | Builds Alacritty in a container and installs it |

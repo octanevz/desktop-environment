@@ -18,6 +18,7 @@ set -euo pipefail
 #   UPDATE_FONTS=1 or 0 answers beforehand
 # - Shims fdfind as fd and batcat as bat in ~/.local/bin
 # - Downloads the tldr pages
+# - Creates ~/.ssh, for the keys you copy there
 # - Has the sandboxes of the agents work: on Ubuntu, this replaces its AppArmor
 #   profile for bubblewrap
 # - Installs the VMware guest tools for the desktop (open-vm-tools-desktop)
@@ -428,6 +429,14 @@ attempt "the bat command" link_shim bat batcat
 # prints an error until they are there. update-all.sh keeps them current.
 step "Download the tldr pages"
 attempt "the tldr pages - tldr --update" tldr --update
+
+# -----------------------------------------------------------------------------
+# Create the folder for the SSH keys
+# -----------------------------------------------------------------------------
+# So that the keys can be dragged into it, before setup-ssh.sh sets them up.
+# One that is there stays as it is.
+step "Create the folder for the SSH keys"
+attempt "the folder for the SSH keys" mkdir -m 700 -p "$SSH_DIR"
 
 # -----------------------------------------------------------------------------
 # Install the VMware guest tools or the hardware drivers
