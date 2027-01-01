@@ -287,7 +287,7 @@ The sandbox hides `~/.ssh` and `~/.azure` and blocks the SSH agent, so Git over 
 
 - **Whether Claude Code asks before that** depends on the permission mode. To be asked before every push, also with `--dangerously-skip-permissions`, add `"Bash(git push *)"` to `"ask"` under `"permissions"` in that file.
 - **Nothing limits these commands:** `az` can do all that your account can, and Git runs the hooks of the repository, such as those before a push. Claude Code can write to files that such hooks run.
-- **Only a command that starts with these words counts.** `cd <folder> && git push` and `git -C <folder> push` can still start in the sandbox and fail there with a message about a missing key or login. Your keys are fine then: tell Claude Code to run `git push` by itself, in the folder of the project.
+- **These commands have to stand alone.** Combined with a command that is not in the list, by `&&`, `;`, `||` or a pipe, they start in the sandbox and can fail there with a message about a missing key or login. Examples are `git commit … && git push`, `git push 2>&1 | tail -3` and `cd <folder> && git push`. The same happens with `git -C <folder> push`, because it does not start with `git push`. Your keys are fine then: tell Claude Code to run `git push` by itself, in the folder of the project.
 - **Another command that needs a login,** such as `git clone` or `git ls-remote` over SSH, can be added to the list, for example as `"git clone *"`.
 - **If you take one of the four out,** the next run of `setup-agents.sh` adds it again.
 
@@ -315,7 +315,7 @@ Docker does not work in the sandbox. So `setup-agents.sh` has Claude Code run `d
 
 The question is no complete protection: the rule only knows commands that are written as `docker …`, not `/usr/bin/docker` or a script that calls Docker. Those start in the sandbox and fail there. Claude Code can then try them again outside, and whether it asks before that depends on the permission mode.
 
-A call with `cd` in it, such as `cd <folder> && docker compose up -d`, asks as well, but still starts in the sandbox and fails there. `docker compose --project-directory <folder> up -d` runs outside at once.
+The command also has to stand alone. Combined with one that is not under `"excludedCommands"`, as in `docker ps | grep <name>` or `cd <folder> && docker compose up -d`, it asks as well, but still starts in the sandbox and fails there. `docker ps --filter name=<name>` and `docker compose --project-directory <folder> up -d` run outside at once.
 
 **Without the question:** in `~/.claude/settings.json`, take `"Bash(docker *)"` out of `"ask"` under `"permissions"` and put it into `"allow"` there. `setup-agents.sh` then leaves it that way. Claude Code has the rights of root after that, also when a malicious repository misleads it. A rule under `"allow"` alone changes nothing, not even for a single command such as `docker ps`, because `"ask"` goes first.
 
