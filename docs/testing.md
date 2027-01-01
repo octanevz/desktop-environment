@@ -2,7 +2,7 @@
 
 ## What was tested, and how
 
-With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with the same steps on both. A complete run in a real virtual machine is still open for both, see the next section.
+With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with the same steps on both. On Ubuntu, a complete run in a real virtual machine and the checks by hand are done as well. For Debian, they are still open, see the last section.
 
 | What | How |
 | --- | --- |
@@ -21,26 +21,31 @@ What a container has no access to was left out or replaced:
 
 ## Checks in a real virtual machine
 
-What a container cannot show, see "Testing" in [the project context](../context/project-context.md). Take a line out once it is confirmed; if something is different, correct the scripts or the guide first.
+What a container cannot show, see "Testing" in [the project context](../context/project-context.md). Take a line out once it is confirmed; if something is different, correct the scripts or the guide first. What is open for both systems is in both sections.
 
-After a complete run in a new virtual machine, `check-setup` says what does not work. Check by hand:
+After a complete run in a new virtual machine, `check-setup` says what does not work. The rest is checked by hand.
 
-- Only Debian: copy and paste between host and VM: [reported as broken](https://github.com/vmware/open-vm-tools/issues/792) with Wayland, seen with KDE.
-- Only Ubuntu: dragging a window to the edge: does Tiling Shell get it, as it does `Super` + arrow keys, or the Tiling Assistant of Ubuntu?
+### Ubuntu
+
+None open.
+
+### Debian
+
+- Copy and paste between host and VM: [reported as broken](https://github.com/vmware/open-vm-tools/issues/792) with Wayland, seen with KDE.
 - Agent conversations in herdr after a restart, for Codex once its hook is approved with `/hooks`.
-- Only Debian: programs started from the dock find `claude`, `codex`, `node` and `dotnet`, for example Claude Code and Codex in Orca. The login shell gives the session its `PATH`, from `~/.zprofile`.
-- Claude Code runs commands in its sandbox: in a new session after `setup-agents.sh`, `echo hello` works without an error and without a second attempt outside. On Ubuntu also after a restart, and `check-setup` says that the sandboxes work.
+- Programs started from the dock find `claude`, `codex`, `node` and `dotnet`, for example Claude Code and Codex in Orca. The login shell gives the session its `PATH`, from `~/.zprofile`.
+- Claude Code runs commands in its sandbox: in a new session after `setup-agents.sh`, `echo hello` works without an error and without a second attempt outside.
 - With SSH keys and after `az login`, `git fetch`, `git push` and `az account show` work in Claude Code at the first attempt, without a second one outside the sandbox.
 - Claude Code and Docker: in the manual mode, `docker ps` asks and then runs outside the sandbox.
-- Only Debian: in `auto` and with `--dangerously-skip-permissions`, `docker ps` and `docker compose --project-directory <folder> up -d` ask too; with `--permission-mode dontAsk`, `docker ps` is refused. With the rule moved from `ask` to `allow`, as in `docs/setup.md`, it runs without a question. What `cd <folder> && docker compose up -d` does has to fit that guide too.
+- In `auto` and with `--dangerously-skip-permissions`, `docker ps` and `docker compose --project-directory <folder> up -d` ask too; with `--permission-mode dontAsk`, `docker ps` is refused. With the rule moved from `ask` to `allow`, as in `docs/setup.md`, it runs without a question. What `cd <folder> && docker compose up -d` does has to fit that guide too.
 - After the login to GitHub in `setup-services.sh`, and before there are SSH keys: `gh config get git_protocol --host github.com` prints `https`, and `gh repo clone` works with a private repository.
-- SSH: dragging the keys from the host into `~/.ssh` works with Wayland. `setup-ssh.sh` tests both services with real keys, and after a restart, `git fetch` asks for no passphrase. Only Debian: after a login, `SSH_AUTH_SOCK` ends in `/keyring/ssh`.
+- SSH: dragging the keys from the host into `~/.ssh` works with Wayland. `setup-ssh.sh` tests both services with real keys, and after a restart, `git fetch` asks for no passphrase. After a login, `SSH_AUTH_SOCK` ends in `/keyring/ssh`.
 - Claude Code shows its status line: the model, the version and the context, after the first answer the weekly limit, and in a repository a second line with the branch.
-- Only Debian: Codex runs a command in its sandbox, for example with `codex exec "run ls"`.
+- Codex runs a command in its sandbox, for example with `codex exec "run ls"`.
 - After `az login`, `az repos pr create` creates a pull request in a clone from Azure DevOps whose branch has been pushed, without asking for the organization.
-- Only Debian: `check-setup` says that all six GNOME extensions run, and reports one that is switched off in Extension Manager.
-- Only Debian: `setup-01-devtools.sh` starts JetBrains Toolbox, whose desktop entry has to appear within 30 seconds.
-- Only Debian: a shared folder of VMware for the SSH keys: the steps in `docs/setup.md` are enough to copy them. Expected: `/mnt/hgfs` does not exist or is empty before the `mount` command, because the system does not mount shared folders by itself. If it does, that command is not needed.
+- `check-setup` says that all six GNOME extensions run, and reports one that is switched off in Extension Manager.
+- `setup-01-devtools.sh` starts JetBrains Toolbox, whose desktop entry has to appear within 30 seconds.
+- A shared folder of VMware for the SSH keys: the steps in `docs/setup.md` are enough to copy them. Expected: `/mnt/hgfs` does not exist or is empty before the `mount` command, because the system does not mount shared folders by itself. If it does, that command is not needed.
 - After the setup, `sh` with the files in `~/.local/state/dev-workstation/gnome-undo/`, from the newest to the oldest, brings back the look, the dock and the extensions from before.
-- Only Debian: the desktop looks and works like the one of Ubuntu, see [the list](tools.md#what-debian-gets-to-match-ubuntu). `Ctrl+Alt+T` opens Alacritty, the wallpaper shows, the dock is at the bottom, "Open in Terminal" in the file manager opens Alacritty, the top bar and its menus are readable with the theme Yaru, and the icon of JetBrains Toolbox is in the top bar.
-- Only Debian: after an update of the kernel, `update-all` says that the system needs a reboot, and no longer after it.
+- The desktop looks and works like the one of Ubuntu, see [the list](tools.md#what-debian-gets-to-match-ubuntu). `Ctrl+Alt+T` opens Alacritty, the wallpaper shows, the dock is at the bottom, "Open in Terminal" in the file manager opens Alacritty, the top bar and its menus are readable with the theme Yaru, and the icon of JetBrains Toolbox is in the top bar.
+- After an update of the kernel, `update-all` says that the system needs a reboot, and no longer after it.
