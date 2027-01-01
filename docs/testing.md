@@ -36,7 +36,7 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - [ ] With SSH keys, `git fetch` and `git push` work in Claude Code in the same way.
 - [x] Claude Code and Docker: in the manual mode, `docker ps` asks and then runs outside the sandbox.
 - [x] In `auto` and with `--dangerously-skip-permissions`, `docker ps` and `docker compose --project-directory <folder> up -d` ask too; with `--permission-mode dontAsk`, `docker ps` is refused. With the rule moved from `ask` to `allow`, as in `docs/setup.md`, it runs without a question. What `cd <folder> && docker compose up -d` does has to fit that guide too.
-- [x] After the login to GitHub in `setup-services.sh`, and before there are SSH keys: `gh config get git_protocol --host github.com` prints `https`, and `gh repo clone` works with a private repository.
+- [ ] After the login to GitHub in `setup-services.sh`, and before there are SSH keys: `gh config get git_protocol --host github.com` prints `https`, and `gh repo clone` works with a private repository. `git config --get-all credential.https://github.com.helper` names `gh` after pressing Enter at the question about Git, and prints nothing after `n` in a login without that setting.
 - [ ] SSH: dragging the keys from the host into `~/.ssh` works with Wayland. `setup-ssh.sh` tests both services with real keys, and after a restart, `git fetch` asks for no passphrase. After a login, `SSH_AUTH_SOCK` ends in `/gcr/ssh`.
 - [x] A shared folder of VMware for the SSH keys: the steps in `docs/setup.md` are enough to copy them. Expected: `/mnt/hgfs` does not exist or is empty before the `mount` command, because the system does not mount shared folders by itself. If it does, that command is not needed.
 - [x] Claude Code shows its status line: the model, the version and the context, after the first answer the weekly limit, and in a repository a second line with the branch.
@@ -45,6 +45,7 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - [x] `check-setup` says that both GNOME extensions run, and reports one that is switched off in Extension Manager.
 - [x] `setup-01-devtools.sh` starts JetBrains Toolbox, whose desktop entry has to appear within 30 seconds.
 - [x] After the setup, `sh` with the files in `~/.local/state/dev-workstation/gnome-undo/`, from the newest to the oldest, brings back the look, the dock and the extensions from before.
+- [ ] When there is a newer Docker, and a container is running, `update-sys` asks before the update. After `n`, `docker ps` still shows the container, and the packages are updated except for `docker-ce`. After `y`, Docker is updated.
 - [ ] After an update of the kernel, `update-all` says that the system needs a reboot, and no longer after it.
 
 ### Debian
@@ -57,7 +58,7 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - [ ] With SSH keys, `git fetch` and `git push` work in Claude Code in the same way.
 - [ ] Claude Code and Docker: in the manual mode, `docker ps` asks and then runs outside the sandbox.
 - [ ] In `auto` and with `--dangerously-skip-permissions`, `docker ps` and `docker compose --project-directory <folder> up -d` ask too; with `--permission-mode dontAsk`, `docker ps` is refused. With the rule moved from `ask` to `allow`, as in `docs/setup.md`, it runs without a question. What `cd <folder> && docker compose up -d` does has to fit that guide too.
-- [ ] After the login to GitHub in `setup-services.sh`, and before there are SSH keys: `gh config get git_protocol --host github.com` prints `https`, and `gh repo clone` works with a private repository.
+- [ ] After the login to GitHub in `setup-services.sh`, and before there are SSH keys: `gh config get git_protocol --host github.com` prints `https`, and `gh repo clone` works with a private repository. `git config --get-all credential.https://github.com.helper` names `gh` after pressing Enter at the question about Git, and prints nothing after `n` in a login without that setting.
 - [ ] SSH: dragging the keys from the host into `~/.ssh` works with Wayland. `setup-ssh.sh` tests both services with real keys, and after a restart, `git fetch` asks for no passphrase. After a login, `SSH_AUTH_SOCK` ends in `/keyring/ssh`.
 - [ ] A shared folder of VMware for the SSH keys: the steps in `docs/setup.md` are enough to copy them. Expected: `/mnt/hgfs` does not exist or is empty before the `mount` command, because the system does not mount shared folders by itself. If it does, that command is not needed.
 - [ ] Claude Code shows its status line: the model, the version and the context, after the first answer the weekly limit, and in a repository a second line with the branch.
@@ -67,4 +68,5 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - [ ] `setup-01-devtools.sh` starts JetBrains Toolbox, whose desktop entry has to appear within 30 seconds.
 - [ ] After the setup, `sh` with the files in `~/.local/state/dev-workstation/gnome-undo/`, from the newest to the oldest, brings back the look, the dock and the extensions from before.
 - [ ] The desktop looks and works like the one of Ubuntu, see [the list](tools.md#what-debian-gets-to-match-ubuntu). `Ctrl+Alt+T` opens Alacritty, the wallpaper shows, the dock is at the bottom, "Open in Terminal" in the file manager opens Alacritty, the top bar and its menus are readable with the theme Yaru, and the icon of JetBrains Toolbox is in the top bar.
+- [ ] When there is a newer Docker, and a container is running, `update-sys` asks before the update. After `n`, `docker ps` still shows the container, and the packages are updated except for `docker-ce`. After `y`, Docker is updated.
 - [ ] After an update of the kernel, `update-all` says that the system needs a reboot, and no longer after it.

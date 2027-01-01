@@ -109,7 +109,7 @@
 # prints. Read before anything below sets one of them.
 CHOICES=""
 for choice in PULL_DOCKER_IMAGES REMOVE_FIREFOX ALACRITTY_VERSION ALACRITTY_SRC \
-    UPDATE_NEOVIM UPDATE_ALACRITTY UPDATE_FONTS; do
+    UPDATE_NEOVIM UPDATE_ALACRITTY UPDATE_FONTS UPDATE_DOCKER; do
     if [ -n "${!choice:-}" ]; then
         printf -v CHOICES '%s%s=%q ' "$CHOICES" "$choice" "${!choice}"
     fi

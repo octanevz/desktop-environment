@@ -155,10 +155,12 @@ new_shell() {
         timeout 30 "$@" 2> /dev/null < /dev/null
 }
 
-# Prints one line for each thing that is there, and @ lines with values.
+# Prints one line for each thing that is there, and @ lines with values. The
+# aliases to look for are its arguments.
+ALIASES_WANTED=(l lf ld cls "${ALIAS_SCRIPTS[@]}")
 # shellcheck disable=SC2016 # expands in the Zsh
 ZSH_STATE="$(new_shell zsh -ic '
-    for name in l lf ld cls update-sys update-all clean-tmp check-setup; do
+    for name in "$@"; do
         if alias "$name" > /dev/null 2>&1; then echo "$name"; fi
     done
     for name in z nvm _direnv_hook; do
@@ -173,8 +175,8 @@ ZSH_STATE="$(new_shell zsh -ic '
     echo "@plugins $plugins"
     echo "@az $_comps[az]"
     echo "@search $(bindkey "^R")"
-    echo "@files $(bindkey "^T")"')"
-SHELL_WANTED="$(lines l lf ld cls "${ALIAS_SCRIPTS[@]}" z nvm _direnv_hook FZF_CTRL_T_COMMAND MANPAGER ATUIN_SESSION)"
+    echo "@files $(bindkey "^T")"' zsh "${ALIASES_WANTED[@]}")"
+SHELL_WANTED="$(lines "${ALIASES_WANTED[@]}" z nvm _direnv_hook FZF_CTRL_T_COMMAND MANPAGER ATUIN_SESSION)"
 
 # state NAME - the value of an @ line.
 state() {
@@ -201,7 +203,8 @@ for shell_name in zsh bash; do
     # shellcheck disable=SC2016 # expands in the login shell
     check_list "A login with ${shell_name^} finds the tools in your home directory" \
         "A login with ${shell_name^} does not find" "update-all" "$(lines "${LOGIN_WANTED[@]}")" \
-        "$(new_shell "$shell_name" -lc 'for name in nvim claude uv node dotnet; do command -v "$name" > /dev/null && echo "$name"; done')"
+        "$(new_shell "$shell_name" -lc 'for name in "$@"; do command -v "$name" > /dev/null && echo "$name"; done' \
+            "$shell_name" "${LOGIN_WANTED[@]}")"
 done
 
 SHELL_DIFFERENT=""
@@ -891,11 +894,11 @@ if [[ "$(gh auth status --help 2> /dev/null)" == *--no-refresh* ]]; then
 fi
 if timeout 30 "${GH_STATUS[@]}" > /dev/null 2>&1 < /dev/null; then
     ok "GitHub"
-    # What "gh auth setup-git" in setup-services.sh writes.
+    # Written by the login, unless the answer to its question about Git was no.
     if git_config --get-all credential.https://github.com.helper 2> /dev/null | grep -q 'gh auth git-credential'; then
         ok "Git uses the login to GitHub"
     else
-        problem "Git does not use the login to GitHub" "run: gh auth setup-git --hostname github.com"
+        note "Git does not use the login to GitHub. If it should, for HTTPS remotes, run: gh auth setup-git --hostname github.com"
     fi
 else
     note "GitHub: cannot be reached, or the login is missing or has expired. \"gh auth status\" says more, and renews the login if that is possible. Check the connection before you log in again with \"gh auth login\": gh also calls a login invalid when GitHub has a fault"

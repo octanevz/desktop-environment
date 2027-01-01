@@ -17,6 +17,7 @@ For Ubuntu 26.04 LTS and Debian 13 (Trixie), tested with Ubuntu 26.04.1 and Debi
 | `REMOVE_FIREFOX=1` | `setup-00-packages.sh` | Removes Firefox (kept by default). On Ubuntu, where it is a snap, **its data goes too:** bookmarks, passwords and history are deleted |
 | `PULL_DOCKER_IMAGES=1` or `0` | `setup-02-docker-images.sh`, `update-all.sh` | Pulls the Docker images or not, without asking |
 | `UPDATE_FONTS`, `UPDATE_NEOVIM`, `UPDATE_ALACRITTY`, each `1` or `0` | The scripts 00, 01 and 03, `update-all.sh` | Replaces an older version that is installed or not, without asking. The setup always installs what is missing; `update-all` only updates what is there |
+| `UPDATE_DOCKER=1` or `0` | `update-sys.sh`, `update-all.sh` | Updates Docker or not while containers are running, without asking, see [Updating](updating.md#the-commands) |
 | `GIT_USER_NAME`, `GIT_USER_EMAIL` | `setup-07-git.sh` | Sets the Git identity without asking |
 
 ### Choose what gets installed
@@ -93,7 +94,7 @@ cd ~/github/octanevz/dev-workstation/linux/_shared &&
   ./setup-07-git.sh && ./setup-services.sh
 ```
 
-GitHub also asks whether Git may use the login: press Enter, the selected answer is right.
+GitHub also asks whether Git may use the login. Press Enter for yes, which is selected: `git clone`, `git fetch` and `git push` then work with HTTPS addresses. If you only use SSH for Git, you can answer `n`. To allow it later, run `gh auth setup-git --hostname github.com`.
 
 To log in later, run `./setup-services.sh` again. It only asks about the services you are not logged in to.
 
@@ -351,7 +352,7 @@ The comments at the top of each script describe in detail what it does and why. 
 | `setup-06-configs.sh` | Deploys `config/`: Alacritty, herdr, lazygit, GNOME settings and the dock; makes Chrome the default browser |
 | `run-setup.sh` | Runs 02 to 06 one after the other and stops when one fails; hands `--force` on to them |
 | `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS |
-| `setup-services.sh` | Asks for GitHub and Azure whether to log in, and has Git use the login to GitHub; can be repeated at any time |
+| `setup-services.sh` | Asks for GitHub and Azure whether to log in; GitHub asks whether Git may use its login; can be repeated at any time |
 | `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, the sandbox of Claude Code with its rules for Docker, and its status line; can be repeated at any time |
 | `setup-ssh.sh` | Permissions, passphrases, configuration and test of the SSH keys in `~/.ssh`, and SSH for this clone; can be repeated at any time |
 | `check-setup.sh` | Checks whether everything works; changes no settings |

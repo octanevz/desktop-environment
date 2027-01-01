@@ -171,7 +171,8 @@ clone_starter() {
 # Enable the LazyVim extras
 # -----------------------------------------------------------------------------
 # lazyvim.json is the file :LazyExtras writes. The extras, and what they bring,
-# are in LAZYVIM_EXTRAS of lists.sh.
+# are in LAZYVIM_EXTRAS of lists.sh. When that is empty, printf still prints an
+# empty line. It is left out, or Neovim would report an error at every start.
 #
 # The "version" field is NOT optional. LazyVim compares it against its own
 # schema version and runs a migration when they differ, and the migration for
@@ -183,7 +184,7 @@ clone_starter() {
 enable_extras() {
     log "Enabling the LazyVim extras..."
     printf '%s\n' "${LAZYVIM_EXTRAS[@]/#/lazyvim.plugins.extras.}" |
-        jq -Rn '{extras: [inputs], version: 8}' > "$NVIM_STAGE/lazyvim.json"
+        jq -Rn '{extras: [inputs | select(length > 0)], version: 8}' > "$NVIM_STAGE/lazyvim.json"
 
     log "Installing languages.lua..."
     cp "$SETUP_DIR/config/nvim/languages.lua" "$NVIM_STAGE/lua/plugins/languages.lua"

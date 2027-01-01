@@ -11,6 +11,8 @@ The setup scripts register commands that keep the system up to date. Open a new 
 
 When something cannot be updated, both carry on with the rest. At the end they list every step: green is done, red has failed, and what was left out has no colour. Run the command again later, or use the one named behind the dash.
 
+An update of Docker ends all running containers, and most of them do not start again by themselves: a training run, a database, a dev container with an agent in it. So both commands ask before it when there is a newer Docker and containers are running, or when Docker does not answer. `update-all` does that after its first step has read the new package lists, so a little later than its other questions. After a no, or without a terminal, everything else is updated and Docker is listed as left out. Run the command again once the containers may end. `setup-00-packages.sh --force` and `setup-01-devtools.sh --force` update Docker too, **without asking**: stop your containers first.
+
 Start `update-all` in a terminal outside of herdr: inside, it leaves out herdr, which cannot be updated from there.
 
 Among the red ones are package sources that are missing or switched off, for example after an upgrade to a newer release. Without its source, a program stays at its version, and apt says nothing about it.
@@ -23,7 +25,7 @@ After moving or renaming the clone, start `./update-all.sh` once from its new fo
 
 The updates also work after an upgrade to a newer release of Ubuntu or Debian, which the setup does not know yet.
 
-To answer the questions beforehand, set `PULL_DOCKER_IMAGES`, `UPDATE_NEOVIM`, `UPDATE_ALACRITTY` or `UPDATE_FONTS` to `1` or `0`:
+To answer the questions beforehand, set `PULL_DOCKER_IMAGES`, `UPDATE_NEOVIM`, `UPDATE_ALACRITTY`, `UPDATE_FONTS` or `UPDATE_DOCKER` to `1` or `0`. The last one also works for `update-sys`:
 
 ```bash
 PULL_DOCKER_IMAGES=0 UPDATE_NEOVIM=1 update-all

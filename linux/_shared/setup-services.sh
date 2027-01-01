@@ -4,7 +4,7 @@ set -euo pipefail
 # =============================================================================
 # This script asks for each of these services whether to log in, unless you
 # already are:
-# - GitHub, with its CLI as the credential helper for HTTPS remotes
+# - GitHub, where you also choose whether Git may use the login
 # - Azure
 #
 # Every login is optional and opens the browser. One that fails does not keep
@@ -57,36 +57,30 @@ offer_login() {
 # -----------------------------------------------------------------------------
 # GitHub
 # -----------------------------------------------------------------------------
-# The credential helper is what makes an HTTPS remote work without a password
-# prompt or a personal access token in a file. It is only registered when gh is
-# logged in: otherwise it would fail on every push.
-#
 # Every call names the host: a bare "gh auth status" reports on every account
 # gh knows, so an unrelated expired login elsewhere would be taken for
 # github.com being unauthenticated. --active leaves out a second account there,
 # which may have expired.
 #
 # The login names the choices the wizard would otherwise ask about, except for
-# one that has no option: whether Git may use the login. --git-protocol https,
-# because "gh repo clone" goes by it, and there is no SSH key yet, or never.
-# Who has one can switch gh to SSH later, see docs/setup.md.
+# one that has no option: whether Git may use the login. After a yes, gh
+# registers itself as the credential helper of Git, so that an HTTPS remote
+# works without a password prompt or a personal access token in a file. After a
+# no, nothing here may do that: who uses SSH has a reason to refuse it, and
+# Visual Studio Code offers the login of Git inside dev containers too.
+#
+# --git-protocol https, because "gh repo clone" goes by it, and there is no SSH
+# key yet, or never. Who has one can switch gh to SSH later, see docs/setup.md.
 github_logged_in() {
     gh auth status --active --hostname github.com > /dev/null 2>&1
 }
 github_login() {
-    log "Press Enter when it asks about Git and your credentials: the answer"
-    log "that is selected, to let Git use the login, is right."
+    log "When it asks about Git and your credentials, press Enter to let Git use"
+    log "the login for HTTPS remotes. With n, Git does not get it."
     gh auth login --hostname github.com --git-protocol https --web
 }
-github() {
-    offer_login GitHub github_logged_in github_login
-    if [ "$LOGGED_IN" = "1" ]; then
-        gh auth setup-git --hostname github.com
-        log "HTTPS remotes on github.com authenticate through gh."
-    fi
-}
 step "Log in to GitHub (optional)"
-attempt "the login to GitHub" github
+attempt "the login to GitHub" offer_login GitHub github_logged_in github_login
 
 # -----------------------------------------------------------------------------
 # Azure

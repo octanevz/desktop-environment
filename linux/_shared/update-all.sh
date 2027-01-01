@@ -6,7 +6,8 @@ set -euo pipefail
 # - Asks whether to update the Docker images as well, and Neovim, Alacritty and
 #   the Nerd Fonts when there is a newer version
 # - Brings the settings of the shells up to date with config/shell
-# - Runs update-sys.sh (apt packages and snaps)
+# - Runs update-sys.sh (apt packages and snaps), which asks before an update of
+#   Docker ends running containers
 # - Renews the helper that keeps the logins of Docker in the keyring
 # - Updates the tldr pages
 # - Updates to the latest .NET SDK, and the SDKs of older major versions that
@@ -39,8 +40,8 @@ set -euo pipefail
 #   not keep the others from running
 #
 # Each question can be answered beforehand, with 1 or 0 in PULL_DOCKER_IMAGES,
-# UPDATE_NEOVIM, UPDATE_ALACRITTY and UPDATE_FONTS. With no terminal to ask on
-# and the variable unset, the answer is no.
+# UPDATE_NEOVIM, UPDATE_ALACRITTY, UPDATE_FONTS and UPDATE_DOCKER. With no
+# terminal to ask on and the variable unset, the answer is no.
 #
 # JetBrains Toolbox and the GNOME extensions update themselves.
 #
@@ -63,7 +64,9 @@ export NVIM_APPNAME=nvim
 # Ask what to update
 # -----------------------------------------------------------------------------
 # Asked before anything else, the sudo password included, so that the rest
-# runs unattended.
+# runs unattended. Only the question about Docker comes later, in
+# update-sys.sh: whether there is a newer one is in the new package lists, and
+# those need the password.
 #
 # Neovim, Alacritty and the fonts are not updated unasked: a new Neovim can
 # break plugins, Alacritty is built for some minutes, and the fonts are over
