@@ -1150,7 +1150,7 @@ const data = [
       { title: 'PostgreSQL 18', label: 'ready to paste', rows: [
         ['Start with a persistent volume', '', '$ docker run -d --name db \\\n    -p 127.0.0.1:5432:5432 \\\n    -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=app \\\n    -v pgdata:/var/lib/postgresql \\\n    postgres:18-trixie\n# up to version 17 the path was /var/lib/postgresql/data'],
         ['Connect', '`psql -h localhost -U postgres app`', '# app is the database. pgcli takes the same options and completes tables and columns'],
-        ['Dump / restore', '', '$ docker exec db pg_dump -U postgres app > app.sql\n$ docker exec -i db psql -U postgres app < app.sql'],
+        ['Dump / restore', '', '$ docker exec db pg_dump -U postgres -Fc app > app.dump\n$ docker exec -i db pg_restore -U postgres -d app \\\n    --clean --if-exists -1 < app.dump\n# puts the tables of the dump back, all or nothing'],
       ]},
       { title: 'Clean up', label: 'disk space', rows: [
         ['What uses the space', '`docker system df`'],

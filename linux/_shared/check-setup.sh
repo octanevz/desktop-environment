@@ -14,7 +14,7 @@ set -uo pipefail
 # - Checks the plugins and tools of Neovim
 # - Checks the Git settings and the SSH keys
 # - Checks the agents, their plugins, skills and integrations, and whether
-#   their sandboxes can start
+#   their sandboxes work
 # - Compares the configuration files and GNOME settings with config/
 # - Shows which logins are missing
 # - Lists the problems, each with the script that solves it, and then exits
@@ -382,7 +382,6 @@ for name in $(printf '%s\n' "${NERD_FONTS[@]}" | cut -d'|' -f2) "${SYSTEM_FONTS[
     case "$(font_state "$name")" in
         complete) ok "The font $name is installed" ;;
         missing) problem "The font $name is missing" "setup-00-packages.sh --force" ;;
-        unknown) note "The font $name is there, but an earlier version of the setup did not note its files. setup-00-packages.sh --force installs it again" ;;
         *) problem "The font $name is not completely installed" "setup-00-packages.sh --force" ;;
     esac
 done
@@ -505,20 +504,15 @@ else
     esac
     # config/nvim/mason-sync.lua writes down what the configuration asks for.
     MASON_BROKEN="$(find "$NVIM_DATA/mason/bin" -xtype l -printf ' %f' 2> /dev/null)"
-    if [ ! -s "$NVIM_DATA/mason/wanted-tools" ]; then
+    if [ ! -s "$NVIM_DATA/mason/wanted-tools" ] || [ ! -s "$NVIM_DATA/mason/wanted-links" ]; then
         problem "The language servers and tools of Neovim were never completely installed" "update-all"
     elif [ -n "$MASON_BROKEN" ]; then
         problem "Broken language servers or tools of Neovim:$MASON_BROKEN" "update-all"
     else
         check_list "The language servers and tools are there" "Missing language servers or tools of Neovim" "update-all" \
             "$(cat "$NVIM_DATA/mason/wanted-tools")" "$(ls "$NVIM_DATA/mason/packages" 2> /dev/null)"
-        # An older mason-sync.lua did not write this list.
-        if [ -s "$NVIM_DATA/mason/wanted-links" ]; then
-            check_list "Their commands are there" "Missing commands of language servers or tools of Neovim" "update-all" \
-                "$(cat "$NVIM_DATA/mason/wanted-links")" "$(ls "$NVIM_DATA/mason/bin" 2> /dev/null)"
-        else
-            note "Whether the language servers and tools of Neovim have their commands can only be checked after the next update-all"
-        fi
+        check_list "Their commands are there" "Missing commands of language servers or tools of Neovim" "update-all" \
+            "$(cat "$NVIM_DATA/mason/wanted-links")" "$(ls "$NVIM_DATA/mason/bin" 2> /dev/null)"
     fi
 fi
 
@@ -581,12 +575,11 @@ fi
 # -----------------------------------------------------------------------------
 step "Agents"
 check_tools "setup-01-devtools.sh --force" claude codex
-# Earlier versions of the scripts installed Codex with npm. Where that one is
-# still there, it comes first on PATH.
+# One that was installed with npm comes first on PATH.
 CODEX_STARTS="$(command -v codex)"
 if [ -n "$CODEX_STARTS" ] && [ "$CODEX_STARTS" != "$HOME/.local/bin/codex" ]; then
     problem "codex starts $CODEX_STARTS, not $HOME/.local/bin/codex" \
-        "update-all, which removes the one of npm from the default Node.js version; remove any other by hand"
+        "remove the other one by hand: $CODEX_STARTS"
 fi
 check_optional "setup-01-devtools.sh --force" opencode-ai opencode "${NPM_PACKAGES[@]}"
 # Not started: Orca is an application with a window.
@@ -614,20 +607,28 @@ check_list "The herdr integrations are installed" "Missing herdr integrations" "
     "$(herdr_agents)" \
     "$(timeout 30 herdr integration status 2> /dev/null < /dev/null | awk -F: '!/: not installed/ { print $1 }')"
 check_present "setup-00-packages.sh --force" socat
-check "The sandboxes can start" "The sandboxes cannot start" "setup-agents.sh says more" \
-    bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net true
+check "The sandboxes work" "The sandboxes do not work" "$SANDBOX_ADVICE" "${SANDBOX_PROBE[@]}"
 CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
 if [ "$(jq -r '.sandbox.enabled' "$CLAUDE_SETTINGS" 2> /dev/null)" = "true" ]; then
     ok "The sandbox of Claude Code is on"
     # The sandbox cannot write to one that is missing when Claude Code starts.
     SANDBOX_MISSING=""
     while IFS= read -r dir; do
-        [ -d "${dir/#\~/$HOME}" ] || SANDBOX_MISSING+=" $dir"
-    done < <(jq -r '.sandbox.filesystem.allowWrite[]' "$SETUP_DIR/config/claude/settings.json")
+        [ -d "$dir" ] || SANDBOX_MISSING+=" $dir"
+    done < <(sandbox_folders)
     if [ -z "$SANDBOX_MISSING" ]; then
         ok "The folders for the caches in the sandbox are there"
     else
         problem "Folders that the sandbox of Claude Code needs are missing:$SANDBOX_MISSING" "setup-agents.sh"
+    fi
+    # Docker has its own check below.
+    EXCEPTIONS_MISSING="$(jq -r --slurpfile yours "$CLAUDE_SETTINGS" \
+        '.sandbox.excludedCommands - ["docker *"] - [$yours[0].sandbox.excludedCommands[]?] | join(", ")' \
+        "$SETUP_DIR/config/claude/settings.json")"
+    if [ -z "$EXCEPTIONS_MISSING" ]; then
+        ok "Claude Code runs Git and the Azure CLI where they have their logins"
+    else
+        note "Claude Code runs these in its sandbox first, where they have no login: $EXCEPTIONS_MISSING. setup-agents.sh changes that"
     fi
 else
     note "The sandbox of Claude Code is off; setup-agents.sh turns it on unless the settings say no"

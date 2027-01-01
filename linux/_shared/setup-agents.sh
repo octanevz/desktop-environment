@@ -54,14 +54,14 @@ fi
 need_from setup-00-packages bwrap jq socat
 need_from setup-01-devtools claude codex herdr npx orca-ide
 
-# Without a working bubblewrap, Claude Code runs the commands without a sandbox
-# and only says so in /status. sandbox.failIfUnavailable would make it refuse
-# to start; it is not set, because then it could not help to repair that
+# When the sandbox does not work, Claude Code runs the commands without it, or
+# every one of them fails in it first. sandbox.failIfUnavailable would make it
+# refuse to start; it is not set, because then it could not help to repair that
 # either. SANDBOX_ADVICE is in distro.sh of the release.
-if ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net true; then
+if ! "${SANDBOX_PROBE[@]}"; then
     failed "the sandboxes - $SANDBOX_ADVICE"
 fi
-log "The sandboxes of Claude Code and Codex can start."
+log "The sandboxes of Claude Code and Codex work here."
 
 # -----------------------------------------------------------------------------
 # Install Claude Code Plugins (official marketplace)
@@ -122,25 +122,9 @@ attempt "the skill find-skills" install_find_skills
 # The Orca skills come from Orca itself. It carries the versions that match the
 # app and only updates copies it recognizes as its own; the skills CLI would
 # fetch the newest ones from GitHub, which Orca then leaves alone.
-#
-# Earlier versions of this script did use the skills CLI. What it recorded as
-# Orca's is removed first, or its next "skills update" would overwrite the
-# copies from Orca. computer-use is the former name of orca-computer-use.
 install_orca_skills() {
-    local skill source
-    need orca-ide jq
-    need_node
-    SKILL_LOCK="$HOME/.agents/.skill-lock.json"
-    for skill in computer-use "${ORCA_SKILLS[@]}"; do
-        source=""
-        if [ -f "$SKILL_LOCK" ]; then
-            source="$(jq -r --arg skill "$skill" '.skills[$skill].source // empty' "$SKILL_LOCK")"
-        fi
-        if [ "$source" = "stablyai/orca" ]; then
-            log "Removing the $skill skill the skills CLI installed..."
-            npx -y skills remove -g -y -s "$skill"
-        fi
-    done
+    local skill
+    need orca-ide
 
     # --force also replaces a copy that differs from Orca's. Orca keeps the old
     # one in ~/.agents/.orca-skill-backups.
@@ -216,11 +200,18 @@ attempt "the status line of Claude Code" install_status_line
 # can mount the whole disk. "ask" goes before "allow", so the rule is not added
 # for somebody whose own settings allow all of Docker: it would undo that.
 #
+# Git over SSH and the Azure CLI have no login in the sandbox, which hides their
+# files and blocks the SSH agent. So "git fetch", "git pull", "git push" and
+# "az" run outside at once as well, without a rule of their own: whether Claude
+# asks before them is up to the permission mode.
+#
 # Only what is missing is added to the settings: a value that is there wins, so
-# "enabled": false stays, a status line of your own too, and the two lists are
-# joined with those that are there. /sandbox in Claude Code changes the sandbox for one project.
+# "enabled": false stays, a status line of your own too, and the lists are
+# joined with those that are there. /sandbox in Claude Code changes the sandbox
+# for one project.
 add_claude_settings() {
     step "Turn on the sandbox and the status line of Claude Code"
+    local folders folder
     need jq
     CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
     # jq reads the file itself. As an argument, the settings could be seen in
@@ -241,7 +232,8 @@ add_claude_settings() {
                 then .[0] | del(.permissions) else .[0] end) as $ours
             | $ours * $theirs
             | join_list(.permissions.ask; $ours; $theirs)
-            | join_list(.sandbox.excludedCommands; $ours; $theirs)' \
+            | join_list(.sandbox.excludedCommands; $ours; $theirs)
+            | join_list(.sandbox.filesystem.allowWrite; $ours; $theirs)' \
         "$SETUP_DIR/config/claude/settings.json" "$TMP_DIR/claude-old.json" 2> /dev/null)"; then
         failed "the settings of Claude Code - $CLAUDE_SETTINGS is not valid JSON; correct it"
     elif [ "$(jq -S . <<< "$CLAUDE_MERGED")" = "$(jq -S . "$TMP_DIR/claude-old.json")" ]; then
@@ -253,12 +245,15 @@ add_claude_settings() {
             log "Backed up $CLAUDE_SETTINGS -> $CLAUDE_BACKUP"
         fi
         replace_file "$CLAUDE_SETTINGS" <<< "$CLAUDE_MERGED"
-        log "Added what was missing of the sandbox, the rules for Docker and the status line to $CLAUDE_SETTINGS."
+        log "Added what was missing of the sandbox, its exceptions, the rule for Docker and the status line to $CLAUDE_SETTINGS."
     fi
 
     # A folder that does not exist when Claude Code starts cannot be written
     # to.
-    mkdir -p "$HOME/.cache/uv" "$HOME/.npm/_cacache" "$HOME/.nuget/packages"
+    folders="$(sandbox_folders)"
+    while IFS= read -r folder; do
+        mkdir -p "$folder"
+    done <<< "$folders"
 }
 attempt "the settings of Claude Code" add_claude_settings
 

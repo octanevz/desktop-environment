@@ -11,8 +11,7 @@ set -euo pipefail
 # - Updates the tldr pages
 # - Updates to the latest .NET SDK, and the SDKs of older major versions that
 #   are there and still supported, and prunes what they replace
-# - Updates Codex, and removes the one from npm of earlier versions of the
-#   scripts
+# - Updates Codex
 # - Updates nvm and Node.js, carrying the global packages over to the new
 #   version
 # - Updates the global npm packages
@@ -270,11 +269,8 @@ completion_step dotnet
 # -----------------------------------------------------------------------------
 # Update Codex
 # -----------------------------------------------------------------------------
-# With the installer setup-01-devtools.sh uses. A machine where Codex still
-# comes from npm changes over here. Before the step for Node.js, see
-# drop_npm_codex in common.sh.
+# With the installer setup-01-devtools.sh uses.
 run_step "Codex" "" install_codex
-drop_npm_codex
 completion_step codex
 
 # -----------------------------------------------------------------------------
@@ -297,7 +293,6 @@ run_step "nvm and Node.js" "" update_node
 
 # The step may have moved the default, which the npm and npx calls below use.
 load_node || failed "the default Node.js version - $(setup_command setup-01-devtools --force)"
-drop_npm_codex last
 
 # -----------------------------------------------------------------------------
 # Update the global npm packages
@@ -596,7 +591,7 @@ fi
 for entry in "${NERD_FONTS[@]}"; do
     IFS='|' read -r _ name _ <<< "$entry"
     case "$(font_state "$name")" in
-        complete | unknown) ;;
+        complete) ;;
         *)
             if [ "$UPDATE_FONTS" != "1" ] || ! font_outdated "$name"; then
                 left_out "the font $name, which is not completely installed - $(setup_command setup-00-packages --force)"

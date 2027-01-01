@@ -265,6 +265,31 @@ Two limits you should know:
 - **If the sandbox cannot start, Claude Code runs the commands without it.** `/status` and `check-setup` tell you. If you would rather have Claude Code refuse to start then, set `"failIfUnavailable": true` under `"sandbox"` in `~/.claude/settings.json`.
 - **Some permission modes do not ask before using the network.** With `bypassPermissions`, a command connects to any address. In `auto` mode, a classifier decides instead of you.
 
+### Git and the Azure CLI
+
+The sandbox hides `~/.ssh` and `~/.azure` and blocks the SSH agent, so Git over SSH and `az` have no login in it. That is why `setup-agents.sh` has Claude Code run `git fetch`, `git pull`, `git push` and `az` outside of it, where they work as in your terminal. They are under `"excludedCommands"` in `~/.claude/settings.json`.
+
+- **Whether Claude Code asks before that** depends on the permission mode. To be asked before every push, also with `--dangerously-skip-permissions`, add `"Bash(git push *)"` to `"ask"` under `"permissions"` in that file.
+- **Nothing limits these commands:** `az` can do all that your account can, and Git runs the hooks of the repository, such as those before a push. Claude Code can write to files that such hooks run.
+- **Only a command that starts with these words counts.** `cd <folder> && git push` and `git -C <folder> push` can still start in the sandbox and fail there with a message about a missing key or login. Your keys are fine then: tell Claude Code to run `git push` by itself, in the folder of the project.
+- **Another command that needs a login,** such as `git clone` or `git ls-remote` over SSH, can be added to the list, for example as `"git clone *"`.
+- **If you take one of the four out,** the next run of `setup-agents.sh` adds it again.
+
+### The AppArmor profile on Ubuntu
+
+With Ubuntu's own AppArmor profile for `bwrap`, the program that makes the sandbox, every command of Claude Code fails in it with `apply-seccomp: … Permission denied`. So on Ubuntu, `setup-00-packages.sh` tests whether the sandbox works. If not, it puts [the profile from the documentation of Claude Code](https://code.claude.com/docs/en/sandbox-troubleshooting) into `/etc/apparmor.d/bwrap` and turns off Ubuntu's, `bwrap-userns-restrict`, with a link in `/etc/apparmor.d/disable/`. When that does not help, it puts Ubuntu's back. Debian needs none of this.
+
+**What it costs:** Ubuntu wants to keep programs from getting a user namespace with full rights, because mistakes in the kernel can be easier to exploit from there. With the new profile, every program can get one through `bwrap`, as on Debian, which has no such restriction.
+
+**To undo it,** which leaves Claude Code without a working sandbox:
+
+```bash
+sudo rm /etc/apparmor.d/bwrap /etc/apparmor.d/disable/bwrap-userns-restrict
+sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+```
+
+`setup-00-packages.sh --force` makes the change again. If you have a profile of your own in `/etc/apparmor.d/bwrap`, it changes nothing and says so.
+
 ### Claude Code and Docker
 
 Docker does not work in the sandbox. So `setup-agents.sh` has Claude Code run `docker` commands outside of it, and **ask you each time**. This also holds in `auto` mode and with `--dangerously-skip-permissions`. In the mode `dontAsk`, which never asks, Claude Code refuses these commands instead.
@@ -310,7 +335,7 @@ The comments at the top of each script describe in detail what it does and why. 
 
 | Script | What it does |
 |--------|--------------|
-| `setup-00-packages.sh` | System update, packages, locale, Zsh with its tools and aliases, fonts; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
+| `setup-00-packages.sh` | System update, packages, on Ubuntu the AppArmor profile for the sandbox of Claude Code, locale, Zsh with its tools and aliases, fonts; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
 | `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools |
 | `setup-02-docker-images.sh` | Asks once whether to pull the Docker images (about 3 GB), and shows the free space |
 | `setup-03-alacritty.sh` | Builds Alacritty in a container and installs it |
@@ -323,5 +348,5 @@ The comments at the top of each script describe in detail what it does and why. 
 | `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, the sandbox of Claude Code with its rules for Docker, and its status line; can be repeated at any time |
 | `setup-ssh.sh` | Permissions, passphrases, configuration and test of the SSH keys in `~/.ssh`, and SSH for this clone; can be repeated at any time |
 | `check-setup.sh` | Checks whether everything works; changes no settings |
-| `test-languages.sh` | Opens an example file for each language in Neovim, and says which language server, parser or formatter is missing. Started by hand, for example after an update of the plugins |
+| `test-languages.sh` | Opens an example file for each language in Neovim, and says which language server, parser or formatter is missing. Started by hand, for example after an update of the plugins. What belongs to an extra you have left out counts as missing too, and that is no fault |
 | `update-sys.sh`, `update-all.sh`, `clean-tmp.sh` | See [Updating](updating.md) |

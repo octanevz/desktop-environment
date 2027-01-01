@@ -19,8 +19,7 @@ set -euo pipefail
 # - Installs GitHub CLI
 # - Installs Azure CLI and its extensions
 # - Installs sqlcmd, the SQL Server command line client
-# - Installs Codex, and removes the one from npm of earlier versions of this
-#   script
+# - Installs Codex
 # - Installs Node.js using nvm, which new shells load only when it is used
 # - Installs npm packages (OpenCode, markdown-tree-parser, Prettier,
 #   markdownlint-cli2, the Pyright and TypeScript language servers, the Dev
@@ -288,15 +287,6 @@ attempt "Neovim" install_neovim_step
 # refreshes it.
 install_tree_sitter() {
     step "Install the tree-sitter CLI"
-    # Installed by an earlier version of setup-00-packages.sh. Tested on the
-    # install status, since a bare dpkg-query -W also answers for a package
-    # that was removed but not purged.
-    if dpkg-query -W -f='${Status}' tree-sitter-cli 2> /dev/null | grep -q '^install ok installed'; then
-        log "  Removing the archive tree-sitter-cli in favour of the upstream one..."
-        sudo apt remove -y tree-sitter-cli
-        sudo apt autoremove -y
-    fi
-
     install_github_tool tree-sitter
 
     write_completion tree-sitter
@@ -347,24 +337,13 @@ attempt "ast-grep" install_tool ast-grep
 # name, and the one in the archive is kislyuk's Python wrapper around jq, whose
 # expression syntax is jq's. This installs mikefarah's Go implementation - the
 # one nearly all documentation and answers online assume - whose syntax is its
-# own. Mixing them up costs an afternoon, so the archive package is removed
-# below if it is there.
+# own. Mixing them up costs an afternoon.
 #
 # From its GitHub releases like lazygit, lazydocker and dive above; the asset
 # is a bare binary rather than a tarball, so there is nothing to unpack.
 # update-all.sh refreshes it.
 install_yq() {
     step "Install yq"
-    # The archive package owns /usr/bin/yq. /usr/local/bin comes first on PATH,
-    # so the one installed here would win either way, but leaving both would
-    # mean a script or a root shell with a different PATH silently getting the
-    # other tool.
-    if dpkg-query -W -f='${Status}' yq 2> /dev/null | grep -q '^install ok installed'; then
-        log "  Removing the archive yq (the Python one) in favour of the Go one..."
-        sudo apt remove -y yq
-        sudo apt autoremove -y
-    fi
-
     install_github_tool yq
 
     write_completion yq
@@ -586,7 +565,6 @@ attempt "sqlcmd" install_tool sqlcmd
 # -----------------------------------------------------------------------------
 # With the installer of OpenAI, which puts a link into ~/.local/bin. So Codex
 # does not need Node.js and starts whatever version a terminal has selected.
-# Before the step for Node.js, see drop_npm_codex in common.sh.
 install_codex_step() {
     step "Install Codex"
     install_codex
@@ -594,7 +572,6 @@ install_codex_step() {
     write_completion codex
 }
 attempt "Codex" install_codex_step
-drop_npm_codex
 
 # -----------------------------------------------------------------------------
 # Install Node.js using nvm
@@ -624,7 +601,6 @@ attempt "Node.js" install_nodejs
 
 # The part above ran in a subshell, so its PATH is gone.
 set_user_path
-drop_npm_codex last
 
 # -----------------------------------------------------------------------------
 # Install npm packages
@@ -737,17 +713,6 @@ done
 # from setup-00-packages.sh.
 install_dotnet_sdk() {
     step "Install the .NET SDK"
-    # An archive SDK from an earlier version of this script is removed: it is
-    # redundant next to the user-local one, and would shadow it in every shell
-    # whose .zshrc still appends ~/.dotnet to PATH. Tested on the install
-    # status, as the yq check above is: a bare dpkg-query -W also answers for a
-    # package that was removed but not purged.
-    if dpkg-query -W -f='${Status}' dotnet-sdk-10.0 2> /dev/null | grep -q '^install ok installed'; then
-        log "Removing the archive .NET SDK in favour of the one from Microsoft..."
-        sudo apt remove -y dotnet-sdk-10.0
-        sudo apt autoremove -y
-    fi
-
     install_dotnet
 
     dotnet --list-sdks

@@ -17,11 +17,7 @@ Only one update, setup or `clean-tmp` runs at a time; a second one says so and e
 
 JetBrains Toolbox and the GNOME extensions update themselves. The JetBrains IDEs are updated by hand in Toolbox. At the end, `update-all` also says whether the system needs a reboot and whether there is a new LTS version of Node.js. For that one, raise `NODE_MAJOR` in `lists.sh` and run it again.
 
-After moving or renaming the clone, start `./update-all.sh` once from its new folder. It corrects the aliases; open a new terminal afterwards. The same is needed once when your setup is from before the scripts moved to `linux/_shared`:
-
-```bash
-cd ~/github/octanevz/dev-workstation/linux/_shared && ./update-all.sh
-```
+After moving or renaming the clone, start `./update-all.sh` once from its new folder. It corrects the aliases; open a new terminal afterwards.
 
 The updates also work after an upgrade to a newer release of Ubuntu or Debian, which the setup does not know yet.
 
@@ -33,7 +29,7 @@ PULL_DOCKER_IMAGES=0 UPDATE_NEOVIM=1 update-all
 
 ### When a Neovim plugin breaks
 
-`./test-languages.sh`, in the folder of the scripts, opens an example file for each language and says which language server, parser or formatter is missing. The plugins themselves can be put back to earlier versions.
+`./test-languages.sh`, in the folder of the scripts, opens an example file for each language and says which language server, parser or formatter is missing. Where you have left out the extra of a language or a formatter, its examples show something as missing, and that is no fault. The plugins themselves can be put back to earlier versions.
 
 Before each update that changes something, `update-all` saves the versions of all plugins. The last five of these files are kept, with date and time in the name. A file holds the versions from **before** the update at that time.
 
@@ -128,8 +124,6 @@ diff ~/.claude/statusline-command.sh config/claude/statusline-command.sh
 
 `check-setup` prints the command that takes over the one of the repository. For a status line of your own, name another script under `"statusLine"` in `~/.claude/settings.json`; the scripts leave that alone.
 
-**If the setup is from before Bash was dropped:** `update-all` removes the settings for the interactive Bash, which now only runs scripts. The line in `~/.bashrc` does nothing any more and can stay. `sudo apt remove ble.sh` removes the package that is no longer needed.
-
 ### Freeing disk space
 
 `clean-tmp` removes what is only temporary:
@@ -142,7 +136,7 @@ diff ~/.claude/statusline-command.sh config/claude/statusline-command.sh
 - the Rust toolchain and build files Alacritty was built with
 - the Docker build cache, if you say yes at the start; the next image builds take longer afterwards
 
-It does not start while a setup or update is running. When something cannot be removed, it carries on and shows it in red at the end; a cache that is in use is left out. It also lists old Node.js versions, the backups the setup scripts made and the skills Orca has replaced, with their sizes, and a `target` folder in the source code of Alacritty, where earlier versions of the setup built it. It does not delete these.
+It does not start while a setup or update is running. When something cannot be removed, it carries on and shows it in red at the end; a cache that is in use is left out. It also lists old Node.js versions, the backups the setup scripts made and the skills Orca has replaced, with their sizes. It does not delete these.
 
 Docker images, containers, your other volumes, the trash and your project files are not touched. Your own files in `/tmp` and `/var/tmp` are not downloaded again, so keep nothing there that you still need.
 

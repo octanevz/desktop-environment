@@ -49,6 +49,8 @@
 # - gnome_ssh_agent: whether the SSH agent of GNOME is the active one
 # - kernel_limit: reads a setting of the kernel
 # - reboot_needed: whether an update asks for a reboot
+# - SANDBOX_PROBE and sandbox_folders: whether the sandboxes of the agents can
+#   start, and the folders that of Claude Code may write to
 # - git_config, git_effective, git_origin, lfs_registered and notebook_rule:
 #   what the settings of Git are
 # - zsh_plugin_installed, missing_alacritty_files, alacritty_theme_installed
@@ -68,9 +70,9 @@
 # - install_shell_config: sets up Zsh, and PATH for every shell
 # - load_node and need_node: select the default Node.js, and check that it is
 # - install_docker_helper, install_neovim, install_nerd_fonts, install_codex,
-#   drop_npm_codex, install_nvm, allow_npm_scripts, install_node,
-#   install_uv_release, install_dotnet, install_csharp_ls, install_orca and
-#   install_az_extension: the steps the setup scripts share with update-all.sh
+#   install_nvm, allow_npm_scripts, install_node, install_uv_release,
+#   install_dotnet, install_csharp_ls, install_orca and install_az_extension:
+#   the steps the setup scripts share with update-all.sh
 # - dotnet_releases and install_dotnet_version: the supported versions of .NET,
 #   and the installation of one
 # - setup_begin: parses the arguments, then stops the script when it has
@@ -760,6 +762,22 @@ herdr_agents() {
             printf '%s\n' "$agent"
         fi
     done
+}
+
+# The command that shows whether the sandboxes of the agents work. Claude Code
+# starts a helper in its sandbox that makes a user namespace of its own, which
+# blocks Unix sockets. So bubblewrap being able to start is not enough. An array
+# and not a function, for "timeout" in check-setup.sh.
+# shellcheck disable=SC2034 # used by the scripts that source this file
+SANDBOX_PROBE=(bwrap --ro-bind / / --dev /dev --proc /proc
+    --unshare-user --unshare-pid --unshare-net
+    unshare --user --map-root-user true)
+
+# sandbox_folders - prints the folders outside of a project that Claude Code may
+# write to in its sandbox, a line each.
+sandbox_folders() {
+    jq -r --arg home "$HOME" '.sandbox.filesystem.allowWrite[] | sub("^~"; $home)' \
+        "$SETUP_DIR/config/claude/settings.json"
 }
 
 # need_from SCRIPT NAME... - the same at the start of a script, before it
@@ -1713,14 +1731,11 @@ write_completion() {
 #
 # The files may be links, which stay links.
 install_shell_config() {
-    local file dir name old
+    local file dir
     mkdir -p "$SHELL_CONFIG"
     for file in "$SETUP_DIR"/config/shell/*.{sh,zsh}; do
         install -m 644 "$file" "$SHELL_CONFIG/${file##*/}"
     done
-    # From an earlier version of the scripts, which set up Bash as well. Its
-    # line in ~/.bashrc looks for the file first, so it does nothing then.
-    rm -f "$SHELL_CONFIG/bash.sh" "$SHELL_CONFIG/interactive.sh"
 
     # shellcheck source=/dev/null
     dir="$(
@@ -1745,27 +1760,7 @@ install_shell_config() {
         fi
     done
 
-    # Earlier versions of the scripts wrote all of this into ~/.zshrc itself.
-    # Those lines go, as far as they are unchanged.
     need "$HOME/.zshrc"
-    old="$(cat "$HOME/.zshrc")"
-    # The block for nvm ends with the first "fi" that is not indented. Without
-    # one, sed would delete the rest of the file.
-    if sed -n '/^# nvm, loaded when it is first used$/,$p' <<< "$old" | grep -x 'fi' > /dev/null; then
-        old="$(sed '/^# nvm, loaded when it is first used$/,/^fi$/d' <<< "$old")"
-    fi
-    # grep ends with 1 when no line is left, and with 2 when it failed. Then
-    # nothing may be written: the result is empty as well.
-    old="$(grep -vxF -f "$SETUP_DIR/config/shell/old-zshrc-lines" <<< "$old")" || [ $? -eq 1 ]
-    for name in "${ALIAS_SCRIPTS[@]}"; do
-        old="$(grep -v "^alias $name=.*/$name\.sh$" <<< "$old")" || [ $? -eq 1 ]
-    done
-    if [ "$old" != "$(cat "$HOME/.zshrc")" ]; then
-        file="$HOME/.zshrc.bak-$(date +%Y%m%d%H%M%S)"
-        cp -L "$HOME/.zshrc" "$file"
-        replace_file "$HOME/.zshrc" <<< "$old"
-        log "Moved the settings in .zshrc to $SHELL_CONFIG (backup: $file)."
-    fi
 
     # update-all.sh updates Oh My Zsh, so it does not have to ask itself. This
     # has to be above the line that loads it.
@@ -1860,20 +1855,18 @@ install_github_tool() {
     "$target" --version > /dev/null
 }
 
-# copy_state COPY FILE [OLDER PATH] - prints what became of the COPY that a
-# setup script has made of a FILE of this folder: "current", "old" for an
-# earlier version that nobody has changed, "changed" or "missing". Unchanged is
-# what Git has in its history as a version of the file. Without that history,
+# copy_state COPY FILE - prints what became of the COPY that a setup script has
+# made of a FILE of this folder: "current", "old" for an earlier version that
+# nobody has changed, "changed" or "missing". Unchanged is what Git has in its history as a version of the file. Without that history,
 # as in a shallow clone, an old one counts as changed, and so stays as it is.
 copy_state() {
-    local copy="$1" version versions
-    shift
+    local copy="$1" file="$2" version versions
     if [ ! -e "$copy" ]; then
         echo missing
-    elif cmp -s "$SETUP_DIR/$1" "$copy"; then
+    elif cmp -s "$SETUP_DIR/$file" "$copy"; then
         echo current
     elif version="$(git hash-object --no-filters -- "$copy" 2> /dev/null)" &&
-        versions="$(git -C "$SETUP_DIR" rev-list --all --objects -- "$@" 2> /dev/null)" &&
+        versions="$(git -C "$SETUP_DIR" rev-list --all --objects -- "$file" 2> /dev/null)" &&
         grep -q "^$version " <<< "$versions"; then
         echo old
     else
@@ -1881,11 +1874,10 @@ copy_state() {
     fi
 }
 
-# The copy setup-04-lazyvim.sh has made. The second path is where the file was
-# before the folder linux/_shared.
+# The copy setup-04-lazyvim.sh has made.
 languages_state() {
     copy_state "${XDG_CONFIG_HOME:-$HOME/.config}/nvim/lua/plugins/languages.lua" \
-        config/nvim/languages.lua ":(top)linux/ubuntu/2604-dev/config/nvim/languages.lua"
+        config/nvim/languages.lua
 }
 
 # The copy setup-agents.sh has made of the status line of Claude Code.
@@ -1964,21 +1956,14 @@ install_neovim() {
 FONTS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
 
 # font_state NAME - prints "complete", "missing", or one of these:
-# - unknown: installed by a version of the setup that wrote no .files
 # - broken: files are missing, or the installation did not finish
-# - foreign: not from the setup, or from an old one that did not finish
+# - foreign: not from the setup
 font_state() {
     local dir="$FONTS_DIR/$1" file
     if [ ! -d "$dir" ]; then
         echo missing
     elif [ ! -s "$dir/.files" ]; then
-        if [ ! -s "$dir/.release" ]; then
-            echo foreign
-        elif [ -n "$(find "$dir" -name '*.ttf' -print -quit)" ]; then
-            echo unknown
-        else
-            echo broken
-        fi
+        echo foreign
     else
         while IFS= read -r file; do
             if [ ! -s "$dir/$file" ]; then
@@ -2156,62 +2141,6 @@ install_codex() {
         sh "$TMP_DIR/codex-install.sh"
     # Without Node.js on PATH. Ends the caller when it does not start.
     env PATH=/usr/bin:/bin "$link" --version
-    : > "$TMP_DIR/codex-installed"
-}
-
-# Earlier versions of the scripts installed Codex with npm. Its folder comes
-# before ~/.local/bin on PATH, so the old one would still start. drop_npm_codex
-# removes it from the default Node.js version once the new one is there; it
-# goes by the folder of the package, so a later run makes up for what was not
-# possible. Without that package it does nothing, and calls no npm.
-#
-# Called twice, before and after the step for Node.js. Before, because
-# install_node would carry the package over to a new version. After, because
-# that step can make a version the default that was installed before and still
-# has the package, or set a default where there was none. The second call, with
-# "last", also names the versions that still have it. Those are left alone.
-#
-# Not a step to call with attempt: it only becomes one when there is something
-# to do.
-NPM_CODEX=lib/node_modules/@openai/codex
-drop_npm_codex() {
-    local default dir others=""
-    if [ ! -e "$TMP_DIR/codex-installed" ] || [ ! -s "$NVM_DIR/nvm.sh" ]; then
-        return 0
-    fi
-    # N/A when there is no usable default.
-    # shellcheck disable=SC1091 # created by install_nvm
-    default="$(
-        \. "$NVM_DIR/nvm.sh" --no-use
-        nvm version default || true
-    )"
-    if [ -e "$NVM_DIR/versions/node/$default/$NPM_CODEX" ] && [ ! -e "$TMP_DIR/npm-codex-failed" ]; then
-        attempt "removing the Codex of npm" remove_npm_codex "$default"
-    fi
-    if [ "${1:-}" = "last" ]; then
-        for dir in "$NVM_DIR"/versions/node/*/"$NPM_CODEX"; do
-            dir="${dir#"$NVM_DIR/versions/node/"}"
-            dir="${dir%"/$NPM_CODEX"}"
-            if [ -e "$NVM_DIR/versions/node/$dir/$NPM_CODEX" ] && [ "$dir" != "$default" ]; then
-                others+="${others:+, }$dir"
-            fi
-        done
-        if [ -n "$others" ]; then
-            left_out "the Codex of npm in the Node.js versions that are not the default: $others. It starts where one of them is selected, see docs/tools.md"
-        fi
-    fi
-}
-remove_npm_codex() {
-    # Taken away at the end, so a failure keeps the second call from trying.
-    : > "$TMP_DIR/npm-codex-failed"
-    # The npm of nvm's default version, never another one.
-    load_node
-    npm uninstall -g @openai/codex
-    if [ -e "$NVM_DIR/versions/node/$1/$NPM_CODEX" ]; then
-        echo "npm has not removed it: $NVM_DIR/versions/node/$1/$NPM_CODEX" >&2
-        return 1
-    fi
-    rm -f "$TMP_DIR/npm-codex-failed"
 }
 
 # Installs the latest nvm release into NVM_DIR, or moves the one there to it;
@@ -2298,9 +2227,9 @@ global_packages() {
 # The default alias is set to the exact version, never to a floating "26": that
 # would resolve to the newest installed 26.x the moment the install lands, so a
 # carry-over that failed halfway would find "before" and "after" equal on the
-# next run and never be retried. A machine set up by an earlier version of
-# setup-01-devtools.sh still carries the floating alias, so it is pinned to
-# what it resolves to before the install - a no-op where it is exact already.
+# next run and never be retried. "nvm alias default 26" sets a floating one, so
+# it is pinned to what it resolves to before the install - a no-op where it is
+# exact already.
 #
 # The superseded version is NOT removed. Every open terminal has its bin
 # directory on PATH - nvm puts the exact version there - and so has all that

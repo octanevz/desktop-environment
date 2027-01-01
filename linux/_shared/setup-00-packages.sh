@@ -18,6 +18,8 @@ set -euo pipefail
 #   UPDATE_FONTS=1 or 0 answers beforehand
 # - Shims fdfind as fd and batcat as bat in ~/.local/bin
 # - Downloads the tldr pages
+# - Has the sandboxes of the agents work: on Ubuntu, this replaces its AppArmor
+#   profile for bubblewrap
 # - Installs the VMware guest tools for the desktop (open-vm-tools-desktop)
 #   in a VMware virtual machine, or the proprietary drivers on bare metal
 # - Removes Firefox, only when asked to with REMOVE_FIREFOX=1
@@ -50,8 +52,8 @@ setup_invalidate
 # Prepare the package sources of the system
 # -----------------------------------------------------------------------------
 # What this and the other functions that differ between Ubuntu and Debian do is
-# in distro.sh of the release: prepare_package_sources, generate_locales,
-# install_hardware_drivers and uninstall_firefox.
+# in distro.sh of the release: prepare_package_sources, allow_sandboxes,
+# generate_locales, install_hardware_drivers and uninstall_firefox.
 step "Install the packages"
 attempt "the package sources of the system" prepare_package_sources
 
@@ -91,6 +93,12 @@ remove_unused_packages() {
     sudo apt clean -y
 }
 attempt "removing unused packages - sudo apt autoremove" remove_unused_packages
+
+# -----------------------------------------------------------------------------
+# Have the sandboxes of the agents work
+# -----------------------------------------------------------------------------
+# Here and not in setup-agents.sh, because it needs root.
+attempt "the sandboxes of the agents" allow_sandboxes
 
 # -----------------------------------------------------------------------------
 # Configure the locale

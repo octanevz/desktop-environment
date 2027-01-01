@@ -26,8 +26,11 @@ changed=0
 unpushed=0
 if [ -n "$toplevel" ]; then
     changed=$(git -C "$cwd" --no-optional-locks status --porcelain 2> /dev/null | wc -l)
-    # Fails without an upstream branch
-    unpushed=$(git -C "$cwd" rev-list --count '@{upstream}..HEAD' 2> /dev/null || echo 0)
+    # The first fails without an upstream branch, as before the first push. Then
+    # those count that are on no branch of a remote, if there is a remote
+    unpushed=$(git -C "$cwd" rev-list --count '@{upstream}..HEAD' 2> /dev/null ||
+        { [ -n "$(git -C "$cwd" remote)" ] &&
+            git -C "$cwd" rev-list --count HEAD --not --remotes 2> /dev/null; } || echo 0)
 fi
 
 RESET='\033[0m'

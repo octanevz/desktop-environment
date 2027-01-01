@@ -252,8 +252,6 @@ attempt "the default browser" set_default_browser
 # herdr writes itself (onboarding, theme, ui) plus a [keys] section. An
 # existing file is backed up, so anything changed on this machine is
 # recoverable from the backup.
-#
-# | is written shift+backslash in it, because herdr rejects the character.
 configure_herdr() {
     step "Install the herdr configuration"
     log "Installing the herdr configuration..."

@@ -38,6 +38,8 @@ For a new release, such as Debian 14 (forky):
 
 - **Zsh is the shell to work in, Bash only runs scripts.** So Bash gets the `PATH` and the variables, but no aliases, completions or history.
 - **Claude Code asks before it uses Docker,** in every permission mode, because Docker gives it the rights of root, see [the guide](../docs/setup.md#claude-code-and-docker). `sandbox.failIfUnavailable` is not set, because Claude Code could then not help to repair the sandbox.
+- **Claude Code runs `git fetch`, `git pull`, `git push` and `az` outside its sandbox,** because they have no login in it, and agents need them. The cost is that hooks run there too, and that `setup-agents.sh` adds an exception again that somebody has removed.
+- **On Ubuntu, the setup replaces the AppArmor profile for `bwrap`,** although this lifts a protection for the whole system, see [the guide](../docs/setup.md#the-apparmor-profile-on-ubuntu). Without it, the sandbox of Claude Code does not work there. Letting it use all Unix sockets instead would open the one of Docker.
 - **Claude Code stays with the installer of Anthropic,** not its apt repository, although that installer does not check the signature of the checksums. Claude Code also updates itself in the background, where the scripts could not check it anyway.
 - **herdr is the only terminal multiplexer.**
 - **HTTP requests are sent with `xh`, not from Neovim.** The plugin behind LazyVim's `util.rest` needs a closed-source program and a personal license token.
@@ -68,6 +70,6 @@ For a new release, such as Debian 14 (forky):
 
 ## Open points
 
-1. A complete run in a new virtual machine, for Ubuntu and for Debian, with [the checks by hand](../docs/testing.md). Checks that a container cannot do belong there.
+1. A complete run in a new virtual machine with Debian, and [the checks by hand](../docs/testing.md) that are left for both systems. Checks that a container cannot do belong there.
 2. Then a pull request to `main`. With it, take `--branch octanevz/ubuntu` and the sentence about it out of `docs/setup.md`.
 3. Undecided: which side leads on versions, this machine or the images.

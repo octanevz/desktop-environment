@@ -536,9 +536,6 @@ if command -v docker > /dev/null 2>&1; then
 else
     left_out "the build files of Alacritty (Docker is not installed)"
 fi
-if [ -d "$ALACRITTY_SRC/target" ]; then
-    left_out "$ALACRITTY_SRC/target (from an earlier version of the setup, or yours; delete it by hand if you do not build there yourself)"
-fi
 
 # -----------------------------------------------------------------------------
 # Remove the Docker build cache

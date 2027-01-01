@@ -48,6 +48,7 @@ The setup also changes defaults you may be used to:
 - The dock, the look and several shortcuts of GNOME are replaced. Debian gets the desktop of Ubuntu, with the same shortcuts. The old settings are saved.
 - **The screen no longer locks by itself,** because the host does that for a virtual machine.
 - **Your user joins the group `docker`,** so that Docker works without `sudo`. Every program you start then has a way to the rights of root.
+- **On Ubuntu, the AppArmor profile for `bwrap` is replaced,** because the sandbox of Claude Code does not work with it. [This lifts a protection](docs/setup.md#the-apparmor-profile-on-ubuntu) that Debian does not have either.
 
 ## Getting started
 

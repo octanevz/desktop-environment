@@ -124,14 +124,12 @@ Only what editors and agents need runs on the machine itself.
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Claude Code | Coding agent | Its sandbox is on, and it asks before it uses Docker, see [the guide](setup.md#the-sandbox-of-the-agents). [Its status line](../linux/_shared/config/claude/statusline-command.sh) shows the model with its effort, the version, how much of the context is left and how much of the weekly limit is used, and in a repository the worktree, the branch, and how many files are changed and commits not pushed. One of your own stays. Its plugins are in the next table |
+| Claude Code | Coding agent | Its sandbox is on, except for `docker`, before which it asks, and for `git fetch`, `git pull`, `git push` and `az`, which need your logins, see [the guide](setup.md#the-sandbox-of-the-agents). [Its status line](../linux/_shared/config/claude/statusline-command.sh) shows the model with its effort, the version, how much of the context is left and how much of the weekly limit is used, and in a repository the worktree, the branch, and how many files are changed and commits not pushed. One of your own stays. Its plugins are in the next table |
 | Codex | Coding agent | From the installer of OpenAI, so that it needs no Node.js and starts whichever version a terminal has selected. Turns its sandbox on by itself, otherwise defaults |
 | OpenCode (`opencode-ai`) | Coding agent | Defaults. Without `opencode-ai` in the list, nothing is set up for it |
 | Orca ADE | Several agents side by side, each in its own copy of the project | Its skills are installed for all agents: `orca-cli` lets them use its terminals and copies, `orchestration` hand work to each other, and `orca-computer-use` operate windows |
 | `find-skills` | Lets the agents find and install more skills | |
-| `bubblewrap`, `socat` | Needed by the sandboxes | |
-
-Earlier versions of the setup installed Codex with npm. `update-all` removes that one from the default Node.js version and names the other versions that still have it. To remove it there too, with the version it names: `nvm exec v24.24.0 npm uninstall -g @openai/codex`.
+| `bubblewrap`, `socat` | Needed by the sandboxes | On Ubuntu, with another AppArmor profile for `bwrap`, see [the guide](setup.md#the-apparmor-profile-on-ubuntu) |
 
 The plugins of Claude Code are the official ones, except for `codex-debate`. They keep their defaults:
 
