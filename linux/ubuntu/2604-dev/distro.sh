@@ -84,7 +84,7 @@ END
 
     log "Replacing the AppArmor profile for bwrap, so that the sandboxes of the agents work..."
     # Every command of it has to run, also after one that fails.
-    # shellcheck disable=SC2317 # called by the trap
+    # shellcheck disable=SC2317,SC2329 # called by the trap
     undo() {
         set +e
         trap '' INT

@@ -75,8 +75,10 @@
 #   the steps the setup scripts share with update-all.sh
 # - dotnet_releases and install_dotnet_version: the supported versions of .NET,
 #   and the installation of one
-# - setup_begin: parses the arguments, then stops the script when it has
-#   already completed, which setup_pending tells
+# - setup_arguments: parses the arguments of a setup script, and ends one that
+#   was started in the wrong way
+# - setup_begin: does the same, then stops the script when it has already
+#   completed, which setup_pending tells
 # - setup_invalidate: drops the script's completion marker at the point it
 #   starts changing the machine, so an interrupted run is not taken for the
 #   completed one it replaced
@@ -227,7 +229,7 @@ RESULTS=""
 CURRENT_STEP=""
 # Set by show_results.
 SHOWN=0
-# Set by setup_begin and setup_continues.
+# Set by setup_arguments and setup_continues.
 RETRY_FORCED=0
 # The option an update or clean script was started with. Without it, the
 # command that repeats "clean-tmp --dry-run" would delete what was only to be
@@ -2494,11 +2496,11 @@ install_az_extension() {
     az extension add --upgrade --yes --name "$1"
 }
 
-# Call at the top of a numbered script with the script's arguments. The only
-# argument is -f/--force; anything else stops the script with a usage line,
-# so a typo cannot be taken for a plain run. A script's own FORCE=1 counts
-# the same as the flag.
-setup_begin() {
+# What setup_begin and run-setup.sh start with. The only argument is
+# -f/--force; anything else stops the script with a usage line, so a typo
+# cannot be taken for a plain run. A script's own FORCE=1 counts the same as
+# the flag.
+setup_arguments() {
     local arg
     for arg in "$@"; do
         case "$arg" in
@@ -2526,7 +2528,11 @@ setup_begin() {
     if [ "$CALLER" != "update-all" ]; then
         refuse_other_system
     fi
+}
 
+# Call at the top of a numbered script with the script's arguments.
+setup_begin() {
+    setup_arguments "$@"
     if ! setup_pending "$SETUP_NAME"; then
         log "$SETUP_NAME.sh already completed on $(cat "$STATE_DIR/$SETUP_NAME.done")."
         log "Re-run with --force to run it again."

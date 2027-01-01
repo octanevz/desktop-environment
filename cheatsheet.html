@@ -640,7 +640,7 @@ const data = [
     note: '<strong>Scripts</strong>They live in <kbd>linux/_shared</kbd> of the <em>dev-workstation</em> repository. Run the <kbd>./setup-…</kbd> commands below from there.',
     groups: [
       { title: 'Updating and cleaning', label: 'aliases', rows: [
-        ['Update everything', '`update-all`', '# asks at the start about the Docker images, and about a newer Neovim, Alacritty or Nerd Fonts'],
+        ['Update everything', '`update-all`', '# asks at the start about the Docker images, and about a newer Neovim, Alacritty or Nerd Fonts; start it outside of herdr, or herdr is left out'],
         ['Only the packages of apt, and the snaps', '`update-sys`', '# snaps only on Ubuntu'],
         ['Answer the questions up front', '`PULL_DOCKER_IMAGES=1 update-all`', '# 1 = yes, 0 = no; also UPDATE_NEOVIM, UPDATE_ALACRITTY and UPDATE_FONTS'],
         ['Free disk space: temporary files and download caches', '`clean-tmp`', '# asks at the start about the Docker build cache'],
@@ -1122,7 +1122,7 @@ const data = [
         ['Check a Dockerfile', '`hadolint Dockerfile`'],
         ['What makes an image large', '`dive app`'],
         ['List / remove', '`docker images` · `docker rmi app`'],
-        ['Known vulnerabilities in an image', '`grype`', '$ docker save app -o app.tar\n$ docker run --rm -v grype-db:/.cache/grype \\\n    -v "$PWD/app.tar:/app.tar:ro" \\\n    anchore/grype --only-fixed docker-archive:/app.tar\n# its database takes 4 GB; to remove it: docker volume rm grype-db'],
+        ['Known vulnerabilities in an image', '`grype`', '$ docker save app -o app.tar\n$ docker run --rm -v grype-db:/.cache/grype \\\n    -v "$PWD/app.tar:/app.tar:ro" \\\n    anchore/grype docker-archive:/app.tar\n# --only-fixed shows only what an update solves\n# its database takes 4 GB; to remove it: docker volume rm grype-db'],
         ['Get the newest version', '`docker pull image`'],
         ['Push to GitHub', '', '$ docker login ghcr.io   # the password goes into the keyring\n$ docker tag app ghcr.io/user/app:1.0\n$ docker push ghcr.io/user/app:1.0'],
       ]},
@@ -1221,7 +1221,7 @@ const data = [
         ['New program / library', '`cargo new name` · `cargo new --lib name`'],
         ['Run / build optimized', '`cargo run` · `cargo build --release`'],
         ['Add / remove a crate', '`cargo add serde` · `cargo remove serde`'],
-        ['Update within / beyond the version limits', '`cargo update` · `cargo upgrade`'],
+        ['Update within / beyond the version limits', '`cargo update` · `cargo upgrade --incompatible`', '# the second comes from cargo-edit; in the container: cargo install cargo-edit'],
         ['Why is this crate here', '`cargo tree --invert serde`'],
         ['Documentation of the project and its crates', '`cargo doc --open`'],
         ['Toolchains', '`rustup show`', '# rust-toolchain.toml in a project picks its own version'],

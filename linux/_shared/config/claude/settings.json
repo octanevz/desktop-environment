@@ -4,7 +4,13 @@
   },
   "sandbox": {
     "enabled": true,
-    "excludedCommands": ["docker *", "git fetch *", "git pull *", "git push *", "az *"],
+    "excludedCommands": [
+      "docker *",
+      "git fetch *",
+      "git pull *",
+      "git push *",
+      "az *"
+    ],
     "filesystem": {
       "allowWrite": ["~/.cache/uv", "~/.npm/_cacache", "~/.nuget/packages"]
     }

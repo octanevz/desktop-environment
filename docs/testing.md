@@ -2,7 +2,7 @@
 
 ## What was tested, and how
 
-With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with the same steps on both. Ubuntu also had a complete run in a real virtual machine, with the updates and `clean-tmp`. For Debian, that is still open, see the next section.
+With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with the same steps on both. A complete run in a real virtual machine is still open for both, see the next section.
 
 | What | How |
 | --- | --- |

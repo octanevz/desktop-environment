@@ -474,6 +474,9 @@ run_step "the agent skills" "" update_skills
 # setup-agents.sh installs are files the binary carries, so a new version can
 # bring new ones; installing one again replaces it. Only those already there
 # are renewed.
+#
+# Inside herdr, which sets HERDR_ENV in its panes, its updater refuses to run.
+# It may have to stop the server, and with it the pane this runs in.
 update_herdr() {
     need herdr
     herdr update
@@ -482,7 +485,11 @@ list_integrations() {
     need herdr
     herdr integration status | awk -F: '!/: not installed/ { print $1 }'
 }
-run_step "herdr" "herdr update" update_herdr
+if [ "${HERDR_ENV:-}" = "1" ]; then
+    left_out "herdr, which cannot be updated from inside. Start update-all in a terminal outside of herdr for it"
+else
+    run_step "herdr" "herdr update" update_herdr
+fi
 completion_step herdr
 gather "$TMP_DIR/integrations" "the herdr integrations" list_integrations
 readarray -t INTEGRATIONS < "$TMP_DIR/integrations"

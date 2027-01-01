@@ -11,6 +11,8 @@ The setup scripts register commands that keep the system up to date. Open a new 
 
 When something cannot be updated, both carry on with the rest. At the end they list every step: green is done, red has failed, and what was left out has no colour. Run the command again later, or use the one named behind the dash.
 
+Start `update-all` in a terminal outside of herdr: inside, it leaves out herdr, which cannot be updated from there.
+
 Among the red ones are package sources that are missing or switched off, for example after an upgrade to a newer release. Without its source, a program stays at its version, and apt says nothing about it.
 
 Only one update, setup or `clean-tmp` runs at a time; a second one says so and ends. `update-all` also ends at once when a variable such as `GIT_DIR` is set in the terminal, because Git would then change another repository. It names the variable and the command to go on.

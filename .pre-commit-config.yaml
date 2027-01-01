@@ -53,6 +53,9 @@ repos:
       # Deliberately not Markdown or HTML: the README is markdownlint's, and
       # letting Prettier at cheatsheet.html would reformat all of it in one
       # commit for no reason.
+      #
+      # The empty .prettierrc.json keeps Prettier from using a personal one in
+      # a folder above, such as the home folder.
       - id: prettier
         name: prettier
         entry: prettier --write

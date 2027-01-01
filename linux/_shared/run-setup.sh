@@ -21,29 +21,9 @@ set -euo pipefail
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-for arg in "$@"; do
-    case "$arg" in
-        -f | --force) FORCE=1 ;;
-        *)
-            echo "Unknown argument: $arg" >&2
-            echo "Usage: $0 [--force]" >&2
-            exit 1
-            ;;
-    esac
-done
+setup_arguments "$@"
 # For the scripts below.
-export FORCE="${FORCE:-0}"
-# For the command that starts this again.
-# shellcheck disable=SC2034 # own_command in common.sh reads it
-RETRY_FORCED="$FORCE"
-
-refuse_sudo
-if [ "$FORCE" = "1" ]; then
-    refuse_git_variables --force
-else
-    refuse_git_variables
-fi
-refuse_other_system
+export FORCE
 
 # Exactly one for each number: a copy that somebody keeps next to a changed
 # script would run as well.

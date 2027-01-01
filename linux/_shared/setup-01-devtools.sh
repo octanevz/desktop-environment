@@ -758,7 +758,7 @@ install_herdr() {
     step "Install herdr"
     if herdr --version > /dev/null 2>&1; then
         log "herdr is already installed ($(herdr --version)). Skipping the installer."
-        log "Update it with: herdr update"
+        log "Update it with update-all, started in a terminal outside of herdr."
     else
         log "Installing herdr..."
         run_installer sh https://herdr.dev/install.sh
