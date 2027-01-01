@@ -2,7 +2,7 @@
 
 ## What was tested, and how
 
-With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with the same steps on both. On Ubuntu, a complete run in a real virtual machine and the checks by hand are done as well. For Debian, they are still open, see the last section.
+With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with the same steps on both. Ubuntu also had a run in a real virtual machine, complete except for the SSH keys. What is still open for both is in the last section.
 
 | What | How |
 | --- | --- |
@@ -27,7 +27,8 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 
 ### Ubuntu
 
-None open.
+- With SSH keys, `git fetch` and `git push` work in Claude Code at the first attempt, without a second one outside the sandbox.
+- SSH: dragging the keys from the host into `~/.ssh` works with Wayland. `setup-ssh.sh` tests both services with real keys, and after a restart, `git fetch` asks for no passphrase.
 
 ### Debian
 

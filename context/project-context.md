@@ -70,6 +70,6 @@ For a new release, such as Debian 14 (forky):
 
 ## Open points
 
-1. A complete run of Debian in a new virtual machine, with [the checks by hand](../docs/testing.md) that are left. Ubuntu had its run. Checks that a container cannot do belong there.
+1. A complete run of Debian in a new virtual machine, with [the checks by hand](../docs/testing.md) that are left. For Ubuntu, only the SSH keys are left. Checks that a container cannot do belong there.
 2. Then a pull request to `main`. With it, take `--branch octanevz/ubuntu` and the sentence about it out of `docs/setup.md`.
 3. Undecided: which side leads on versions, this machine or the images.

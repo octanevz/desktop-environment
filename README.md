@@ -12,7 +12,7 @@ Different folks, different needs. These scripts install the tools one developer 
 - **Build your own** and use this one as inspiration.
 
 > [!WARNING]
-> The scripts have been tested in containers, and on Ubuntu with a complete run in a virtual machine. For Debian, that run is still open. They have never run on a PC or laptop that runs Linux directly. A virtual machine is the recommended way to use them: if something goes wrong, you go back to a backup and nothing else is affected.
+> The scripts have been tested in containers, and on Ubuntu also in a virtual machine, with everything except the SSH keys. For Debian, that run is still open. They have never run on a PC or laptop that runs Linux directly. A virtual machine is the recommended way to use them: if something goes wrong, you go back to a backup and nothing else is affected.
 
 **Which tools do you use?** I'd be happy to hear what works for you and what is worth adding here, whether tools, settings or anything else. [Open an issue](https://github.com/octanevz/dev-workstation/issues) and tell me.
 
