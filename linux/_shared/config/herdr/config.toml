@@ -23,6 +23,7 @@ split_vertical   = "prefix+shift+backslash"
 split_horizontal = "prefix+minus"
 copy_mode        = "prefix+["
 zoom             = "prefix+z"
+resize_mode      = "prefix+shift+r"
 
 # Fuzzy file picker.
 [[keys.command]]
