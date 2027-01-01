@@ -20,8 +20,7 @@
 # Google Chrome, Visual Studio Code, Orca, JetBrains Toolbox, the GitHub CLI
 # (gh) and the Azure CLI (az). Nor are Claude Code and Codex, which have
 # installers of their own. The Docker images are in DOCKER_IMAGES of
-# setup-02-docker-images.sh, and the extras of LazyVim in enable_extras of
-# setup-04-lazyvim.sh.
+# setup-02-docker-images.sh.
 # =============================================================================
 
 # The versions that are held. NODE_MAJOR is the current Node.js LTS line.
@@ -251,6 +250,7 @@ UV_TOOLS=(
 
     # Optional
     nbstripout
+    pytest
 )
 
 # The tools that print their own completions for Zsh: tool|arguments for it.
@@ -267,6 +267,68 @@ COMPLETIONS=(
     "uv|generate-shell-completion zsh"
     "uvx|--generate-shell-completion zsh"
     "yq|shell-completion zsh|GITHUB_TOOLS"
+)
+
+# setup-04-lazyvim.sh. The extras of LazyVim, without the
+# "lazyvim.plugins.extras." in front of their names:
+#
+#   ai.copilot             GitHub Copilot suggestions (needs :Copilot auth)
+#   coding.yanky           yank history with a picker and put cycling
+#   dap.core               the debugger, with its keymaps under <leader>d; the
+#                          language extras add the adapter for each language
+#   editor.dial            <C-a>/<C-x> on dates, booleans, semver and more
+#   editor.inc-rename      incremental LSP rename with a live preview
+#   editor.snacks_explorer the snacks.nvim file explorer
+#   editor.snacks_picker   the snacks.nvim picker for files, grep and more
+#   formatting.prettier    Prettier for web files, JSON and YAML
+#   lang.angular           Angular templates
+#   lang.docker            Dockerfiles and Compose files, with hadolint
+#   lang.dotnet            C#: debugger, CSharpier, tests (see languages.lua)
+#   lang.python            Pyright, Ruff, debugger, pytest, virtualenv picker
+#   lang.rust              Rust: crate versions in Cargo.toml; language server,
+#                          debugger and tests only where rust-analyzer is
+#                          installed (see languages.lua)
+#   lang.solidity          Solidity; formats with Foundry's forge if installed
+#   lang.sql               a database browser under <leader>D, for PostgreSQL,
+#                          SQL Server, SQLite and others, and sqlfluff
+#   lang.tailwind          Tailwind CSS classes, in projects that use it
+#   lang.typescript        TypeScript, JavaScript and React
+#   lang.json, .markdown, .toml, .yaml
+#                          with schemas for the well-known JSON and YAML files
+#   linting.eslint         ESLint, in projects that configure it
+#   test.core              neotest and its keymaps under <leader>t
+#   util.dot               dotfile support (bash, zsh, tmux, ... treesitter)
+#   util.mini-hipatterns   highlights color codes like #ff0000 in their color
+#
+# snacks_explorer and snacks_picker are what LazyVim picks by default when no
+# other explorer or picker extra is enabled; listing them pins that choice.
+# Everything else stays at the LazyVim default selection.
+LAZYVIM_EXTRAS=(
+    ai.copilot
+    coding.yanky
+    dap.core
+    editor.dial
+    editor.inc-rename
+    editor.snacks_explorer
+    editor.snacks_picker
+    formatting.prettier
+    lang.angular
+    lang.docker
+    lang.dotnet
+    lang.json
+    lang.markdown
+    lang.python
+    lang.rust
+    lang.solidity
+    lang.sql
+    lang.tailwind
+    lang.toml
+    lang.typescript
+    lang.yaml
+    linting.eslint
+    test.core
+    util.dot
+    util.mini-hipatterns
 )
 
 # The host keys of the two servers setup-ssh.sh sets up: host, type and key.

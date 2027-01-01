@@ -1860,26 +1860,38 @@ install_github_tool() {
     "$target" --version > /dev/null
 }
 
-# Prints what became of the copy of config/nvim/languages.lua that
-# setup-04-lazyvim.sh has made: "current", "old" for an earlier version that
-# nobody has changed, "changed" or "missing". Unchanged is what Git has in its
-# history as a version of the file. Without that history, as in a shallow
-# clone, an old one counts as changed, and so stays as it is.
-languages_state() {
-    local file="${XDG_CONFIG_HOME:-$HOME/.config}/nvim/lua/plugins/languages.lua" version versions
-    # The second path is where the file was before the folder linux/_shared.
-    local paths=(config/nvim/languages.lua ":(top)linux/ubuntu/2604-dev/config/nvim/languages.lua")
-    if [ ! -e "$file" ]; then
+# copy_state COPY FILE [OLDER PATH] - prints what became of the COPY that a
+# setup script has made of a FILE of this folder: "current", "old" for an
+# earlier version that nobody has changed, "changed" or "missing". Unchanged is
+# what Git has in its history as a version of the file. Without that history,
+# as in a shallow clone, an old one counts as changed, and so stays as it is.
+copy_state() {
+    local copy="$1" version versions
+    shift
+    if [ ! -e "$copy" ]; then
         echo missing
-    elif cmp -s "$SETUP_DIR/config/nvim/languages.lua" "$file"; then
+    elif cmp -s "$SETUP_DIR/$1" "$copy"; then
         echo current
-    elif version="$(git hash-object --no-filters -- "$file" 2> /dev/null)" &&
-        versions="$(git -C "$SETUP_DIR" rev-list --all --objects -- "${paths[@]}" 2> /dev/null)" &&
+    elif version="$(git hash-object --no-filters -- "$copy" 2> /dev/null)" &&
+        versions="$(git -C "$SETUP_DIR" rev-list --all --objects -- "$@" 2> /dev/null)" &&
         grep -q "^$version " <<< "$versions"; then
         echo old
     else
         echo changed
     fi
+}
+
+# The copy setup-04-lazyvim.sh has made. The second path is where the file was
+# before the folder linux/_shared.
+languages_state() {
+    copy_state "${XDG_CONFIG_HOME:-$HOME/.config}/nvim/lua/plugins/languages.lua" \
+        config/nvim/languages.lua ":(top)linux/ubuntu/2604-dev/config/nvim/languages.lua"
+}
+
+# The copy setup-agents.sh has made of the status line of Claude Code.
+CLAUDE_STATUS_LINE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/statusline-command.sh"
+status_line_state() {
+    copy_state "$CLAUDE_STATUS_LINE" config/claude/statusline-command.sh
 }
 
 # Prints the version of the installed Neovim, or nothing.
@@ -2118,10 +2130,11 @@ need_node() {
 }
 
 # Installs Codex with the installer of OpenAI, or moves the one there to the
-# latest version, which is the same command. The installer compares the
-# download with a SHA-256 of OpenAI, and only replaces the old version after
-# that. It keeps the versions under packages/standalone and links to one of
-# them.
+# latest version, which is the same command. The installer comes from the
+# latest release on GitHub, where it has a checksum; the one at chatgpt.com,
+# which OpenAI names, is the same file without one. It compares the download
+# with a SHA-256 of OpenAI, and only replaces the old version after that. It
+# keeps the versions under packages/standalone and links to one of them.
 #
 # It replaces whatever is in the place of its link, so something else there is
 # left alone and counts as a failure.
@@ -2131,12 +2144,16 @@ need_node() {
 # Without CODEX_NON_INTERACTIVE, it asks in a terminal whether to start Codex.
 install_codex() {
     local root="${CODEX_HOME:-$HOME/.codex}/packages/standalone" link="$HOME/.local/bin/codex"
+    local tag
     if ! check_link "$link" "$root" Codex; then
         failed "Codex, because $link is not from its installer"
         return
     fi
+    # Such as rust-v0.180.0: github_latest only takes off a "v" at the start.
+    tag="$(github_latest openai/codex)"
+    github_download openai/codex "$tag" install.sh "$TMP_DIR/codex-install.sh"
     PATH="$HOME/.local/bin:/usr/bin:/bin" CODEX_NON_INTERACTIVE=1 CODEX_INSTALL_DIR="$HOME/.local/bin" \
-        run_installer sh https://chatgpt.com/codex/install.sh
+        sh "$TMP_DIR/codex-install.sh"
     # Without Node.js on PATH. Ends the caller when it does not start.
     env PATH=/usr/bin:/bin "$link" --version
     : > "$TMP_DIR/codex-installed"

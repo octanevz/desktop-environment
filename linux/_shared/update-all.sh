@@ -16,9 +16,10 @@ set -euo pipefail
 # - Updates nvm and Node.js, carrying the global packages over to the new
 #   version
 # - Updates the global npm packages
-# - Updates uv and the uv tools (Ruff, nbdime, nbstripout)
+# - Updates uv and the uv tools (Ruff, nbdime, nbstripout, pytest)
 # - Updates csharp-ls and the extensions of the Azure CLI
-# - Updates Claude Code and its plugins
+# - Updates Claude Code and its plugins, and its status line, unless you have
+#   changed it
 # - Updates the agent skills
 # - Updates herdr with its agent integrations, and Orca ADE with its skills
 # - Updates Oh My Zsh, its custom plugins and the Alacritty themes - the git
@@ -361,10 +362,10 @@ run_step "uv" "" update_uv
 completion_step uv
 completion_step uvx
 
-# The tools uv installed: Ruff, nbdime, nbstripout and whatever has been added
-# by hand since - they are versioned independently of uv itself and do not move
-# with it. --all rather than naming them, so a tool added later is not
-# forgotten here.
+# The tools uv installed: Ruff, nbdime, nbstripout, pytest and whatever has
+# been added by hand since - they are versioned independently of uv itself and
+# do not move with it. --all rather than naming them, so a tool added later is
+# not forgotten here.
 update_uv_tools() {
     need uv
     uv tool upgrade --all
@@ -442,6 +443,20 @@ if [ -s "$TMP_DIR/marketplaces" ]; then
 elif [ "$GATHERED" = "1" ]; then
     left_out "the Claude Code plugins (no marketplace - setup-agents.sh adds them)"
 fi
+
+# The copy setup-agents.sh has made. One that was deleted does not come back.
+update_status_line() {
+    case "$(status_line_state)" in
+        current) log "The status line of Claude Code is up to date." ;;
+        old)
+            replace_file "$CLAUDE_STATUS_LINE" < "$SETUP_DIR/config/claude/statusline-command.sh"
+            log "Replaced $CLAUDE_STATUS_LINE with the current version."
+            ;;
+        changed) left_out "the status line of Claude Code, because you have changed it (docs/updating.md says how to compare it)" ;;
+        missing) left_out "the status line of Claude Code (not there - setup-agents.sh installs it)" ;;
+    esac
+}
+attempt "the status line of Claude Code" update_status_line
 
 # -----------------------------------------------------------------------------
 # Update the agent skills

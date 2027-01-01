@@ -25,7 +25,7 @@ For Ubuntu 26.04 LTS and Debian 13 (Trixie), tested with Ubuntu 26.04.1 and Debi
 
 - **Lists with two groups:** remove only what is under "Optional". What is under "Needed by other parts" is used by the scripts, the settings or the commit hooks. Without `opencode-ai`, nothing is set up for OpenCode.
 - **Docker images:** the list is `DOCKER_IMAGES` in `setup-02-docker-images.sh`.
-- **Languages and extras of Neovim:** the list is in `enable_extras` in `setup-04-lazyvim.sh`.
+- **Languages and extras of Neovim:** the list is `LAZYVIM_EXTRAS`.
 - **Always installed:** Google Chrome, Visual Studio Code, Orca, JetBrains Toolbox, the GitHub CLI (`gh`), the Azure CLI (`az`), Claude Code and Codex. They are not in `lists.sh`.
 - **What only one system needs** is in its own `packages.sh`, for [Ubuntu](../linux/ubuntu/2604-dev/packages.sh) and [Debian](../linux/debian/13-trixie-dev/packages.sh). None of it is optional.
 
@@ -320,7 +320,7 @@ The comments at the top of each script describe in detail what it does and why. 
 | `run-setup.sh` | Runs 02 to 06 one after the other and stops when one fails; hands `--force` on to them |
 | `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS; asks whether to log in to GitHub |
 | `setup-08-azure.sh` | Asks whether to log in to Azure |
-| `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, and the sandbox of Claude Code with its rules for Docker; can be repeated at any time |
+| `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode, the sandbox of Claude Code with its rules for Docker, and its status line; can be repeated at any time |
 | `setup-ssh.sh` | Permissions, passphrases, configuration and test of the SSH keys in `~/.ssh`, and SSH for this clone; can be repeated at any time |
 | `check-setup.sh` | Checks whether everything works; changes no settings |
 | `test-languages.sh` | Opens an example file for each language in Neovim, and says which language server, parser or formatter is missing. Started by hand, for example after an update of the plugins |

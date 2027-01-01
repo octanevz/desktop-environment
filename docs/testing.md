@@ -33,6 +33,7 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - Claude Code and Docker: `docker ps` and `docker compose --project-directory <folder> up -d` ask and then run outside the sandbox, in the manual mode, in `auto` and with `--dangerously-skip-permissions`; with `--permission-mode dontAsk`, `docker ps` is refused. With the rule moved from `ask` to `allow`, as in `docs/setup.md`, `docker ps` runs without a question. What `cd <folder> && docker compose up -d` does has to fit that guide too.
 - After the login to GitHub in `setup-07-git.sh`, and before there are SSH keys: `gh config get git_protocol --host github.com` prints `https`, and `gh repo clone` works with a private repository.
 - SSH: dragging the keys from the host into `~/.ssh` works with Wayland. After a login, `SSH_AUTH_SOCK` ends in `/gcr/ssh`, or on Debian in `/keyring/ssh`. `setup-ssh.sh` tests both services with real keys, and after a restart, `git fetch` asks for no passphrase.
+- Claude Code shows its status line: the model, the version and the context, after the first answer the weekly limit, and in a repository a second line with the branch.
 - Codex runs a command in its sandbox, for example with `codex exec "run ls"`.
 - After `az login`, `az repos pr create` creates a pull request in a clone from Azure DevOps whose branch has been pushed, without asking for the organization.
 - `check-setup` says that all GNOME extensions run, two on Ubuntu and six on Debian, and reports one that is switched off in Extension Manager.

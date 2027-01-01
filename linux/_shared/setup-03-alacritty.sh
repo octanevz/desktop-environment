@@ -316,12 +316,14 @@ export PATH="/opt/rust/cargo/bin:$PATH"
 cargo build --release --locked
 
 # Generate the man pages next to the binary so the host side can install them.
-mkdir -p /target/man
-scdoc < extra/man/alacritty.1.scd          | gzip -c > /target/man/alacritty.1.gz
-scdoc < extra/man/alacritty-msg.1.scd      | gzip -c > /target/man/alacritty-msg.1.gz
-scdoc < extra/man/alacritty.5.scd          | gzip -c > /target/man/alacritty.5.gz
-scdoc < extra/man/alacritty-bindings.5.scd | gzip -c > /target/man/alacritty-bindings.5.gz
-scdoc < extra/man/alacritty-escapes.7.scd  | gzip -c > /target/man/alacritty-escapes.7.gz
+# The folder is emptied first, because the build directory is kept: a page that
+# Alacritty no longer has would be installed again.
+rm -rf /target/man
+mkdir /target/man
+for source in extra/man/*.scd; do
+    page="${source##*/}"
+    scdoc < "$source" | gzip -c > "/target/man/${page%.scd}.gz"
+done
 
 CONTAINER_SCRIPT
 
@@ -349,11 +351,13 @@ sudo update-desktop-database /usr/local/share/applications
 # Install the man pages
 # -----------------------------------------------------------------------------
 log "Installing the man pages..."
-sudo install -D -m 644 "$ALACRITTY_TARGET/man/alacritty.1.gz" /usr/local/share/man/man1/alacritty.1.gz
-sudo install -D -m 644 "$ALACRITTY_TARGET/man/alacritty-msg.1.gz" /usr/local/share/man/man1/alacritty-msg.1.gz
-sudo install -D -m 644 "$ALACRITTY_TARGET/man/alacritty.5.gz" /usr/local/share/man/man5/alacritty.5.gz
-sudo install -D -m 644 "$ALACRITTY_TARGET/man/alacritty-bindings.5.gz" /usr/local/share/man/man5/alacritty-bindings.5.gz
-sudo install -D -m 644 "$ALACRITTY_TARGET/man/alacritty-escapes.7.gz" /usr/local/share/man/man7/alacritty-escapes.7.gz
+# The section is in the name: alacritty.5.gz belongs into man5.
+for file in "$ALACRITTY_TARGET"/man/*.gz; do
+    page="${file##*/}"
+    section="${page%.gz}"
+    section="${section##*.}"
+    sudo install -D -m 644 "$file" "/usr/local/share/man/man$section/$page"
+done
 
 # -----------------------------------------------------------------------------
 # Install the completions

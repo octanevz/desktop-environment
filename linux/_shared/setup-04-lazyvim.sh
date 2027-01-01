@@ -20,8 +20,8 @@ set -euo pipefail
 #   so the first real start is ready to go
 #
 # Run this AFTER setup-00-packages.sh, which installs the LazyVim
-# prerequisites (git, curl, unzip, ripgrep, fd, fzf, a C compiler, python3,
-# the clipboard tools and a Nerd Font), and setup-01-devtools.sh, which
+# prerequisites (git, curl, unzip, ripgrep, fd, fzf, jq, a C compiler,
+# python3, the clipboard tools and a Nerd Font), and setup-01-devtools.sh, which
 # installs Neovim itself, the tree-sitter CLI that compiles the parsers,
 # lazygit for LazyVim's lazygit integration and Node.js for the Copilot
 # language server; this script verifies they are there.
@@ -82,7 +82,7 @@ stop_at_failure
 # what is missing and stops.
 step "Install LazyVim"
 log "Verifying the LazyVim prerequisites..."
-PACKAGE_COMMANDS=(cc curl fzf git python3 rg unzip)
+PACKAGE_COMMANDS=(cc curl fzf git jq python3 rg unzip)
 
 # Debian and Ubuntu name the fd binary fdfind; setup-00-packages.sh also links
 # it as fd.
@@ -170,39 +170,8 @@ clone_starter() {
 # -----------------------------------------------------------------------------
 # Enable the LazyVim extras
 # -----------------------------------------------------------------------------
-# lazyvim.json is the file :LazyExtras writes. What the extras bring:
-#
-#   ai.copilot             GitHub Copilot suggestions (needs :Copilot auth)
-#   coding.yanky           yank history with a picker and put cycling
-#   dap.core               the debugger, with its keymaps under <leader>d; the
-#                          language extras add the adapter for each language
-#   editor.dial            <C-a>/<C-x> on dates, booleans, semver and more
-#   editor.inc-rename      incremental LSP rename with a live preview
-#   editor.snacks_explorer the snacks.nvim file explorer
-#   editor.snacks_picker   the snacks.nvim picker for files, grep and more
-#   formatting.prettier    Prettier for web files, JSON and YAML
-#   lang.angular           Angular templates
-#   lang.docker            Dockerfiles and Compose files, with hadolint
-#   lang.dotnet            C#: debugger, CSharpier, tests (see languages.lua)
-#   lang.python            Pyright, Ruff, debugger, pytest, virtualenv picker
-#   lang.rust              Rust: crate versions in Cargo.toml; language server,
-#                          debugger and tests only where rust-analyzer is
-#                          installed (see languages.lua)
-#   lang.solidity          Solidity; formats with Foundry's forge if installed
-#   lang.sql               a database browser under <leader>D, for PostgreSQL,
-#                          SQL Server, SQLite and others, and sqlfluff
-#   lang.tailwind          Tailwind CSS classes, in projects that use it
-#   lang.typescript        TypeScript, JavaScript and React
-#   lang.json, .markdown, .toml, .yaml
-#                          with schemas for the well-known JSON and YAML files
-#   linting.eslint         ESLint, in projects that configure it
-#   test.core              neotest and its keymaps under <leader>t
-#   util.dot               dotfile support (bash, zsh, tmux, ... treesitter)
-#   util.mini-hipatterns   highlights color codes like #ff0000 in their color
-#
-# snacks_explorer and snacks_picker are what LazyVim picks by default when no
-# other explorer or picker extra is enabled; listing them pins that choice.
-# Everything else stays at the LazyVim default selection.
+# lazyvim.json is the file :LazyExtras writes. The extras, and what they bring,
+# are in LAZYVIM_EXTRAS of lists.sh.
 #
 # The "version" field is NOT optional. LazyVim compares it against its own
 # schema version and runs a migration when they differ, and the migration for
@@ -213,38 +182,8 @@ clone_starter() {
 # simply migrates it forward.
 enable_extras() {
     log "Enabling the LazyVim extras..."
-    cat > "$NVIM_STAGE/lazyvim.json" << 'EOF'
-{
-  "extras": [
-    "lazyvim.plugins.extras.ai.copilot",
-    "lazyvim.plugins.extras.coding.yanky",
-    "lazyvim.plugins.extras.dap.core",
-    "lazyvim.plugins.extras.editor.dial",
-    "lazyvim.plugins.extras.editor.inc-rename",
-    "lazyvim.plugins.extras.editor.snacks_explorer",
-    "lazyvim.plugins.extras.editor.snacks_picker",
-    "lazyvim.plugins.extras.formatting.prettier",
-    "lazyvim.plugins.extras.lang.angular",
-    "lazyvim.plugins.extras.lang.docker",
-    "lazyvim.plugins.extras.lang.dotnet",
-    "lazyvim.plugins.extras.lang.json",
-    "lazyvim.plugins.extras.lang.markdown",
-    "lazyvim.plugins.extras.lang.python",
-    "lazyvim.plugins.extras.lang.rust",
-    "lazyvim.plugins.extras.lang.solidity",
-    "lazyvim.plugins.extras.lang.sql",
-    "lazyvim.plugins.extras.lang.tailwind",
-    "lazyvim.plugins.extras.lang.toml",
-    "lazyvim.plugins.extras.lang.typescript",
-    "lazyvim.plugins.extras.lang.yaml",
-    "lazyvim.plugins.extras.linting.eslint",
-    "lazyvim.plugins.extras.test.core",
-    "lazyvim.plugins.extras.util.dot",
-    "lazyvim.plugins.extras.util.mini-hipatterns"
-  ],
-  "version": 8
-}
-EOF
+    printf '%s\n' "${LAZYVIM_EXTRAS[@]/#/lazyvim.plugins.extras.}" |
+        jq -Rn '{extras: [inputs], version: 8}' > "$NVIM_STAGE/lazyvim.json"
 
     log "Installing languages.lua..."
     cp "$SETUP_DIR/config/nvim/languages.lua" "$NVIM_STAGE/lua/plugins/languages.lua"

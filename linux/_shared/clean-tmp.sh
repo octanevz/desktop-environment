@@ -303,11 +303,23 @@ clean_nvm() {
 # in another directory, see clean_npx. The folder comes back empty: the sandbox
 # of Claude Code cannot write to one that is missing when Claude Code starts,
 # see setup-agents.sh.
+#
+# An installation that is running would end with an error. npm shows in the list
+# of processes with its command as it was typed, such as "npm i". The commands
+# that only start a program do not count, because that can run for days.
+npm_in_use() {
+    pgrep -u "$UID" -af '^npm ' |
+        grep -vE '^[0-9]+ npm (exec|x|init|innit|create|run|run-script|rum|urn|start|stop|restart|test|tst|t)( |$)' > /dev/null
+}
 clean_npm() {
     local cache
     log "npm..."
     if ! load_node 2> /dev/null; then
         left_out "the caches of npm and npx (Node.js has no default version)"
+        return
+    fi
+    if npm_in_use; then
+        left_out "the cache of npm (in use)"
         return
     fi
     cache="$(npm config get cache)"

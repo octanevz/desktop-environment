@@ -14,7 +14,7 @@ set -euo pipefail
 # into the folder of a project. It takes a few seconds, and half a minute when
 # something is missing.
 #
-# When languages.lua or the extras of setup-04-lazyvim.sh change, change the
+# When languages.lua or LAZYVIM_EXTRAS in lists.sh changes, change the
 # list and the files, too.
 # =============================================================================
 

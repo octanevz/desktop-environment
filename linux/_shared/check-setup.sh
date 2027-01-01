@@ -315,6 +315,7 @@ check_tools "setup-01-devtools.sh --force" \
     node npm pyright tsc typescript-language-server prettier markdownlint-cli2 \
     uv ruff dotnet csharp-ls herdr
 check_optional "setup-01-devtools.sh --force" nbstripout nbstripout "${UV_TOOLS[@]}"
+check_optional "setup-01-devtools.sh --force" pytest pytest "${UV_TOOLS[@]}"
 check_optional "setup-01-devtools.sh --force" @devcontainers/cli devcontainer "${NPM_PACKAGES[@]}"
 check_list "All extensions of the Azure CLI are installed" "Missing extensions of the Azure CLI" "update-all" \
     "$(lines "${AZ_EXTENSIONS[@]}")" "$(timeout 30 az extension list --query '[].name' --output tsv 2> /dev/null < /dev/null)"
@@ -478,6 +479,15 @@ else
         check_list "All Neovim plugins are there" "Missing Neovim plugins" "open nvim, or update-all" \
             "$(jq -r 'keys[]' "$NVIM_LOCK")" "$(ls "$NVIM_DATA/lazy" 2> /dev/null)"
     fi
+    # Only a note, because you may have turned one off.
+    EXTRAS_MISSING="$(lines "${LAZYVIM_EXTRAS[@]}" |
+        grep -vxF -f <(jq -r '.extras[]?' "$NVIM_CONFIG/lazyvim.json" 2> /dev/null | sed 's/^lazyvim\.plugins\.extras\.//') |
+        paste -sd ' ')"
+    if [ -z "$EXTRAS_MISSING" ]; then
+        ok "All extras of LazyVim are turned on"
+    else
+        note "Extras of LazyVim that are not turned on: $EXTRAS_MISSING. To add them: :LazyExtras in Neovim"
+    fi
     SQLFLUFF_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/sqlfluff/.sqlfluff"
     check_file "The configuration of sqlfluff" "$SQLFLUFF_CONFIG" \
         "run: mkdir -p $(printf '%q' "$(dirname "$SQLFLUFF_CONFIG")") && printf '[sqlfluff]\\ndialect = postgres\\n' > $(printf '%q' "$SQLFLUFF_CONFIG")"
@@ -634,6 +644,21 @@ elif claude_docker allow; then
     note "Claude Code uses Docker without a question, by a rule of your own in $CLAUDE_SETTINGS. That gives it the rights of root"
 else
     note "Claude Code has no rule to ask before it uses Docker, which gives it the rights of root; setup-agents.sh adds it"
+fi
+
+# Without one, or with another: that can be intended.
+STATUS_LINE="$(jq -r '.statusLine.command // empty' "$CLAUDE_SETTINGS" 2> /dev/null)"
+if [ -z "$STATUS_LINE" ]; then
+    note "Claude Code has no status line; setup-agents.sh adds it"
+elif [[ "$STATUS_LINE" != *statusline-command.sh* ]]; then
+    note "Claude Code has a status line of your own"
+else
+    case "$(status_line_state)" in
+        current) ok "The status line of Claude Code is current" ;;
+        old) problem "The status line of Claude Code is not the current version" "update-all" ;;
+        missing) problem "The script for the status line of Claude Code is missing: $CLAUDE_STATUS_LINE" "setup-agents.sh" ;;
+        *) note "$CLAUDE_STATUS_LINE has changes of your own, so update-all leaves it alone. To take over the one of the repository: cp $SETUP_DIR/config/claude/statusline-command.sh $CLAUDE_STATUS_LINE" ;;
+    esac
 fi
 
 # -----------------------------------------------------------------------------

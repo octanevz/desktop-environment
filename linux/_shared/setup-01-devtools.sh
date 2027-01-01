@@ -29,6 +29,7 @@ set -euo pipefail
 #   Python linter and formatter
 # - Installs nbdime (readable diffs of Jupyter notebooks) and nbstripout
 #   (commits without their outputs, where turned on)
+# - Installs pytest, for tests outside of a project
 # - Installs the csharp-ls language server and the latest .NET SDK it needs
 # - Installs Claude Code
 # - Installs herdr
@@ -695,6 +696,8 @@ attempt "uv" install_uv
 #   repository, while they stay in the files on disk. It does nothing until it
 #   is turned on in one, with "nbstripout --install": whether outputs belong in
 #   the history depends on the project.
+# - pytest runs tests that belong to no project. In a project, "uv run pytest"
+#   takes the one of the project, which finds its packages.
 #
 # "uv tool install" rather than uvx: that one leaves nothing on PATH, where an
 # editor, a pre-commit hook or LazyVim's formatter looks for a tool. Each gets

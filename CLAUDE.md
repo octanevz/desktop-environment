@@ -10,7 +10,7 @@ Run these after changing the files they cover:
 
 - Shell scripts, from `linux/_shared`: `shfmt -d ..` and
   `shellcheck -x --source-path=SCRIPTDIR *.sh ../*/*/*.sh config/bin/*
-  config/docker/* config/shell/*.sh`
+  config/claude/*.sh config/docker/* config/shell/*.sh`
 - `lists.sh`, the folder of a release, or what a script installs:
   `test-lists.sh` in the same directory. It only reads, so it is safe on any
   machine

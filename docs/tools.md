@@ -115,6 +115,7 @@ Only what editors and agents need runs on the machine itself.
 | `pyright`, `typescript-language-server`, `typescript` | Language servers for the agents | `typescript` stays on version 6, because the server does not work with 7 |
 | `uv` | Python packages, environments and versions | Replaces `pip`, `venv` and `pyenv` in daily use |
 | `ruff` | Checks and formats Python | A `uv` tool, so that editors find it |
+| `pytest` | Runs Python tests outside of a project | A `uv` tool with an environment of its own, so it does not find the packages of a project. There, `uv run pytest` runs the one of the project |
 | `nbdime`, `nbstripout` | Readable diffs of notebooks, commits without their outputs | `nbstripout` does nothing until you turn it on in a repository |
 | .NET SDK, `csharp-ls` | Language server for C# | One SDK, the newest, straight from Microsoft, because the server needs it. When a new major version comes out, the older one stays, because a project may need it. `update-all` updates it too, as long as Microsoft supports it, and then names it with the command that deletes it. Only the latest SDK of each major version is kept, so a project that pins one in `global.json` needs `"rollForward": "latestFeature"` there. Usage data is turned off |
 | `build-essential`, `pkg-config`, `cmake`, `python3-venv`, and the libraries `lib*` | Build and run other tools | From apt |
@@ -123,7 +124,7 @@ Only what editors and agents need runs on the machine itself.
 
 | Tool | What for | Settings and reasons |
 |------|----------|----------------------|
-| Claude Code | Coding agent | Its sandbox is on, and it asks before it uses Docker, see [the guide](setup.md#the-sandbox-of-the-agents). Its plugins are in the next table |
+| Claude Code | Coding agent | Its sandbox is on, and it asks before it uses Docker, see [the guide](setup.md#the-sandbox-of-the-agents). [Its status line](../linux/_shared/config/claude/statusline-command.sh) shows the model with its effort, the version, how much of the context is left and how much of the weekly limit is used, and in a repository the worktree, the branch, and how many files are changed and commits not pushed. One of your own stays. Its plugins are in the next table |
 | Codex | Coding agent | From the installer of OpenAI, so that it needs no Node.js and starts whichever version a terminal has selected. Turns its sandbox on by itself, otherwise defaults |
 | OpenCode (`opencode-ai`) | Coding agent | Defaults. Without `opencode-ai` in the list, nothing is set up for it |
 | Orca ADE | Several agents side by side, each in its own copy of the project | Its skills are installed for all agents: `orca-cli` lets them use its terminals and copies, `orchestration` hand work to each other, and `orca-computer-use` operate windows |
@@ -221,10 +222,10 @@ These downloads are checked as well, and not installed if the check fails or is 
 |------|-------|
 | Tools and fonts from GitHub, Neovim, Orca | SHA-256 from GitHub or the project |
 | The fonts of the desktop on Debian | SHA-256 in `packages.sh`. Canonical names none, so the files were compared with those in the signed package of Ubuntu |
-| `uv`, also when it is updated | SHA-256 of its installer from GitHub; the installer then compares the program |
+| `uv` and Codex, also when they are updated | SHA-256 of their installers from GitHub; the installer then compares the program |
 | .NET SDK, JetBrains Toolbox, `rustup`, the Rust toolchain for Alacritty | Checksum of the publisher |
 | `nvm`, Alacritty | Signature of the maintainers. The libraries Alacritty is built with have their checksums in its source code |
-| Claude Code, Codex, herdr, Node.js | Their installers, or `nvm`, compare a checksum. For Claude Code, nobody compares the signature that Anthropic publishes for its list of checksums |
+| Claude Code, herdr, Node.js | Their installers, or `nvm`, compare a checksum. For Claude Code, nobody compares the signature that Anthropic publishes for its list of checksums |
 | Packages from npm, the `uv` tools | npm and `uv` compare them with the checksum in the registry |
 | The extension of the Azure CLI | The Azure CLI compares it with the SHA-256 in the list of Microsoft |
 | `csharp-ls` | Signature of NuGet, with `dotnet nuget verify`, because `dotnet tool` would install a changed package |
@@ -232,7 +233,7 @@ These downloads are checked as well, and not installed if the check fails or is 
 
 For the rest, nobody compares anything. It comes over an encrypted connection from its publisher:
 
-- the installer scripts of Oh My Zsh, Claude Code, Codex and herdr, and the GNOME extensions;
+- the installer scripts of Oh My Zsh, Claude Code and herdr, and the GNOME extensions;
 - what is cloned with Git without a signature: the Zsh plugins, the themes, the LazyVim starter, the Neovim plugins and what they download themselves, such as the program for the Markdown preview;
 - the parsers of Neovim, which are compiled here from their source code;
 - the tools Mason installs in Neovim, except for those from npm and PyPI;

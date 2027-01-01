@@ -813,7 +813,7 @@ const data = [
       { title: 'Small helpers', label: 'worth knowing', rows: [
         ['Examples for a command', '`tldr tar`'],
         ['Query JSON / YAML', '`jq` · `yq`', "$ jq '.items[].name' data.json\n$ yq '.services | keys' compose.yml"],
-        ['Rerun when a file changes', '`entr`', '$ fd -e py | entr -c pytest'],
+        ['Rerun when a file changes', '`entr`', '$ fd -e py | entr -c uv run pytest'],
         ['Benchmark commands', "`hyperfine 'cmd a' 'cmd b'`"],
         ['Run project tasks from a justfile', '`just` · `just --list`'],
         ['Database shells', '`sqlite3 file.db` · `psql`', '$ psql -h localhost -U postgres'],
@@ -1081,7 +1081,7 @@ const data = [
       ]},
       { title: 'Find the commit that broke it', label: 'bisect', rows: [
         ['Start with a bad and a good commit', '`git bisect start`', '$ git bisect start HEAD v1.0\n# test, then say which it is:\n$ git bisect good      # or: git bisect bad'],
-        ['Let a command decide', '`git bisect run pytest`'],
+        ['Let a command decide', '`git bisect run uv run pytest`'],
         ['Finish', '`git bisect reset`'],
       ]},
       { title: 'Per repository', label: 'setup', rows: [
@@ -1172,7 +1172,7 @@ const data = [
       { title: 'Dockerfile for Python', label: 'uv · cached layers', rows: [
         ['Before the first build', '`uv lock`', '# writes uv.lock, which the Dockerfile copies'],
         ['Dependencies first, code last', '', 'FROM python:3.14-slim\nCOPY --from=ghcr.io/astral-sh/uv:0.14 /uv /usr/local/bin/uv\nWORKDIR /app\n\n# this layer is only rebuilt when the dependencies change\nCOPY pyproject.toml uv.lock ./\nRUN uv sync --locked --no-dev --no-install-project\n\nCOPY . .\nRUN uv sync --locked --no-dev\n# the command of the project; without a src folder: "main.py"\nCMD ["uv", "run", "--no-sync", "name"]'],
-        ['Keep junk out of the image', '`.dockerignore`', '.git\n.venv\n__pycache__\ndata/'],
+        ['Keep junk out of the image', '`.dockerignore`', '.git\n.venv\n__pycache__\ndata/\n# passwords, also in subfolders\n**/.env\n**/.env.*\n!**/.env.example\n**/.envrc'],
       ]},
     ],
   },
@@ -1209,7 +1209,7 @@ const data = [
         ['Tests: by name / stop at first / last failed', '`-k name` · `-x` · `--lf`', '$ uv run pytest -x --lf'],
       ]},
       { title: 'Node.js', label: 'nvm · npm', rows: [
-        ['Another version, in this shell', '`nvm install 24` · `nvm use 24`'],
+        ['Another version, in this shell', '`nvm install 24` · `nvm use 24`', '# global npm packages belong to one version, so a tool of the setup, such as prettier or opencode, can be missing after the switch. To run it anyway:\n$ nvm exec default prettier --write .'],
         ['The version a project asks for', '`nvm use`', '# reads .nvmrc'],
         ['Back to the default', '`nvm use default`'],
         ['Install exactly what is locked', '`npm ci`'],

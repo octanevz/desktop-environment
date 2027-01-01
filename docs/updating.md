@@ -65,7 +65,7 @@ Install it again in Neovim with `:MasonInstall pyright@1.1.413`. The next `updat
 `update-all` brings the shell settings and most tools up to date, but it installs no new packages from apt, npm or `uv`, and a completed setup script does nothing when you run it again. So:
 
 1. Run `update-all`.
-2. Run `check-setup`. It compares the machine with the new lists and names the script for everything that is missing.
+2. Run `check-setup`. It compares the machine with the new lists and names the script for everything that is missing. An extra of LazyVim is only shown as a note, because you may have turned it off: to add it, press `x` on it under `:LazyExtras` in Neovim.
 3. Run what `check-setup` names, in the folder of the scripts, and with `--force` only where it says so. For an unfinished Neovim, for example, it does not: the script then goes on where it stopped, while `--force` would start over. For `setup-01-devtools.sh --force`:
 
    ```bash
@@ -119,6 +119,14 @@ When `check-setup` only notes that a configuration file differs, compare it with
 3. Run `update-all` again.
 
 To keep your own settings apart from it, put them into another file in `~/.config/nvim/lua/plugins/`. LazyVim reads them all.
+
+**The status line of Claude Code** works the same way: `update-all` replaces `~/.claude/statusline-command.sh` as long as you have not changed it. To compare the two, in the folder of the scripts:
+
+```bash
+diff ~/.claude/statusline-command.sh config/claude/statusline-command.sh
+```
+
+`check-setup` prints the command that takes over the one of the repository. For a status line of your own, name another script under `"statusLine"` in `~/.claude/settings.json`; the scripts leave that alone.
 
 **If the setup is from before Bash was dropped:** `update-all` removes the settings for the interactive Bash, which now only runs scripts. The line in `~/.bashrc` does nothing any more and can stay. `sudo apt remove ble.sh` removes the package that is no longer needed.
 

@@ -12,6 +12,7 @@ set -euo pipefail
 # - Leaves OpenCode out when opencode-ai is not in lists.sh
 # - Turns on the sandbox of Claude Code, has it ask before it uses Docker,
 #   which runs outside of that, and checks that sandboxes work here
+# - Gives Claude Code a status line, unless it has one
 # - Stops at the first part that fails
 # - Says which of the two agents still needs a login
 #
@@ -178,6 +179,30 @@ for agent in "${AGENTS[@]}"; do
 done
 
 # -----------------------------------------------------------------------------
+# Install the status line of Claude Code
+# -----------------------------------------------------------------------------
+# It shows the model with its effort, the version, how much of the context is
+# left and how much of the weekly limit is used. In a repository, a second line
+# has the worktree, the branch, and the numbers of changed files and of commits
+# that are not pushed. Claude Code runs the script, and hands it the values as
+# JSON.
+#
+# The settings below name the script. update-all.sh keeps it current. A copy
+# with changes of your own stays.
+install_status_line() {
+    step "Install the status line of Claude Code"
+    case "$(status_line_state)" in
+        current) log "$CLAUDE_STATUS_LINE is up to date." ;;
+        changed) log "$CLAUDE_STATUS_LINE has changes of your own - leaving it untouched." ;;
+        *)
+            replace_file "$CLAUDE_STATUS_LINE" < "$SETUP_DIR/config/claude/statusline-command.sh"
+            log "Wrote $CLAUDE_STATUS_LINE."
+            ;;
+    esac
+}
+attempt "the status line of Claude Code" install_status_line
+
+# -----------------------------------------------------------------------------
 # Turn on the sandbox of Claude Code
 # -----------------------------------------------------------------------------
 # In it, the shell commands of Claude can only write to the project and to the
@@ -192,10 +217,10 @@ done
 # for somebody whose own settings allow all of Docker: it would undo that.
 #
 # Only what is missing is added to the settings: a value that is there wins, so
-# "enabled": false stays, and the two lists are joined with those that are
-# there. /sandbox in Claude Code changes the sandbox for one project.
-turn_on_sandbox() {
-    step "Turn on the sandbox of Claude Code"
+# "enabled": false stays, a status line of your own too, and the two lists are
+# joined with those that are there. /sandbox in Claude Code changes the sandbox for one project.
+add_claude_settings() {
+    step "Turn on the sandbox and the status line of Claude Code"
     need jq
     CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
     # jq reads the file itself. As an argument, the settings could be seen in
@@ -218,7 +243,7 @@ turn_on_sandbox() {
             | join_list(.permissions.ask; $ours; $theirs)
             | join_list(.sandbox.excludedCommands; $ours; $theirs)' \
         "$SETUP_DIR/config/claude/settings.json" "$TMP_DIR/claude-old.json" 2> /dev/null)"; then
-        failed "the sandbox of Claude Code - $CLAUDE_SETTINGS is not valid JSON; correct it"
+        failed "the settings of Claude Code - $CLAUDE_SETTINGS is not valid JSON; correct it"
     elif [ "$(jq -S . <<< "$CLAUDE_MERGED")" = "$(jq -S . "$TMP_DIR/claude-old.json")" ]; then
         log "$CLAUDE_SETTINGS already has these settings."
     else
@@ -228,14 +253,14 @@ turn_on_sandbox() {
             log "Backed up $CLAUDE_SETTINGS -> $CLAUDE_BACKUP"
         fi
         replace_file "$CLAUDE_SETTINGS" <<< "$CLAUDE_MERGED"
-        log "Added the sandbox and what is missing of the rules for Docker to $CLAUDE_SETTINGS."
+        log "Added what was missing of the sandbox, the rules for Docker and the status line to $CLAUDE_SETTINGS."
     fi
 
     # A folder that does not exist when Claude Code starts cannot be written
     # to.
     mkdir -p "$HOME/.cache/uv" "$HOME/.npm/_cacache" "$HOME/.nuget/packages"
 }
-attempt "the sandbox of Claude Code" turn_on_sandbox
+attempt "the settings of Claude Code" add_claude_settings
 
 # -----------------------------------------------------------------------------
 # Point out the missing logins
