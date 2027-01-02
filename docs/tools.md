@@ -213,7 +213,7 @@ Notes that are there already are not deleted: those of Claude Code are in `~/.cl
 | Terminal Ptyxis, only on Ubuntu | **Its profiles are replaced by a single one** with the colours Horizon, as in Alacritty. |
 | Text editor | Line numbers, an overview map, a line at the right margin, the current line highlighted, the colours Cobalt, four spaces instead of a tab. No spell check and no line wrapping |
 | Calculator | Starts in the advanced mode |
-| Desktop icons | Large and sorted by name; no icons for the home folder, the trash and drives, which the file manager shows |
+| Desktop icons | Large, sorted by name and starting at the top left, as on Windows; Ubuntu would start at the bottom right. No icons for the home folder, the trash and drives, which the file manager shows |
 | VMware guest tools | Adapt the resolution and share the clipboard. On a PC with Ubuntu, `ubuntu-drivers-common` finds the recommended drivers, and they are installed instead. Debian has the drivers in its kernel, except for those of NVIDIA, which [you install yourself](https://wiki.debian.org/NvidiaGraphicsDrivers) |
 | `dconf-cli`, `desktop-file-utils`, `fontconfig`, `mesa-utils` | Load the GNOME settings, register Alacritty as a program and the fonts, show whether graphics are accelerated (`glxinfo -B`) |
 
