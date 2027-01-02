@@ -1,78 +1,92 @@
-# Desktop Environment Setup Scripts
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo-light.svg" alt="Dev Workstation" width="480">
+  </picture>
+</h1>
 
-> **Important:** These scripts are tailored to the author's personal setup and preferences. Do not run them blindly on your system. Review every script carefully before execution. If you find this useful, fork the repository and adapt the scripts to your own needs rather than using them as-is.
+An opinionated setup that turns a fresh Ubuntu or Debian installation into a complete development workstation, with as little manual work as possible.
 
-## Purpose
+**Tested with Ubuntu 26.04.1 LTS and Debian 13.8 in containers, and an earlier state with Ubuntu in a virtual machine.** [What was tested, and how](docs/testing.md).
 
-Automation scripts for setting up desktop environments from scratch, primarily for software development. The goal is to go from a fresh OS install to a fully configured development workstation with minimal manual intervention.
+## Is this for you?
 
-## Available Setups
+Different folks, different needs. These scripts install the tools one developer likes, configured the way that developer likes them. Check thoroughly whether that suits you before you run anything. There are two good ways to use this repository:
 
-### Debian 13 (Trixie) - Development
+- **Fork it** and change it to fit your needs. This is the recommended way. [The guide](docs/setup.md#1-clone-the-repository) says what to change in its commands then.
+- **Build your own** and use this one as inspiration.
 
-Location: `linux/debian/13-trixie-dev/`
+> [!WARNING]
+> The scripts have been tested in containers. On Ubuntu, their state of 2027-01-01 also had a run in a virtual machine, with everything except the SSH keys. Later changes, such as the agents without sandboxes and the question before an update of Docker, were not part of it: [what is still open](docs/testing.md#checks-in-a-real-virtual-machine). For Debian, the whole run is. They have never run on a PC or laptop that runs Linux directly. A virtual machine is the recommended way to use them: if something goes wrong, you go back to a backup and nothing else is affected.
 
-A set of scripts intended to be run sequentially on a fresh Debian 13 (Trixie) installation. Each script handles a specific layer of the setup:
+**Which tools do you use?** I'd be happy to hear what works for you and what is worth adding here, whether tools, settings or anything else. [Open an issue](https://github.com/octanevz/dev-workstation/issues) and tell me.
 
-| Script | What it does |
-|--------|-------------|
-| `setup_0_packages.sh` | Updates the OS, installs essential packages (curl, git, gpg, mesa-utils, etc.), installs Oh My Zsh with autosuggestions and syntax highlighting, sets Zsh as the default shell |
-| `setup_1_devtools.sh` | Installs Docker Engine, Google Chrome, Visual Studio Code, Node.js 24 (via nvm), npm packages (Angular CLI, Codex CLI), .NET 10 LTS, Claude Code, and registers `upd`/`updall` shell aliases |
-| `setup_2_claude_code_plugins.sh` | Installs Claude Code plugins (superpowers, context7, feature-dev, frontend-design, hookify, and others) |
-| `setup_3_jetbrains_toolbox.sh` | Installs JetBrains Toolbox |
-| `setup_4_docker_images.sh` | Pulls Docker images: PostgreSQL 18, Jupyter SciPy Notebook, Jupyter PyTorch Notebook |
+## What you get
 
-Two maintenance scripts are also included and registered as shell aliases during setup:
+The same on Ubuntu 26.04 LTS and Debian 13 (Trixie):
 
-| Script | Alias | What it does |
-|--------|-------|-------------|
-| `upd.sh` | `upd` | Updates and cleans up Debian packages |
-| `updall.sh` | `updall` | Updates Debian packages, global npm packages, and Claude Code |
+| | |
+|---|---|
+| **Shell** | Zsh with Oh My Zsh, `atuin`, `fzf`, `zoxide`, `direnv` and many terminal tools |
+| **Terminal** | Alacritty, herdr |
+| **Editors** | Neovim with LazyVim, Visual Studio Code, JetBrains Toolbox |
+| **Containers** | Docker with Compose, `lazydocker`, `dive`, `hadolint` |
+| **Docker images** (optional) | Jupyter, PyTorch, PostgreSQL |
+| **Languages** | Python (`uv`, Ruff), Node.js LTS, latest .NET; Neovim is set up for these and for Rust and SQL |
+| **AI agents** | Claude Code, Codex, OpenCode and Orca ADE, with plugins and skills |
+| **Git and cloud** | `lazygit`, `delta`, the CLIs of GitHub, Azure, AWS, OVHcloud and Runpod, readable notebook diffs |
+| **Desktop** | GNOME settings, tiling, dock, Google Chrome, GIMP |
 
-### Running the scripts
+[Tools, settings and reasons](docs/tools.md) lists everything the setup installs, how it is configured and why.
 
-Assuming the repo has been cloned to `~/github/octanevz/desktop-environment`:
+## What you need, and what changes
 
-1. Navigate to the setup directory and make the scripts executable:
-   ```bash
-   cd ~/github/octanevz/desktop-environment/linux/debian/13-trixie-dev
-   chmod +x *.sh
-   ```
-2. Install packages and set up the shell:
-   ```bash
-   ./setup_0_packages.sh # reboot when prompted
-   ```
-3. After reboot, open your terminal and navigate back to the setup directory:
-   ```bash
-   cd ~/github/octanevz/desktop-environment/linux/debian/13-trixie-dev
-   ```
-4. Install applications and dev tools:
-   ```bash
-   ./setup_1_devtools.sh # reboot when prompted
-   ```
-5. After reboot, open your terminal and navigate back to the setup directory. Then run any of the optional scripts as needed:
-   ```bash
-   cd ~/github/octanevz/desktop-environment/linux/debian/13-trixie-dev
-   ./setup_2_claude_code_plugins.sh # optional
-   ./setup_3_jetbrains_toolbox.sh # optional
-   ./setup_4_docker_images.sh # optional
-   ```
+- **A 64-bit PC with an Intel or AMD processor** (x86-64). ARM is currently not supported.
+- **A fresh installation with the GNOME desktop** and a user with `sudo` rights.
+- **Disk space:** plan for at least 60 GB, and more for your own Docker images.
+- **An internet connection:** several gigabytes are downloaded.
 
-## Repository Structure
+The setup also changes defaults you may be used to:
 
+- The interface is English, with **German formats and a German keyboard**. [Before you start](docs/setup.md#before-you-start) shows where to change that.
+- **Zsh** becomes the default shell, **Alacritty** the terminal, **Chrome** the browser and **Neovim** the editor in the terminal.
+- The dock, the look and several shortcuts of GNOME are replaced. Debian gets the desktop of Ubuntu, with the same shortcuts. The old settings are saved.
+- **The screen no longer locks by itself,** because the host does that for a virtual machine.
+- **Your user joins the group `docker`,** so that Docker works without `sudo`. Every program you start then has a way to the rights of root.
+- **Claude Code and Codex run without a sandbox, on purpose,** so that your logins work for them. The virtual machine is the protection layer, so [back it up regularly](docs/virtual-machine.md#back-up-regularly). [The guide](docs/setup.md#what-the-agents-may-do) says what it does not protect.
+
+## Getting started
+
+1. [Create a virtual machine](docs/virtual-machine.md), install Ubuntu or Debian in it and back it up. Skip this if you already have one.
+2. [Run the setup scripts](docs/setup.md). They are the same for both systems.
+3. Do what remains to be done by hand, such as SSH keys, logins and the first start of some applications. [The guide](docs/setup.md#what-remains-to-be-done-by-hand) lists it.
+
+## Daily use
+
+- `update-all` [keeps everything up to date](docs/updating.md), `clean-tmp` frees disk space.
+- [`cheatsheet.html`](cheatsheet.html) lists the shortcuts and commands. Open it in a browser; it works offline.
+- Projects are [developed in containers](docs/setup.md#developing-in-containers). Agents can [do their whole work there](docs/setup.md#agents-in-a-container) too, up to the pull request.
+
+## If something goes wrong
+
+Run `check-setup`, or `~/github/octanevz/dev-workstation/linux/_shared/check-setup.sh` as long as that command does not exist yet. It lists what does not work and which script solves it. [More help](docs/setup.md#if-something-goes-wrong) is in the guide.
+
+## Development
+
+The commit hooks run shfmt, shellcheck, markdownlint, Prettier, Ruff and gitleaks, all of which the setup installs, and check that the scripts agree with their lists. Turn them on once per clone:
+
+```bash
+pre-commit install
 ```
-linux/
-  debian/
-    13-trixie-dev/ # Debian 13 Trixie development setup
-      setup_0_packages.sh
-      setup_1_devtools.sh
-      setup_2_claude_code_plugins.sh
-      setup_3_jetbrains_toolbox.sh
-      setup_4_docker_images.sh
-      upd.sh
-      updall.sh
-```
+
+The shell formatting style is in `.editorconfig`, so `shfmt -w <file>` needs no flags. When a tool or setting changes, change it in `docs/tools.md` too, and a shortcut in `cheatsheet.html`.
+
+The scripts are in [`linux/_shared/`](linux/_shared/), what differs between the releases of Ubuntu and Debian in a folder for each, and [the project context](context/project-context.md#adding-a-release) says how to add one.
+
+[`CLAUDE.md`](CLAUDE.md) and [`context/project-context.md`](context/project-context.md) give AI agents the context of the project: scope, decisions and conventions.
+
+In Claude Code, `/review-setup` reviews the setup together with Codex and writes `findings.md` and `ideas.md` into `docs/review/`, which Git ignores. Move what you do not want to "Considered but dropped", then `/fix-findings` and `/implement-ideas` work off the rest.
 
 ## License
 
-BSD 3-Clause. See [LICENSE](LICENSE) for details.
+BSD 3-Clause. See [LICENSE](LICENSE).

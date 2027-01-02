@@ -1,0 +1,299 @@
+#!/bin/bash
+set -euo pipefail
+
+# =============================================================================
+# This script performs the following tasks:
+# - Asks for the Git identity (name and email) and sets it
+# - Sets the Git behavior this setup assumes (rebase on pull, prune on
+#   fetch, an upstream on the first push, and friends)
+# - Configures delta as the pager when it is installed
+# - Makes the diffs of Jupyter notebooks readable when nbdime is installed
+# - Registers the Git LFS filters when git-lfs is installed
+#
+# It does NOT log in to GitHub: setup-services.sh does. Nor does it touch SSH:
+# setup-ssh.sh does, once you have copied your keys into ~/.ssh.
+#
+# It does NOT configure commit signing: signing everything by default fails
+# closed wherever the key cannot be reached - an SSH session, cron, a
+# container - and a commit is refused rather than made unsigned. Sign the
+# commits that want it with "git commit -S" instead.
+#
+# Run this AFTER setup-00-packages.sh (git, git-delta, git-lfs),
+# setup-01-devtools.sh (Neovim as the editor, nbdime) and setup-06-configs.sh.
+#
+# Unlike the other scripts here, this one ASKS rather than assuming: the
+# identity is personal, and hardcoding one would put the author's address into
+# every fork's commits. Existing values are offered as the default, so
+# re-running is a matter of pressing Enter. Set GIT_USER_NAME and
+# GIT_USER_EMAIL in the environment to skip the questions entirely:
+#
+#   GIT_USER_NAME="Ada Lovelace" GIT_USER_EMAIL=ada@example.com \
+#       ./setup-07-git.sh
+#
+# With no terminal attached, the script uses those variables and whatever is
+# already configured. If that leaves the identity unset, it stops.
+#
+# Every setting is written with "git config --global" rather than by copying
+# a complete ~/.gitconfig into place. A .gitconfig is not only ours: "gh auth
+# setup-git" writes a credential helper into it, JetBrains and VS Code write
+# their merge tools, and a machine picks up host-specific remotes over time.
+# Copying a file in would silently delete all of that, so each key is set on
+# its own and anything not listed here is left untouched.
+#
+# The script is therefore safe to re-run - it reports only the keys whose
+# value actually changed.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Configuration
+# -----------------------------------------------------------------------------
+# The identity is asked for below; these are only the defaults for the
+# environment variables that skip the questions.
+GIT_USER_NAME="${GIT_USER_NAME:-}"
+GIT_USER_EMAIL="${GIT_USER_EMAIL:-}"
+
+# Whether there is someone to ask. Everything interactive below is skipped
+# when there is not, so the script still runs unattended.
+if [ -t 0 ]; then
+    INTERACTIVE=1
+else
+    INTERACTIVE=0
+fi
+
+# shellcheck source=common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+setup_begin "$@"
+stop_at_failure
+need_from setup-00-packages delta git git-lfs
+need_from setup-01-devtools nbshow
+
+# -----------------------------------------------------------------------------
+# Set one global configuration key
+# -----------------------------------------------------------------------------
+# Reports what changed and stays quiet about what did not, so a re-run prints
+# the difference rather than the whole configuration. --get exits non-zero
+# when the key is unset, which is not an error here - hence the || true.
+#
+# A file that ~/.gitconfig includes can set the key again. It is not changed,
+# but named, because Git then uses another value than the one written here.
+set_config() {
+    local key=$1 value=$2 current effective
+
+    current="$(git_config --get "$key" || true)"
+
+    if [ "$current" = "$value" ]; then
+        return
+    fi
+
+    # --replace-all, not a plain set: a key that somehow ended up with
+    # several values (a hand-edited .gitconfig) makes a single value
+    # assignment fail outright - "cannot overwrite multiple values".
+    git config --global --replace-all "$key" "$value"
+
+    if [ -n "$current" ]; then
+        log "  $key: $current -> $value"
+    else
+        log "  $key = $value"
+    fi
+
+    effective="$(git_effective "$key" || true)"
+    if [ "$effective" != "$value" ]; then
+        left_out "$key = $value has no effect, because $(git_origin "$key") sets it to $effective"
+    fi
+}
+
+# -----------------------------------------------------------------------------
+# Ask for one value
+# -----------------------------------------------------------------------------
+# Prints the prompt with the default in brackets and returns what was typed,
+# or the default when the answer is empty. Asks again while the answer is
+# empty and there is no default, so the caller always gets something back.
+#
+# The answer is returned in ASK_RESULT rather than printed, so that end of
+# input can be reported as a failure: read through a command substitution, a
+# failing read could not stop the caller - set -e does not cross that
+# boundary - and Ctrl-D at a prompt with no default spun here forever.
+#
+# Returns non-zero when there is nothing more to read; every caller must
+# handle that.
+ask() {
+    local prompt=$1 default=${2:-}
+
+    while true; do
+        if [ -n "$default" ]; then
+            if ! read -r -p "$prompt [$default]: " ASK_RESULT; then
+                echo >&2
+                echo "  End of input - nothing to read." >&2
+                return 1
+            fi
+            ASK_RESULT="${ASK_RESULT:-$default}"
+        else
+            if ! read -r -p "$prompt: " ASK_RESULT; then
+                echo >&2
+                echo "  End of input - nothing to read." >&2
+                return 1
+            fi
+        fi
+
+        if [ -n "$ASK_RESULT" ]; then
+            return 0
+        fi
+
+        echo "  A value is required." >&2
+    done
+}
+
+# -----------------------------------------------------------------------------
+# Set the identity
+# -----------------------------------------------------------------------------
+# The order is: what the environment says, then what Git already has, then
+# what is typed in. So a machine that is already configured only needs Enter,
+# and a fresh one is asked once.
+step "Configure Git"
+log "Setting the Git identity..."
+
+CURRENT_NAME="$(git_config --get user.name || true)"
+CURRENT_EMAIL="$(git_config --get user.email || true)"
+
+if [ -z "$GIT_USER_NAME" ] && [ "$INTERACTIVE" = "1" ]; then
+    ask "  Your name" "$CURRENT_NAME" || exit 1
+    GIT_USER_NAME="$ASK_RESULT"
+fi
+GIT_USER_NAME="${GIT_USER_NAME:-$CURRENT_NAME}"
+
+if [ -z "$GIT_USER_EMAIL" ] && [ "$INTERACTIVE" = "1" ]; then
+    while true; do
+        ask "  Your email" "$CURRENT_EMAIL" || exit 1
+        GIT_USER_EMAIL="$ASK_RESULT"
+        # Deliberately loose: this catches a typed-in mistake such as a
+        # missing @, not every address RFC 5322 forbids.
+        if [[ "$GIT_USER_EMAIL" == *@*.* && "$GIT_USER_EMAIL" != *" "* ]]; then
+            break
+        fi
+        echo "  That does not look like an email address." >&2
+    done
+fi
+GIT_USER_EMAIL="${GIT_USER_EMAIL:-$CURRENT_EMAIL}"
+
+# From here on this run is no longer "the run that completed earlier", so the
+# marker goes before the first write rather than at the end: a --force run
+# that stops in the middle would otherwise leave
+# it standing, and the next plain run would exit at once believing the work
+# was done. setup_end writes it again when the run really does finish.
+#
+# Deliberately below the prompts and their exit paths: abandoning the script
+# at the name prompt changes nothing, and must therefore lose nothing either.
+setup_invalidate
+
+# Without a terminal and without either source, there is nothing to set, and
+# committing with a guessed identity is worse than none.
+set_identity() {
+    if [ -z "$GIT_USER_NAME" ] || [ -z "$GIT_USER_EMAIL" ]; then
+        echo "No Git identity available and no terminal to ask on." >&2
+        echo "Set GIT_USER_NAME and GIT_USER_EMAIL, or run this from a terminal." >&2
+        return 1
+    fi
+    set_config user.name "$GIT_USER_NAME"
+    set_config user.email "$GIT_USER_EMAIL"
+    log "  Commits are authored as $(git_effective user.name) <$(git_effective user.email)>."
+}
+attempt "the Git identity" set_identity
+
+# -----------------------------------------------------------------------------
+# Set the behavior
+# -----------------------------------------------------------------------------
+# Only settings that change what a bare Git command does, each one because the
+# default is a worse fit for this setup - not a dump of every knob Git has.
+# They are in lists.sh, with the reasons.
+set_behavior() {
+    local entry
+    log "Setting the Git behavior..."
+
+    for entry in "${GIT_SETTINGS[@]}"; do
+        set_config "${entry%%|*}" "${entry#*|}"
+    done
+}
+attempt "the Git behavior" set_behavior
+
+# -----------------------------------------------------------------------------
+# Configure delta as the pager
+# -----------------------------------------------------------------------------
+# git-delta comes from setup-00-packages.sh. It is checked for rather than
+# assumed: pointing core.pager at a binary that is not there breaks every diff
+# command, which is a bad trade for a cosmetic improvement. lazygit does not
+# read core.pager; config/lazygit/config.yml names delta for it, which then
+# takes its options from here.
+use_delta() {
+    local entry
+    need delta
+    log "Configuring delta as the pager..."
+    for entry in "${DELTA_SETTINGS[@]}"; do
+        set_config "${entry%%|*}" "${entry#*|}"
+    done
+}
+attempt "delta as the pager" use_delta
+
+# -----------------------------------------------------------------------------
+# Make the diffs of Jupyter notebooks readable
+# -----------------------------------------------------------------------------
+# A notebook is JSON with its images embedded, so its plain diff is unreadable.
+# With a textconv, Git compares what nbdime's nbshow prints instead: the source
+# and the outputs of each cell, with an image cut down to its checksum. Only
+# what is shown changes, not what is committed or merged.
+#
+# This rather than nbdime's own "nbdime config-git", which registers an
+# external diff program: delta drops nearly all of that one's output, and "git
+# log -p" does not call it. nbdiff-web is still there for a closer look.
+#
+# The cat is for what nbshow cannot read - a notebook with conflict markers in
+# it, say. A textconv that fails ends the whole "git diff", the other files
+# included. Git appends the file name to the command, hence the function.
+#
+# Which files it applies to can only be said in an attributes file, so this
+# adds a line to the global one, unless that already has one that says how to
+# diff *.ipynb. One in a comment, or about something else, does not count.
+show_notebook_diffs() {
+    need nbshow
+    log "Configuring the notebook diffs..."
+    # shellcheck disable=SC2016 # $1 is for the shell Git runs this in
+    set_config diff.jupyternotebook.textconv \
+        'f() { nbshow --sources --outputs "$1" 2> /dev/null || cat "$1"; }; f'
+
+    ATTRIBUTES="$(git_attributes)"
+    if [ "$(notebook_rule)" = "none" ]; then
+        mkdir -p "$(dirname "$ATTRIBUTES")"
+        # The leading newline keeps a last line without one intact.
+        printf '\n*.ipynb diff=jupyternotebook\n' >> "$ATTRIBUTES"
+        log "  Added *.ipynb to $ATTRIBUTES"
+    fi
+}
+attempt "the notebook diffs" show_notebook_diffs
+
+# -----------------------------------------------------------------------------
+# Register the Git LFS filters
+# -----------------------------------------------------------------------------
+# git-lfs comes from setup-00-packages.sh. Without the filters registered, a
+# clone of a repository that uses LFS succeeds and leaves every large file as a
+# one-line text pointer - which is why this is set up before such a repository
+# is ever met, rather than after the confusing part.
+#
+# --skip-repo writes the global filter configuration and nothing else: a plain
+# "git lfs install" also drops hooks into whatever repository happens to be the
+# working directory, which is not this script's business.
+#
+# Checked rather than run blindly, so a re-run stays as quiet as set_config
+# does.
+register_lfs() {
+    need git-lfs
+    if lfs_registered; then
+        log "The Git LFS filters are already registered."
+    else
+        log "Registering the Git LFS filters..."
+        git lfs install --skip-repo
+    fi
+}
+attempt "the Git LFS filters" register_lfs
+
+log "Review the result with: git config --global --list"
+
+setup_end

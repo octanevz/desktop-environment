@@ -1,0 +1,491 @@
+#!/bin/bash
+set -euo pipefail
+
+# =============================================================================
+# This script performs the following tasks:
+# - Updates the OS and installs required packages
+# - Sets an English UI with German date, number and paper formats
+# - Installs Oh My Zsh with the autosuggestions, syntax highlighting and
+#   fzf-tab plugins
+# - Sets Zsh as the default shell
+# - Sets up Zsh with the files in config/shell: PATH, the aliases, atuin as the
+#   Ctrl-R history, zoxide as the z directory jumper, the keys of fzf, direnv,
+#   nvm and bat for man pages. Login shells, also of Bash, get the same PATH
+# - Installs the LazyVim prerequisites (ripgrep, fd, fzf, the Nerd Font
+#   symbols and friends)
+# - Installs MesloLGM Nerd Font Mono, the terminal font. A font that is there
+#   already is only moved to a newer release after a question, which
+#   UPDATE_FONTS=1 or 0 answers beforehand
+# - Shims fdfind as fd and batcat as bat in ~/.local/bin
+# - Downloads the tldr pages
+# - Creates ~/.ssh, for the keys you copy there
+# - Installs the VMware guest tools for the desktop (open-vm-tools-desktop)
+#   in a VMware virtual machine, or the proprietary drivers on bare metal
+# - Removes Firefox, only when asked to with REMOVE_FIREFOX=1
+# - Stops at the first part that fails; the next run continues from there
+# - Reboots the system after installation
+# =============================================================================
+
+# shellcheck source=common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+setup_begin "$@"
+log_run "$@"
+stop_at_failure
+need_desktop
+
+# Only fonts that are there are asked about. Those that are missing or not
+# complete are installed in any case. On a fresh system there is neither a font
+# nor curl.
+if is_there curl; then
+    offer FONTS "the Nerd Fonts" "$(nerd_fonts_version)" ryanoasis/nerd-fonts "over 100 MB"
+else
+    UPDATE_FONTS="${UPDATE_FONTS:-0}"
+fi
+sudo_keepalive
+
+# Nothing between here and the end leaves the machine untouched - it installs
+# packages straight away - so the completion marker goes now.
+setup_invalidate
+
+# -----------------------------------------------------------------------------
+# Prepare the package sources of the system
+# -----------------------------------------------------------------------------
+# What this and the other functions that differ between Ubuntu and Debian do is
+# in distro.sh of the release: prepare_package_sources, generate_locales,
+# install_hardware_drivers and uninstall_firefox.
+step "Install the packages"
+attempt "the package sources of the system" prepare_package_sources
+
+# -----------------------------------------------------------------------------
+# Update OS and install some required packages
+# -----------------------------------------------------------------------------
+# Which ones, and what the less obvious of them are for, is in lists.sh, and in
+# packages.sh of the release.
+#
+# --error-on=any, because apt update otherwise exits with 0 even when it could
+# not reach a package source. The other scripts pass it as well. There are no
+# keys to renew yet on the first run.
+log "Updating the OS and installing the required packages..."
+renew_apt_keys
+attempt "the package lists - sudo apt update" sudo apt update -y --error-on=any
+attempt "the system update - sudo apt upgrade" sudo apt upgrade -y
+
+# apt installs all of them or none, and names the one it does not know, after a
+# package was renamed for example.
+attempt "the packages" sudo apt install -y "${APT_PACKAGES[@]}"
+
+# apt only downloads the index of command-not-found once that is installed.
+index_commands() {
+    if [ -x /usr/lib/cnf-update-db ] && [ ! -s /var/lib/command-not-found/commands.db ]; then
+        sudo apt update --error-on=any
+    fi
+}
+attempt "the index of command-not-found - sudo apt update" index_commands
+
+# What the packages.sh of the release says is in the way.
+if [ ${#APT_UNWANTED[@]} -gt 0 ]; then
+    attempt "removing ${APT_UNWANTED[*]}" sudo apt remove -y "${APT_UNWANTED[@]}"
+fi
+
+remove_unused_packages() {
+    sudo apt autoremove -y
+    sudo apt clean -y
+}
+attempt "removing unused packages - sudo apt autoremove" remove_unused_packages
+
+# -----------------------------------------------------------------------------
+# Configure the locale
+# -----------------------------------------------------------------------------
+# English interface, German formats. LANG and LANGUAGE stay en_US so menus,
+# messages and man pages are English, while the categories below switch to
+# de_DE for dates, 24-hour time, decimal commas, A4 paper, metric units and
+# Monday as the first day of the week.
+#
+# FORMAT_CATEGORIES is exactly the set GNOME's own Formats setting overrides.
+# The categories NOT listed - LC_CTYPE, LC_COLLATE, LC_MESSAGES, LC_NAME and
+# LC_IDENTIFICATION - are deliberately left to follow LANG, and that is what
+# keeps the interface English.
+#
+# Know one side effect before keeping LC_NUMERIC: a comma becomes the decimal
+# separator for every program in the session, so "printf '%.2f' 1234.56" fails
+# and tools that parse numbers in the C format can misread them. If that gets
+# in the way, put "export LC_NUMERIC=C" at the end of ~/.zshrc, for the
+# terminal, or LC_NUMERIC=C in front of a single command. Taking LC_NUMERIC off
+# the list is not enough: GNOME still sets it from its region, and a line that
+# is in /etc/locale.conf already stays there.
+configure_locale() {
+    step "Configure the locale"
+    log "Configuring the locale ($UI_LOCALE interface, $FORMATS_LOCALE formats)..."
+
+    # Both locales are made available, not just the German one: update-locale
+    # validates every value it is given and refuses the entire call if any of
+    # them is missing, so assuming the installer already produced en_US.UTF-8
+    # would make this fail on an install done in another language.
+    generate_locales "$UI_LOCALE" "$FORMATS_LOCALE"
+
+    # The same check update-locale performs, so a missing locale is reported
+    # here by name rather than as a rejected update-locale call further down.
+    # locale exits with 0 either way; what gives a missing one away is the
+    # error it prints.
+    for locale_name in "$UI_LOCALE" "$FORMATS_LOCALE"; do
+        if [ -n "$(LC_ALL="$locale_name" locale charmap 2>&1 > /dev/null)" ]; then
+            echo "The locale $locale_name is not available after locale-gen." >&2
+            echo "Check the locale-gen output above; 'locale -a' lists what exists." >&2
+            return 1
+        fi
+    done
+
+    # update-locale writes /etc/locale.conf (both systems link the old
+    # /etc/default/locale to it), which PAM puts into the environment of every
+    # login - terminals, SSH sessions and cron alike.
+    LOCALE_ASSIGNMENTS=(
+        "LANG=$UI_LOCALE"
+        "LANGUAGE=${UI_LOCALE%%.*}:${UI_LOCALE%%_*}"
+    )
+    for category in "${FORMAT_CATEGORIES[@]}"; do
+        LOCALE_ASSIGNMENTS+=("$category=$FORMATS_LOCALE")
+    done
+
+    sudo update-locale "${LOCALE_ASSIGNMENTS[@]}"
+    log "  Wrote /etc/locale.conf."
+
+    # GNOME does not take its formats from /etc/locale.conf: gnome-session
+    # exports the same categories from its own Formats setting, so that has to
+    # be set as well or the desktop session would quietly override what was
+    # just written. The two are set from the same variables above, so they
+    # cannot drift.
+    #
+    # The schema is org.gnome.system.locale, but the dconf path behind it is
+    # the legacy /system/locale/ - NOT /org/gnome/system/locale/ - which is why
+    # the write below names that path. It is written with dconf rather than
+    # gsettings set: gsettings exits 0 even when it could not reach dconf (it
+    # only prints a warning), so its status says nothing, whereas dconf write
+    # fails properly and says why. Both tools need the session bus to write.
+    #
+    # The list of schemas is read on its own, so that a gsettings that fails is
+    # noticed. On a desktop they are always there. In a container for tests,
+    # the package gsettings-desktop-schemas has them.
+    local schemas=""
+    need gsettings
+    schemas="$(gsettings list-schemas)"
+    if ! grep -qx "org.gnome.system.locale" <<< "$schemas"; then
+        echo "The settings of GNOME for the formats are missing (org.gnome.system.locale)." >&2
+        echo "They are part of the GNOME desktop, in the package gsettings-desktop-schemas." >&2
+        return 1
+    fi
+    set_dconf /system/locale/region "'$FORMATS_LOCALE'"
+
+    say_dconf_undo
+    log "  Log out and back in for the new locale to take effect."
+}
+attempt "the locale" configure_locale
+
+# -----------------------------------------------------------------------------
+# Install Oh My Zsh and plugins
+# -----------------------------------------------------------------------------
+step "Install Oh My Zsh and plugins"
+
+# The lines for .zshrc that follow need the file its installer creates. It
+# would also move an existing one aside, so nothing is written to it before.
+#
+# Its installer can break off at two points. Without a complete directory, it
+# would refuse to go on, so what is there is moved aside. With one but without
+# .zshrc, only its last step is missing: .zshrc is a copy of the template.
+install_oh_my_zsh() {
+    local dir="$HOME/.oh-my-zsh" template
+    template="$dir/templates/zshrc.zsh-template"
+    if [ -e "$dir" ] && { [ ! -f "$dir/oh-my-zsh.sh" ] || [ ! -f "$template" ]; }; then
+        log "Oh My Zsh is not complete in $dir."
+        move_aside "$dir"
+    fi
+    if [ -e "$dir" ]; then
+        log "Oh My Zsh is already installed at $dir. Skipping installation."
+        if [ ! -e "$HOME/.zshrc" ]; then
+            replace_file "$HOME/.zshrc" < "$template"
+            log "Created $HOME/.zshrc from its template."
+        fi
+    else
+        log "Installing Oh My Zsh..."
+        run_installer sh https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh --unattended
+    fi
+}
+attempt "Oh My Zsh" install_oh_my_zsh
+
+# Set Zsh as the default shell. Through sudo rather than plain chsh: chsh
+# authenticates on its own and would ask for the password a second time,
+# where sudo is covered by the timestamp sudo_keepalive primed at the start.
+set_login_shell() {
+    need zsh
+    if [ "$(getent passwd "$USER" | cut -d: -f7)" != "$(command -v zsh)" ]; then
+        log "Setting Zsh as the default shell..."
+        sudo chsh -s "$(command -v zsh)" "$USER"
+    else
+        log "Zsh is already the default shell."
+    fi
+}
+attempt "Zsh as the default shell" set_login_shell
+
+clone_zsh_plugin() {
+    local name="$1" url="$2" dir="$ZSH_CUSTOM_PLUGINS/$1"
+    if zsh_plugin_installed "$name"; then
+        log "$name is already installed. Skipping."
+        return
+    fi
+    if [ -e "$dir" ]; then
+        log "$name is not complete."
+        move_aside "$dir"
+    fi
+    log "Installing $name..."
+    clone_into "$dir" "$url"
+}
+for entry in "${ZSH_PLUGINS[@]}"; do
+    attempt "${entry%%|*}" clone_zsh_plugin "${entry%%|*}" "${entry#*|}"
+done
+
+# Turn the plugins on in .zshrc, in the order of the list, after those that are
+# there already. When all of them are there, the line stays as it is. One that
+# has been taken off the list since is not turned off.
+enabled_zsh_plugins() {
+    sed -n 's/^plugins=(\([^)]*\)).*/\1/p' ~/.zshrc
+}
+enable_zsh_plugins() {
+    local enabled plugin missing=0
+    local wanted=("${ZSH_PLUGINS[@]%%|*}") present=() line=()
+    need "$HOME/.zshrc"
+    log "Configuring Zsh plugins in .zshrc..."
+    read -ra present <<< "$(enabled_zsh_plugins)"
+    for plugin in "${wanted[@]}"; do
+        [[ " ${present[*]} " == *" $plugin "* ]] || missing=1
+    done
+    if [ "$missing" -eq 1 ]; then
+        for plugin in "${present[@]}"; do
+            [[ " ${wanted[*]} " == *" $plugin "* ]] || line+=("$plugin")
+        done
+        line+=("${wanted[@]}")
+        sed -i --follow-symlinks "s/^plugins=([^)]*)/plugins=(${line[*]})/" ~/.zshrc
+    fi
+
+    # The sed only knows a plugins= line that is not spread over several, so
+    # verify the result instead of trusting it. A mention in a comment does not
+    # count, which is why this does not grep the whole file.
+    enabled="$(enabled_zsh_plugins)"
+    for plugin in "${ZSH_PLUGINS[@]%%|*}"; do
+        if [[ " $enabled " == *" $plugin "* ]]; then
+            log "$plugin is enabled in .zshrc."
+        else
+            failed "$plugin in .zshrc - add it to the plugins=(...) line by hand"
+        fi
+    done
+}
+attempt "the Zsh plugins in .zshrc" enable_zsh_plugins
+
+# -----------------------------------------------------------------------------
+# Configure atuin as the Ctrl-R shell history
+# -----------------------------------------------------------------------------
+# atuin (installed above) replaces the Ctrl-R history search with a search over
+# a SQLite database that also records the working directory, the exit code and
+# the duration of every command. The database matters beyond the extra columns:
+# ~/.zsh_history is one file that every shell appends to, so parallel herdr
+# panes overwrite each other's history. atuin does not have that problem.
+#
+# Sync is opt-in and stays off unless "atuin register" is run - nothing here
+# contacts a server, and the database never leaves the machine.
+configure_atuin() {
+    step "Configure atuin as the Ctrl-R shell history"
+    need atuin
+    log "Configuring atuin..."
+
+    # The config is only written when there is none, so later hand edits
+    # survive a re-run. history_filter is the reason not to skip it: sooner or
+    # later there is a credential on the command line, and a filtered command
+    # is never recorded in the first place. The patterns cover the ways that is
+    # done with curl, gh, claude and most others: in a header, in a variable
+    # set before the command or exported, and as an option. atuin itself also
+    # knows the look of the tokens of GitHub, AWS and some more.
+    ATUIN_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/atuin"
+    if [ ! -s "$ATUIN_CONFIG_DIR/config.toml" ]; then
+        mkdir -p "$ATUIN_CONFIG_DIR"
+        replace_file "$ATUIN_CONFIG_DIR/config.toml" < "$SETUP_DIR/config/atuin/config.toml"
+        log "  Wrote $ATUIN_CONFIG_DIR/config.toml."
+    else
+        log "  $ATUIN_CONFIG_DIR/config.toml already exists. Keeping it."
+    fi
+
+    # Imported before the shells load atuin, so the existing
+    # history is already searchable the first time Ctrl-R is pressed. Only on
+    # the first run: a history without timestamps would be added a second time.
+    if [ -n "${ATUIN_DB_PATH:-}" ] || grep -qs '^[[:space:]]*db_path' "$ATUIN_CONFIG_DIR/config.toml"; then
+        log "  atuin has a database of your own - not importing into it."
+    elif [ -e "${XDG_DATA_HOME:-$HOME/.local/share}/atuin/history.db" ]; then
+        log "  The atuin database already exists - not importing again."
+    else
+        import_history "${XDG_DATA_HOME:-$HOME/.local/share}/atuin"
+    fi
+
+    atuin --version
+}
+
+# Imports the histories of Zsh and Bash into a new database for atuin, in a
+# temporary folder of its DIRECTORY, and moves that in when both are in it. So
+# one that broke off leaves nothing that the next run would take for complete.
+# A subshell with a trap, as clone_into in common.sh.
+#
+# "atuin import auto" is deliberately not used - it picks the importer from
+# $SHELL, which is whatever shell this script was started from, and the chsh
+# above has just made that stale.
+import_history() (
+    dir="$1"
+    mkdir -p "$dir"
+    stage="$(mktemp -d "$dir/.import.dev-workstation.XXXXXX")"
+    trap 'rm -rf "$stage"' EXIT
+    trap 'exit 130' INT
+    for shell_name in zsh bash; do
+        if [ -s "$HOME/.${shell_name}_history" ]; then
+            log "  Importing the $shell_name history..."
+            XDG_DATA_HOME="$stage" atuin import "$shell_name"
+        fi
+    done
+    # The database last: it is what the next run looks for.
+    for file in history.db-wal history.db-shm history.db; do
+        if [ -e "$stage/atuin/$file" ]; then
+            mv "$stage/atuin/$file" "$dir/$file"
+        fi
+    done
+)
+attempt "atuin" configure_atuin
+
+# -----------------------------------------------------------------------------
+# Set up the shells
+# -----------------------------------------------------------------------------
+# Everything they need is in config/shell, with the reasons; common.sh's
+# install_shell_config copies it and has the shells read it. That includes what
+# setup-01-devtools.sh installs: a line for a program that is not there yet
+# does nothing.
+#
+# zoxide learns the directories that are actually visited: "z herdr" jumps to
+# the best match, "zi" asks. cd is left alone. direnv loads the variables of a
+# project from its .envrc, but only after "direnv allow", so a repository
+# cloned from anywhere cannot change the environment behind one's back.
+step "Set up the shells"
+attempt "the settings of the shells" install_shell_config "$SETUP_DIR"
+
+# -----------------------------------------------------------------------------
+# Install Nerd Fonts
+# -----------------------------------------------------------------------------
+# The font of the terminal, and the icons for programs with another font. Which
+# files, and why, is in lists.sh. update-all.sh offers new releases.
+step "Install Nerd Fonts"
+install_nerd_fonts all
+
+# The fonts of the desktop, where the release does not have them in a package.
+if [ ${#SYSTEM_FONTS[@]} -gt 0 ]; then
+    step "Install the fonts of the desktop"
+    install_system_fonts
+fi
+
+# -----------------------------------------------------------------------------
+# Install the fd and bat shims
+# -----------------------------------------------------------------------------
+# Both binaries are renamed in the packages of Debian and Ubuntu - fd ships as
+# fdfind and bat as batcat, in each case to keep clear of an unrelated package
+# that already owned the short name - while the tooling that drives them
+# (LazyVim, fzf previews, the documentation of either project) looks for the
+# short name. So each gets a symlink under ~/.local/bin, which
+# config/shell/env.sh puts on PATH.
+#
+# bat itself is the syntax-highlighting, git-aware pager cat never was. It is
+# deliberately NOT aliased over cat: only interactive zsh would see such an
+# alias, so a script piping cat and a prompt running it would behave
+# differently, and that is a poor trade for six saved keystrokes.
+step "Install the fd and bat shims"
+link_shim() {
+    local name="$1" target="$2"
+    if [ -e "$HOME/.local/bin/$name" ]; then
+        log "$name shim already present. Skipping."
+        return
+    fi
+    need "$target"
+    log "Linking $target as $name in ~/.local/bin..."
+    mkdir -p "$HOME/.local/bin"
+    # A link that leads nowhere would be in the way.
+    if [ -L "$HOME/.local/bin/$name" ]; then
+        rm "$HOME/.local/bin/$name"
+    fi
+    ln -s "$(command -v "$target")" "$HOME/.local/bin/$name"
+}
+attempt "the fd command" link_shim fd fdfind
+attempt "the bat command" link_shim bat batcat
+
+# -----------------------------------------------------------------------------
+# Download the tldr pages
+# -----------------------------------------------------------------------------
+# tldr (tealdeer, from the package list above) comes without its pages and only
+# prints an error until they are there. update-all.sh keeps them current.
+step "Download the tldr pages"
+attempt "the tldr pages - tldr --update" tldr --update
+
+# -----------------------------------------------------------------------------
+# Create the folder for the SSH keys
+# -----------------------------------------------------------------------------
+# So that the keys can be dragged into it, before setup-ssh.sh sets them up.
+# One that is there stays as it is.
+step "Create the folder for the SSH keys"
+attempt "the folder for the SSH keys" mkdir -m 700 -p "$SSH_DIR"
+
+# -----------------------------------------------------------------------------
+# Install the VMware guest tools or the hardware drivers
+# -----------------------------------------------------------------------------
+# What is worth installing depends on what the machine is. In a VMware virtual
+# machine it is open-vm-tools-desktop, which adapts the resolution to the
+# window and shares the clipboard with the host. Drivers only make sense on
+# bare metal. systemd-detect-virt exits non-zero there, hence the || true; it
+# prints "none" then, and nothing only when it failed.
+install_drivers() {
+    step "Install the VMware guest tools or the hardware drivers"
+    local VIRT
+    VIRT="$(systemd-detect-virt || true)"
+    case "$VIRT" in
+        vmware)
+            log "VMware virtual machine detected - installing open-vm-tools-desktop..."
+            sudo apt install -y open-vm-tools-desktop
+            ;;
+        none)
+            log "Bare metal detected."
+            install_hardware_drivers
+            # btop for the graphics card - per-process GPU and VRAM use. Here
+            # rather than in the package list above because it needs a real GPU
+            # to report on: in a VM it opens on an empty screen.
+            sudo apt install -y nvtop
+            ;;
+        "")
+            echo "systemd-detect-virt does not say what this machine is." >&2
+            return 1
+            ;;
+        *)
+            log "Virtual machine detected ($VIRT). Nothing hardware-specific to install."
+            ;;
+    esac
+}
+
+attempt "the VMware guest tools or hardware drivers" install_drivers
+
+# -----------------------------------------------------------------------------
+# Remove Firefox (opt-in only)
+# -----------------------------------------------------------------------------
+# Both systems come with Firefox. Google Chrome is installed by
+# setup-01-devtools.sh, so it is redundant - but on Ubuntu, where it is a snap,
+# removing it deletes the profile, so it only happens when explicitly
+# requested:
+#   REMOVE_FIREFOX=1 ./setup-00-packages.sh
+remove_firefox() {
+    step "Remove Firefox (opt-in only)"
+    if [ "${REMOVE_FIREFOX:-0}" != "1" ]; then
+        log "Keeping Firefox (set REMOVE_FIREFOX=1 to remove it)."
+        return
+    fi
+    log "Removing Firefox..."
+    uninstall_firefox
+}
+attempt "removing Firefox" remove_firefox
+
+offer_reboot

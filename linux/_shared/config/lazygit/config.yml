@@ -1,0 +1,10 @@
+# Deployed to ~/.config/lazygit by setup-06-configs.sh.
+git:
+  # lazygit does not use the pager of the Git configuration, so delta has to be
+  # named here. Its other options - line numbers, links - do come from there,
+  # set by setup-07-git.sh. The link format makes a click on a line number open
+  # that line in the editor. The second entry is lazygit's own display; the |
+  # key switches between them.
+  diffRenderers:
+    - command: delta --{{colorScheme}} --paging=never --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
+    - type: builtin

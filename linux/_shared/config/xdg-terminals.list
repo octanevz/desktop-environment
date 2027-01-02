@@ -1,0 +1,11 @@
+# Deployed to ~/.config/xdg-terminals.list by setup-06-configs.sh.
+#
+# The default terminal, in the format of the XDG terminal spec: desktop entry
+# IDs, one per line, highest priority first. Ctrl+Alt+T goes through
+# xdg-terminal-exec, and this is where that looks first - the user file wins
+# over the list of the system in /usr/share/xdg-terminal-exec/. Every other
+# launch through xdg-terminal-exec follows it too, such as "Open in Terminal".
+#
+# The entry comes from setup-03-alacritty.sh; until that has run, the line
+# matches nothing and xdg-terminal-exec falls through to that of the system.
+Alacritty.desktop

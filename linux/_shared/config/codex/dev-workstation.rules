@@ -1,0 +1,6 @@
+# Installed by setup-agents.sh of dev-workstation, next to rules of your own.
+# Codex asks before simple Docker commands, because Docker gives it the rights
+# of root. Commands with a redirection, a variable, a wildcard or "$(...)" get
+# past this rule. With "allow" in place of "prompt" it no longer asks, and
+# setup-agents.sh leaves the file that way.
+prefix_rule(pattern = ["docker"], decision = "prompt")

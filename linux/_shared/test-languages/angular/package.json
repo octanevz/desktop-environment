@@ -1,0 +1,7 @@
+{
+  "name": "example-angular",
+  "private": true,
+  "dependencies": {
+    "@angular/core": "^21.0.0"
+  }
+}
