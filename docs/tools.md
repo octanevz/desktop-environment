@@ -231,7 +231,7 @@ The settings of Git, with the values the setup sets. `git config --global --list
 | Terminal [Ptyxis](https://gitlab.gnome.org/chergert/ptyxis), only on Ubuntu | **Its profiles are replaced by a single one** with the colors Horizon, as in Alacritty. |
 | Text editor | Line numbers, an overview map, a line at the right margin, the current line highlighted, the colors Cobalt, four spaces instead of a tab. No spell check and no line wrapping |
 | Calculator | Starts in the advanced mode |
-| Desktop icons | Large, sorted by name and starting at the top left, as on Windows; Ubuntu would start at the bottom right. No icons for the home folder, the trash and drives, which the file manager shows |
+| Desktop icons | Large, and starting at the top left, as on Windows; Ubuntu would start at the bottom right. They stay where you put them; the menu of the desktop, with a right click, sorts them by name. No icons for the home folder, the trash and drives, which the file manager shows |
 | [VMware guest tools](https://github.com/vmware/open-vm-tools) | Adapt the resolution and share the clipboard. On a PC with Ubuntu, `ubuntu-drivers-common` finds the recommended drivers, and they are installed instead. Debian has the drivers in its kernel, except for those of NVIDIA, which [you install yourself](https://wiki.debian.org/NvidiaGraphicsDrivers) |
 | [`dconf-cli`](https://gitlab.gnome.org/GNOME/dconf), [`desktop-file-utils`](https://gitlab.freedesktop.org/xdg/desktop-file-utils), [`fontconfig`](https://gitlab.freedesktop.org/fontconfig/fontconfig), [`mesa-utils`](https://gitlab.freedesktop.org/mesa/demos) | Load the GNOME settings, register Alacritty as a program and the fonts, show whether graphics are accelerated (`glxinfo -B`) |
 

@@ -1061,7 +1061,7 @@ const data = [
         ['Compare in the browser, with images', '`nbdiff-web a.ipynb b.ipynb`'],
         ['Changes since the last commit', '`nbdiff-web`'],
         ['Print a notebook', '`nbshow file.ipynb`'],
-        ['Keep outputs out of the commits', '`nbstripout --install`', '# per repository; they stay in your files. --uninstall ends it'],
+        ['Keep outputs out of the commits', "`nbstripout --install`", "$ git config diff.ipynb.textconv 'nbshow --sources'\n# per repository; they stay in your files.\n# The second line has git diff show the cells\n# here, without outputs. --uninstall ends both"],
       ]},
       { title: 'Stash, tags, worktrees', label: 'side work', rows: [
         ['Put changes aside', '`git stash -u`', '# -u includes new files'],
@@ -1164,7 +1164,7 @@ const data = [
       { title: 'Dockerfile for Python', label: 'uv · cached layers', rows: [
         ['Before the first build', '`uv lock`', '# writes uv.lock, which the Dockerfile copies'],
         ['Dependencies first, code last', '', 'FROM python:3.14-slim\nCOPY --from=ghcr.io/astral-sh/uv:0.14 /uv /usr/local/bin/uv\nWORKDIR /app\n\n# this layer is only rebuilt when the dependencies change\nCOPY pyproject.toml uv.lock ./\nRUN uv sync --locked --no-dev --no-install-project\n\nCOPY . .\nRUN uv sync --locked --no-dev\n# the command of the project; without a src folder: "main.py"\nCMD ["uv", "run", "--no-sync", "name"]'],
-        ['Keep junk out of the image', '`.dockerignore`', '.git\n.venv\n__pycache__\ndata/\n# passwords, also in subfolders\n**/.env\n**/.env.*\n!**/.env.example\n**/.envrc'],
+        ['Keep junk out of the image', '`.dockerignore`', '.git\n.venv\n__pycache__\ndata/\n# passwords, also in subfolders\n**/*.env\n**/.env.*\n!**/.env.example\n**/.envrc'],
       ]},
     ],
   },

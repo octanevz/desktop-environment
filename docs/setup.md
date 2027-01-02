@@ -305,6 +305,12 @@ An agent can also do the whole work in a container: write the code, run it, push
    ```
 
 4. On GitHub, add a [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) to each repository that lets changes into `main` only through a pull request, because the token could push there. For private repositories, this needs a paid plan. The pull requests come from your account, so you cannot approve them yourself there.
+
+   **This stops a push, but not a merge:** the same token can merge the pull request the agent has just created, without anybody having looked at it. If only reviewed changes may get into `main`, it takes three things:
+
+   - The ruleset requires an approval by somebody else.
+   - It dismisses approvals when new commits are pushed.
+   - The agents get the token of an account that cannot bypass the ruleset. With an account of their own, you can approve their pull requests. It has to be a member of the organization that owns the repository, because [fine-grained tokens do not work for mere collaborators](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#fine-grained-personal-access-tokens-limitations).
 5. For Codex, turn on the login with a device code in the security settings of ChatGPT.
 
 **For each agent,** make a clone of its own, with a full HTTPS address as below, because the token does not work with SSH. `gh` lends Git its login for this one command. A worktree is not enough: its `.git` only names a folder of the main clone, which the container does not see.

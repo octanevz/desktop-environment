@@ -18,9 +18,9 @@
 #
 # Not in this file are the large applications, which are always installed:
 # Google Chrome, Visual Studio Code, Orca, JetBrains Toolbox, the GitHub CLI
-# (gh), the Azure CLI (az) and the AWS CLI (aws). Nor are Claude Code and Codex, which have
-# installers of their own. The Docker images are in DOCKER_IMAGES of
-# setup-02-docker-images.sh.
+# (gh), the Azure CLI (az) and the AWS CLI (aws). Nor are Claude Code and
+# Codex, which have installers of their own. The Docker images are in
+# DOCKER_IMAGES of setup-02-docker-images.sh.
 # =============================================================================
 
 # The versions that are held. NODE_MAJOR is the current Node.js LTS line.

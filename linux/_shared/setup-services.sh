@@ -62,8 +62,8 @@ offer_login() {
 # github.com being unauthenticated. --active leaves out a second account there,
 # which may have expired.
 #
-# The login is for gh, such as pull requests and issues. Git does not get it: it
-# uses the SSH keys from setup-ssh.sh, and Visual Studio Code would offer a
+# The login is for gh, such as pull requests and issues. Git does not get it:
+# it uses the SSH keys from setup-ssh.sh, and Visual Studio Code would offer a
 # login of Git inside dev containers too. --git-protocol ssh makes "gh repo
 # clone" use the keys as well, and keeps gh from asking whether Git may use the
 # login. --skip-ssh-key, because setup-ssh.sh takes care of the keys. Who wants

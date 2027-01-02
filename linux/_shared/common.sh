@@ -770,15 +770,16 @@ herdr_agents() {
 }
 
 # installed_integrations - reads what "herdr integration status" prints, and
-# prints the agents whose integration is installed, a line each. It reads stdin,
-# because each script handles a herdr that fails or hangs in its own way.
+# prints the agents whose integration is installed, a line each. It reads
+# stdin, because each script handles a herdr that fails or hangs in its own
+# way.
 installed_integrations() {
     awk -F: '!/: not installed/ { print $1 }'
 }
 
 # The command that shows whether the read-only sandbox works in which
-# codex-debate starts Codex. It needs no login, and the settings of Codex do not
-# change it. An array and not a function, for "timeout" in check-setup.sh.
+# codex-debate starts Codex. It needs no login, and the settings of Codex do
+# not change it. An array and not a function, for "timeout" in check-setup.sh.
 # shellcheck disable=SC2034 # used by the scripts that source this file
 DEBATE_PROBE=(codex sandbox --permission-profile :read-only -- true)
 
@@ -1819,8 +1820,9 @@ install_docker_helper() {
     log "Installed the helper for the logins of Docker."
 }
 
-# version_option NAME - prints the argument with which a tool names its version.
-# The gitleaks of both systems knows --version, but only says that it has none.
+# version_option NAME - prints the argument with which a tool names its
+# version. The gitleaks of both systems rejects --version, and its "gitleaks
+# version" only prints a placeholder of the build instead of a number.
 version_option() {
     case "$1" in
         gitleaks | ovhcloud) echo version ;;
@@ -1840,9 +1842,10 @@ version_option() {
 # A tool that is current is left alone, so a run with nothing to do downloads
 # nothing. The installed version is the first number with a dot in what the
 # tool prints about it, which holds for all of them: lazygit names Git's
-# version too, but after its own. One that is missing or does not start has none
-# and is installed again. Asked by the full path, because another copy, such as
-# an older one from the archive, may come first on PATH or be the only one.
+# version too, but after its own. One that is missing or does not start has
+# none and is installed again. Asked by the full path, because another copy,
+# such as an older one from the archive, may come first on PATH or be the only
+# one.
 install_github_tool() {
     local name="$1" target="/usr/local/bin/$1" repo asset tag="v%s" latest installed option
     case "$name" in
@@ -2538,8 +2541,8 @@ install_orca() {
     rm -f "$TMP_DIR/$deb"
 }
 
-# Prints the newest version of the AWS CLI. Its repository has no releases, only
-# tags, which previews and version 1 have as well.
+# Prints the newest version of the AWS CLI. Its repository has no releases,
+# only tags, which previews and version 1 have as well.
 aws_latest() {
     local tags version
     need git

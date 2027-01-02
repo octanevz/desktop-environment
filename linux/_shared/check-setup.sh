@@ -81,7 +81,7 @@ check_present() {
     done
 }
 
-# check_tools SOLUTION NAME... - each has to be on PATH and to start. The
+# check_tools SOLUTION NAME... - each has to be on PATH and to start.
 check_tools() {
     local solution="$1" name output version option
     shift
