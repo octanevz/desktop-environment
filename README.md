@@ -1,4 +1,9 @@
-# Dev Workstation
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo-light.svg" alt="Dev Workstation" width="480">
+  </picture>
+</h1>
 
 An opinionated setup that turns a fresh Ubuntu or Debian installation into a complete development workstation, with as little manual work as possible.
 

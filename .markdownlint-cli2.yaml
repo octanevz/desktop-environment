@@ -1,6 +1,6 @@
 # markdownlint-cli2 is installed by setup-01-devtools.sh and run over this
 # repository by the pre-commit hook. Only the rules that do not fit this
-# document are turned off; everything else is left at its default.
+# document are turned off or relaxed; everything else is left at its default.
 config:
   # Paragraphs are one line each, and the tables carry whole sentences;
   # wrapping either at 80 columns would make edits noisier without
@@ -10,3 +10,8 @@ config:
   # Table pipe padding. The tables are written without the extra space this
   # rule wants, consistently, and reflowing every one of them buys nothing.
   MD060: false
+
+  # Markdown has no image that follows the light or dark theme of GitHub, so
+  # the logo in README.md needs HTML.
+  MD033:
+    allowed_elements: [h1, picture, source, img]
