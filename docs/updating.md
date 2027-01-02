@@ -73,9 +73,7 @@ Install it again in Neovim with `:MasonInstall pyright@1.1.413`. The next `updat
    ./setup-01-devtools.sh --force
    ```
 
-4. Run `./setup-agents.sh` too when one of the notes of `check-setup` names it, for example about the sandbox, the automatic memory or the question before Docker. It adds what is missing, leaves what you have set yourself, and takes out the sandbox that earlier versions turned on for Claude Code.
-
-On Ubuntu, earlier versions also replaced the AppArmor profile for `bwrap`. `check-setup` has a note as long as that is so. Then run `./setup-agents.sh` **first** and `./setup-00-packages.sh --force` after it, because with Ubuntu's profile every command of Claude Code fails while its sandbox is on. Sessions that are open need a restart.
+4. Run `./setup-agents.sh` too when one of the notes of `check-setup` names it, for example about the sandbox, the automatic memory or the question before Docker. It adds what is missing and leaves what you have set yourself.
 
 `run-setup.sh --force` hands the option on to all of 02 to 06, so it replaces everything in the table below that belongs to them.
 

@@ -618,16 +618,13 @@ if listed codex-debate@octanevz "${CLAUDE_PLUGINS[@]}"; then
         problem "The sandbox for the debates with Codex does not work: $(tail -n 1 <<< "${PROBE_ERROR:-no message}")" "$SANDBOX_ADVICE"
     fi
 fi
-if bwrap_profile_replaced; then
-    note "An earlier version of this setup has replaced Ubuntu's AppArmor profile for bwrap, which lifts a protection. Run setup-agents.sh, then setup-00-packages.sh --force, to bring it back"
-fi
 
 # The setup leaves the sandboxes and the automatic memory of both off. One that
 # is on can be a decision.
 CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
 CODEX_SETTINGS="${CODEX_HOME:-$HOME/.codex}/config.toml"
 if [ "$(jq -r '.sandbox.enabled' "$CLAUDE_SETTINGS" 2> /dev/null)" = "true" ]; then
-    note "The sandbox of Claude Code is on, and logins such as those for Git do not work in it. To turn it off: setup-agents.sh, or if that leaves it on, \"enabled\": false under \"sandbox\" in $CLAUDE_SETTINGS"
+    note "The sandbox of Claude Code is on, and logins such as those for Git do not work in it. To turn it off: \"enabled\": false under \"sandbox\" in $CLAUDE_SETTINGS"
 else
     ok "The sandbox of Claude Code is off"
 fi

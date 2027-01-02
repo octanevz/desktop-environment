@@ -197,13 +197,11 @@ attempt "the status line of Claude Code" install_status_line
 # of Docker: it would undo that.
 #
 # The sandbox stays off, which is the default: the logins for Git, the Azure
-# CLI and others do not work in it. Earlier versions of this script turned it
-# on, always with the same three folders. Where all of them are there, what
-# those versions have added is taken out again.
+# CLI and others do not work in it.
 #
-# Otherwise only what is missing is added to the settings: a value that is
-# there wins, such as a status line of your own, and the list under "ask" is
-# joined with the one that is there.
+# Only what is missing is added to the settings: a value that is there wins,
+# such as a status line of your own, and the list under "ask" is joined with
+# the one that is there.
 add_claude_settings() {
     step "Add the settings of Claude Code"
     need jq
@@ -217,21 +215,8 @@ add_claude_settings() {
         cp -p "$CLAUDE_SETTINGS" "$TMP_DIR/claude-old.json"
     fi
     if ! CLAUDE_MERGED="$(jq -s '
-        def drop(path; $empty): if path == $empty then del(path) else . end;
-        def without_sandbox:
-            ["~/.cache/uv", "~/.npm/_cacache", "~/.nuget/packages"] as $folders
-            | ["docker *", "git fetch *", "git pull *", "git push *", "az *"] as $commands
-            | if $folders - (.sandbox.filesystem.allowWrite // []) != [] then . else
-                .sandbox.filesystem.allowWrite -= $folders
-                | drop(.sandbox.enabled; true)
-                | if .sandbox.excludedCommands then .sandbox.excludedCommands -= $commands else . end
-                | drop(.sandbox.excludedCommands; [])
-                | drop(.sandbox.filesystem.allowWrite; [])
-                | drop(.sandbox.filesystem; {})
-                | drop(.sandbox; {})
-            end;
         if length == 2 then . else error end
-            | (.[1] | without_sandbox) as $theirs
+            | .[1] as $theirs
             | (if [$theirs.permissions.allow[]?] | any(. == "Bash(docker *)" or . == "Bash(docker:*)")
                 then .[0] | del(.permissions) else .[0] end) as $ours
             | $ours * $theirs
@@ -248,9 +233,6 @@ add_claude_settings() {
         fi
         replace_file "$CLAUDE_SETTINGS" <<< "$CLAUDE_MERGED"
         log "Added what was missing of these to $CLAUDE_SETTINGS: the rule for Docker, automatic memory off, the status line."
-        if [ "$(jq -S .sandbox <<< "$CLAUDE_MERGED")" != "$(jq -S .sandbox "$TMP_DIR/claude-old.json")" ]; then
-            log "Took out the sandbox that an earlier version of this setup had turned on."
-        fi
     fi
 }
 attempt "the settings of Claude Code" add_claude_settings

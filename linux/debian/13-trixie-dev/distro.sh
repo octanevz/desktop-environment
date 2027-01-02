@@ -36,14 +36,6 @@ prepare_package_sources() {
     :
 }
 
-# Nothing to do: only Ubuntu had its AppArmor profile for bwrap replaced.
-bwrap_profile_replaced() {
-    false
-}
-restore_bwrap_profile() {
-    :
-}
-
 # generate_locales NAME... - makes the locales available. locale-gen takes no
 # names here. It goes by /etc/locale.gen, where each has to have a line that is
 # not a comment. The translations are in the packages of the programs.

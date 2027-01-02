@@ -39,58 +39,6 @@ prepare_package_sources() {
     sudo add-apt-repository -y -n universe
 }
 
-# Ubuntu lets only programs with an AppArmor profile use a user namespace, and
-# has one for bwrap. It is enough for the sandbox of Codex, but not for that of
-# Claude Code. Earlier versions of this setup turned that one on, and for it
-# put a profile of their own into /etc/apparmor.d/bwrap, which lifts the
-# protection for every program, and turned off Ubuntu's with a link.
-#
-# bwrap_profile_replaced says whether that is still so. The checksum is that of
-# the one profile they wrote.
-bwrap_profile_replaced() {
-    local ubuntu=/etc/apparmor.d/bwrap-userns-restrict
-    [ -f "$ubuntu" ] && [ -L "/etc/apparmor.d/disable/${ubuntu##*/}" ] &&
-        [ "$(readlink -f "/etc/apparmor.d/disable/${ubuntu##*/}")" = "$ubuntu" ] &&
-        sha256sum /etc/apparmor.d/bwrap 2> /dev/null |
-        grep -q '^c2f3ed5deb34b851373a818443c0508787e0da830c36dcd4477635fe861fafb2 '
-}
-
-# Brings back the profile of Ubuntu. Any other profile is not touched. A
-# subshell, whose trap puts back the link and the profile unless the one of
-# Ubuntu could be loaded.
-restore_bwrap_profile() (
-    file=/etc/apparmor.d/bwrap
-    ubuntu=/etc/apparmor.d/bwrap-userns-restrict
-    disabled="/etc/apparmor.d/disable/${ubuntu##*/}"
-    if ! bwrap_profile_replaced; then
-        if [ -e "$file" ]; then
-            left_out "the AppArmor profile for bwrap, because $file is not the one of this setup"
-        else
-            log "There is no AppArmor profile of an earlier version of this setup."
-        fi
-        return
-    fi
-    log "Bringing back the AppArmor profile of Ubuntu for bwrap..."
-    # Every command of it has to run, also after one that fails.
-    # shellcheck disable=SC2317,SC2329 # called by the trap
-    undo() {
-        set +e
-        trap '' INT
-        echo "That did not work. Putting back the profile from before." >&2
-        sudo ln -sfn "$ubuntu" "$disabled"
-        sudo apparmor_parser -r "$file"
-    }
-    trap undo EXIT
-    trap 'exit 130' INT
-    # The link first, because apparmor_parser skips what is turned off. Both
-    # profiles are called "bwrap", so the one of Ubuntu takes the place of the
-    # other.
-    sudo rm "$disabled"
-    sudo apparmor_parser -r "$ubuntu"
-    sudo rm "$file"
-    trap - EXIT
-)
-
 # generate_locales NAME... - makes the locales available.
 #
 # Ubuntu locales come from language packs, not from /etc/locale.gen: each

@@ -19,8 +19,6 @@ set -euo pipefail
 # - Shims fdfind as fd and batcat as bat in ~/.local/bin
 # - Downloads the tldr pages
 # - Creates ~/.ssh, for the keys you copy there
-# - Brings back Ubuntu's AppArmor profile for bubblewrap, where an earlier
-#   version of this setup has replaced it
 # - Installs the VMware guest tools for the desktop (open-vm-tools-desktop)
 #   in a VMware virtual machine, or the proprietary drivers on bare metal
 # - Removes Firefox, only when asked to with REMOVE_FIREFOX=1
@@ -53,8 +51,8 @@ setup_invalidate
 # Prepare the package sources of the system
 # -----------------------------------------------------------------------------
 # What this and the other functions that differ between Ubuntu and Debian do is
-# in distro.sh of the release: prepare_package_sources, restore_bwrap_profile,
-# generate_locales, install_hardware_drivers and uninstall_firefox.
+# in distro.sh of the release: prepare_package_sources, generate_locales,
+# install_hardware_drivers and uninstall_firefox.
 step "Install the packages"
 attempt "the package sources of the system" prepare_package_sources
 
@@ -94,12 +92,6 @@ remove_unused_packages() {
     sudo apt clean -y
 }
 attempt "removing unused packages - sudo apt autoremove" remove_unused_packages
-
-# -----------------------------------------------------------------------------
-# Bring back Ubuntu's AppArmor profile for bubblewrap
-# -----------------------------------------------------------------------------
-# Here and not in setup-agents.sh, because it needs root.
-attempt "the AppArmor profile for bwrap" restore_bwrap_profile
 
 # -----------------------------------------------------------------------------
 # Configure the locale

@@ -9,7 +9,7 @@ With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with
 | `setup-00` to `setup-07`, `setup-services` | One after the other, as a normal user |
 | `check-setup`, `update-all`, `clean-tmp` | After the setup, `check-setup` also after the updates |
 | `setup-agents`, twice, then `check-setup` | In a container of its own that allows sandboxes, without root rights |
-| The AppArmor profile for `bwrap` on Ubuntu: bringing back the one of the system, a failure while loading it, a profile of your own, a restart; the read-only sandbox of Codex with it | In an Ubuntu 26.04 Server in QEMU, with Codex and a stand-in for its model |
+| The read-only sandbox of Codex with the AppArmor profile of Ubuntu for `bwrap` | In an Ubuntu 26.04 Server in QEMU, with Codex and a stand-in for its model |
 | The question of Codex before Docker | With a stand-in for its model |
 | Stopping at a failure, continuing, downloads, unknown releases | `test-failures.sh` |
 | Lists, scripts and guides agree | `test-lists.sh` |
@@ -43,7 +43,6 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - [x] Claude Code shows its status line: the model, the version and the context, after the first answer the weekly limit, and in a repository a second line with the branch.
 - [ ] The steps under "Agents in a container" in `docs/setup.md` are enough: in a container started that way, Claude Code and Codex each push a branch to a test repository and create a pull request. A push to `main` is refused. A second container with the same volume needs no new login to Codex.
 - [ ] In VS Code, `ssh-add -l` in the terminal of a container opened with Dev Containers lists the keys of the machine. Run it in a running container that VS Code is attached to as well, and note what it shows. The image needs `ssh-add`.
-- [ ] Where an earlier version of this setup has replaced the AppArmor profile for `bwrap`: after `setup-agents.sh`, `setup-00-packages.sh --force` and a restart, `/etc/apparmor.d/bwrap` and the link in `/etc/apparmor.d/disable/` are gone, `sudo aa-status` lists `unpriv_bwrap`, and `check-setup` has no note about it.
 - [ ] A debate with Codex works: in a new session of Claude Code, "ask Codex whether 7 is prime". `check-setup` says that its sandbox works, also after a restart.
 - [x] After `az login`, `az repos pr create` creates a pull request in a clone from Azure DevOps whose branch has been pushed, without asking for the organization.
 - [x] `check-setup` says that both GNOME extensions run, and reports one that is switched off in Extension Manager.
