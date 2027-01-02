@@ -9,7 +9,7 @@ The setup scripts register commands that keep the system up to date. Open a new 
 | `update-sys` | The packages of apt, and on Ubuntu the snaps, which includes Chrome, Visual Studio Code, Docker, the GitHub and Azure CLI, and Orca |
 | `update-all` | The same, plus the dev tools, the CLIs of AWS, OVHcloud and Runpod, languages and agents, the shell with its settings and plugins, the plugins of Neovim and the tools it uses. Asks at the start about the Docker images, and about Neovim, Alacritty and the Nerd Fonts when there is a newer version |
 
-When something cannot be updated, both carry on with the rest. At the end they list every step: green is done, red has failed, and what was left out has no colour. Run the command again later, or use the one named behind the dash.
+When something cannot be updated, both carry on with the rest. At the end they list every step: green is done, red has failed, and what was left out has no color. Run the command again later, or use the one named behind the dash.
 
 An update of Docker ends all running containers, and most of them do not start again by themselves: a training run, a database, a dev container with an agent in it. So both commands ask before it when there is a newer Docker and containers are running, or when Docker does not answer. `update-all` does that after its first step has read the new package lists, so a little later than its other questions. After a no, or without a terminal, everything else is updated and Docker is listed as left out. Run the command again once the containers may end. `setup-00-packages.sh --force` and `setup-01-devtools.sh --force` update Docker too, **without asking**: stop your containers first.
 
@@ -109,7 +109,7 @@ Log out and in again for the extensions.
 
 When `check-setup` only notes that a configuration file differs, compare it with the one in `config/` and take over by hand what you like.
 
-**`languages.lua` of Neovim** has the settings for the languages, and keeps Copilot out of `.env` files. As long as you have not changed your copy, `update-all` replaces it with the current version and installs the language servers and the parsers for the colours that are new in it. A copy you have changed stays as it is, and `update-all` says so at the end. Then:
+**`languages.lua` of Neovim** has the settings for the languages, and keeps Copilot out of `.env` files. As long as you have not changed your copy, `update-all` replaces it with the current version and installs the language servers and the parsers for the colors that are new in it. A copy you have changed stays as it is, and `update-all` says so at the end. Then:
 
 1. Compare the two, in the folder of the scripts:
 

@@ -4,7 +4,7 @@ set -euo pipefail
 # =============================================================================
 # This script performs the following tasks:
 # - Asks for the Git identity (name and email) and sets it
-# - Sets the Git behaviour this setup assumes (rebase on pull, prune on
+# - Sets the Git behavior this setup assumes (rebase on pull, prune on
 #   fetch, an upstream on the first push, and friends)
 # - Configures delta as the pager when it is installed
 # - Makes the diffs of Jupyter notebooks readable when nbdime is installed
@@ -200,20 +200,20 @@ set_identity() {
 attempt "the Git identity" set_identity
 
 # -----------------------------------------------------------------------------
-# Set the behaviour
+# Set the behavior
 # -----------------------------------------------------------------------------
 # Only settings that change what a bare Git command does, each one because the
 # default is a worse fit for this setup - not a dump of every knob Git has.
 # They are in lists.sh, with the reasons.
-set_behaviour() {
+set_behavior() {
     local entry
-    log "Setting the Git behaviour..."
+    log "Setting the Git behavior..."
 
     for entry in "${GIT_SETTINGS[@]}"; do
         set_config "${entry%%|*}" "${entry#*|}"
     done
 }
-attempt "the Git behaviour" set_behaviour
+attempt "the Git behavior" set_behavior
 
 # -----------------------------------------------------------------------------
 # Configure delta as the pager

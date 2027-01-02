@@ -11,6 +11,8 @@ set -uo pipefail
 # - No script installs a package by name that is on no list
 # - No script needs an optional entry
 # - The names in the lists fit what the scripts, config/ and docs/tools.md have
+# - The values docs/tools.md names for settings of Git and GNOME are the real
+#   ones
 # - Every release has a line in common.sh and the same names in its files
 #
 # It does so for every release, whatever system it runs on. It reads the
@@ -292,6 +294,22 @@ DOCUMENTED+=("${SYSTEM_FONTS[@]%%|*}")
 for name in "${DOCUMENTED[@]}"; do
     grep -qF "\`$name\`" "$DOCS" || wrong "docs/tools.md does not mention $name."
 done
+
+# The guide has the settings of Git with their values, and those of GNOME that
+# only one release needs, as far as it names them.
+for entry in "${GIT_SETTINGS[@]}" "${DELTA_SETTINGS[@]}"; do
+    grep -qF "| \`${entry%%|*}\` | \`${entry#*|}\` |" "$DOCS" ||
+        wrong "docs/tools.md does not have ${entry%%|*} with the value ${entry#*|}."
+done
+while read -r row; do
+    wrong "docs/tools.md has a setting of GNOME that is in no file of config/dconf: $row"
+done < <(
+    # shellcheck disable=SC2016 # the backticks are those of the guide
+    sed -nE 's/^\| `(\/[^`]*)` \| `([^`]*)` \|.*/\1=\2/p' "$DOCS" | grep -vxF -f <(
+        awk '/^\[/ { section = substr($0, 2, length($0) - 2); next } /^[a-z]/ { print "/" section "/" $0 }' \
+            config/dconf/gnome-settings.ini ../*/*/config/dconf/gnome-release.ini
+    )
+)
 
 if [ "$ERRORS" -gt 0 ]; then
     exit 1

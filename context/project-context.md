@@ -21,6 +21,7 @@ The comments at the top of `common.sh` explain how the scripts handle failures, 
 - **Nothing in `linux/_shared/` asks which system it runs on,** except for `select_release` in `common.sh`. A difference is a value or a function in `distro.sh`, a package, font or file in the lists of `packages.sh`, or a GNOME setting in `config/dconf/gnome-release.ini`. Where a check of the system itself is enough, such as whether `snap` exists, nothing is needed.
 - **What a script needs is under "Needed by other parts"** in these lists. What is optional can be removed before the setup, so no script may count on it.
 - **Shell settings** go into `config/shell/`. `env.sh` has to work in a plain `sh`, because login shells and the desktop session read it; `zsh.zsh` is for Zsh alone.
+- **US English** everywhere, in guides, comments and names: color, behavior.
 - **Comments** explain why. They are at most 79 columns wide.
 
 ## Adding a release
@@ -48,6 +49,8 @@ For a new release, such as Debian 14 (forky):
 - **Neovim, Alacritty and the fonts** are only updated after a question, by the setup too: a new Neovim can break plugins.
 - **Neovim installs some tools a second time,** such as `ruff` and `shellcheck`, with Mason. LazyVim is made like this, and an exception would need care with every new tool.
 - **The JetBrains IDEs are updated by hand in Toolbox.** The setup only installs Toolbox.
+- **The shortcuts for windows and workspaces are those of Windows,** so that nobody who works with both has to memorize two for the same task.
+- **The CLIs of AWS, OVHcloud and Runpod are only installed for now,** without completions, configuration or login. That comes in a later version.
 - **The setup only runs on the releases it knows and on x86-64, the updates and `clean-tmp` everywhere on Ubuntu and Debian,** so that they still work after an upgrade to a newer release. The point release does not matter, because the setup updates the system first.
 - **Debian gets the desktop of Ubuntu,** with its dock, icons, theme and shortcuts, and not the other way round. Different on purpose are the wallpaper and [a few other things](../docs/tools.md#what-debian-gets-to-match-ubuntu), such as no automatic security updates, because `update-all` does them.
 - **A script that needs Git does not run while `GIT_DIR` or a variable like it is set.** It clears nothing itself.
@@ -72,5 +75,5 @@ For a new release, such as Debian 14 (forky):
 ## Open points
 
 1. A complete run of Debian in a new virtual machine, and [the checks by hand](../docs/testing.md) that have no tick yet, on both systems. Checks that a container cannot do belong there.
-2. Then a pull request to `main`. With it, take `--branch octanevz/ubuntu` and the sentence about it out of `docs/setup.md`.
+2. Then a pull request to `main`. With it, take the warning and the restrictions about the tests out of `README.md`, and take `--branch octanevz/ubuntu` and the sentence about it out of `docs/setup.md`.
 3. Undecided: which side leads on versions, this machine or the images.

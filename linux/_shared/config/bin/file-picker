@@ -23,7 +23,7 @@ set -euo pipefail
 # substitution strips trailing newlines, so a name ending in one would come
 # out as a different name. read -d '' stops at the NUL the producers below
 # (realpath -z, fzf --print0) end their output with. Returns non-zero when
-# nothing was read, which is how a cancelled pick is told apart.
+# nothing was read, which is how a canceled pick is told apart.
 read_nul() {
     IFS= read -r -d '' "$1"
 }
@@ -66,7 +66,7 @@ fi
 # -----------------------------------------------------------------------------
 # Hidden files are included, the .git directory is not. The candidates are
 # NUL-delimited end to end (fd -0, fzf --read0/--print0), so a name with a
-# newline in it is one candidate rather than two fragments. Cancelling fzf
+# newline in it is one candidate rather than two fragments. Canceling fzf
 # (Esc or Ctrl-C) prints nothing, and read_nul then fails: nothing gets sent.
 read_nul selection < <(
     "$fd_cmd" -0 --type f --hidden --exclude .git . "$root" |
@@ -79,7 +79,7 @@ read_nul selection < <(
 # Make the path relative when it is under the popup's working directory
 # -----------------------------------------------------------------------------
 # fd prints paths under $root, which may be above the working directory, so
-# the result is normalised first and then stripped of the cwd prefix when it
+# the result is normalized first and then stripped of the cwd prefix when it
 # has one. Anything outside the working directory stays absolute.
 read_nul abs < <(realpath -z -- "$selection")
 

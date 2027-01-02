@@ -6,7 +6,7 @@ set -euo pipefail
 # example after an update of its plugins. It opens the files in test-languages/
 # and compares three things with the list in config/nvim/test-languages.lua:
 # - the language servers that attach
-# - the parser that colours the file
+# - the parser that colors the file
 # - the formatter that is available
 #
 # Run it on a machine where setup-04-lazyvim.sh has completed. It installs and

@@ -139,7 +139,7 @@ configure_alacritty() {
 attempt "the Alacritty configuration" configure_alacritty
 
 # The configuration imports a theme from this repository; without it, Alacritty
-# starts in its default colours. Cloned rather than vendored so themes can be
+# starts in its default colors. Cloned rather than vendored so themes can be
 # switched by editing the import path alone, and left tracking master rather
 # than pinned to a commit, so a --force re-run - and update-all.sh, which pulls
 # it too - picks up themes added upstream.

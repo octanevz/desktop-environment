@@ -2,7 +2,7 @@
 
 ## What was tested, and how
 
-With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with the same steps on both. Ubuntu also had a run in a real virtual machine, complete except for the SSH keys. It covered the state of 2027-01-01, before the question about an update of Docker, the agents without sandboxes, their question before Docker, and the return of Ubuntu's AppArmor profile. What is open since then, and everything open for Debian, is in [the last section](#checks-in-a-real-virtual-machine).
+With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with the same steps on both. Ubuntu also had a run in a real virtual machine, complete except for the SSH keys. It covered the state of 2027-01-01, before the question about an update of Docker, the agents without sandboxes, their question before Docker, the CLIs of AWS, OVHcloud and Runpod, and the desktop icons at the top left. What is open since then, and everything open for Debian, is in [the last section](#checks-in-a-real-virtual-machine).
 
 | What | How |
 | --- | --- |

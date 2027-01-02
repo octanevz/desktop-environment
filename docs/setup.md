@@ -12,13 +12,15 @@ For Ubuntu 26.04 LTS and Debian 13 (Trixie), tested with Ubuntu 26.04.1 and Debi
 - Start the scripts as your normal user, without `sudo`; they ask for the password themselves. They refuse to run on another system, and when a variable such as `GIT_DIR` is set in the terminal, because Git would then change another repository. They say which one and how to go on.
 - Some choices can be made up front with environment variables:
 
-| Variable | Script | Effect |
-|----------|--------|--------|
-| `REMOVE_FIREFOX=1` | `setup-00-packages.sh` | Removes Firefox (kept by default). On Ubuntu, where it is a snap, **its data goes too:** bookmarks, passwords and history are deleted |
-| `PULL_DOCKER_IMAGES=1` or `0` | `setup-02-docker-images.sh`, `update-all.sh` | Pulls the Docker images or not, without asking |
-| `UPDATE_FONTS`, `UPDATE_NEOVIM`, `UPDATE_ALACRITTY`, each `1` or `0` | The scripts 00, 01 and 03, `update-all.sh` | Replaces an older version that is installed or not, without asking. The setup always installs what is missing; `update-all` only updates what is there |
-| `UPDATE_DOCKER=1` or `0` | `update-sys.sh`, `update-all.sh` | Updates Docker or not while containers are running, without asking, see [Updating](updating.md#the-commands) |
-| `GIT_USER_NAME`, `GIT_USER_EMAIL` | `setup-07-git.sh` | Sets the Git identity without asking |
+| Variable | Default | Script | Effect |
+|----------|---------|--------|--------|
+| `REMOVE_FIREFOX` | `0` | `setup-00-packages.sh` | `1` removes Firefox. On Ubuntu, where it is a snap, **its data goes too:** bookmarks, passwords and history are deleted |
+| `PULL_DOCKER_IMAGES` | It asks | `setup-02-docker-images.sh`, `update-all.sh` | Pulls the Docker images with `1`, or not with `0` |
+| `UPDATE_FONTS`, `UPDATE_NEOVIM`, `UPDATE_ALACRITTY` | It asks when there is a newer version | The scripts 00, 01 and 03, `update-all.sh` | `1` replaces an older version that is installed, `0` keeps it. The setup always installs what is missing; `update-all` only updates what is there |
+| `UPDATE_DOCKER` | It asks when there is a newer version and containers are running | `update-sys.sh`, `update-all.sh` | `1` updates Docker all the same, `0` does not, see [Updating](updating.md#the-commands) |
+| `GIT_USER_NAME`, `GIT_USER_EMAIL` | It asks, and suggests what Git has already | `setup-07-git.sh` | Sets the Git identity |
+
+Where it asks, Enter means no, and so does a run without a terminal. For the Git identity, both take what Git has already; without a terminal and without an identity, the script stops.
 
 ### Choose what gets installed
 
@@ -418,8 +420,8 @@ The comments at the top of each script describe in detail what it does and why. 
 
 | Script | What it does |
 |--------|--------------|
-| `setup-00-packages.sh` | System update, packages, on Ubuntu the return of its AppArmor profile for `bwrap` if an earlier version has replaced it, locale, Zsh with its tools and aliases, fonts, the folder `~/.ssh`; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
-| `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, GitHub and Azure CLI, Git, database and container tools |
+| `setup-00-packages.sh` | System update, packages, locale, Zsh with its tools and aliases, fonts, the folder `~/.ssh`; the VMware guest tools for the desktop in a virtual machine, or the drivers on a PC |
+| `setup-01-devtools.sh` | Docker, editors, Chrome, languages, agents, the CLIs of GitHub, Azure, AWS, OVHcloud and Runpod, Git, database and container tools |
 | `setup-02-docker-images.sh` | Asks once whether to pull the Docker images (about 3 GB), and shows the free space |
 | `setup-03-alacritty.sh` | Builds Alacritty in a container and installs it |
 | `setup-04-lazyvim.sh` | LazyVim with its plugins, language servers, linters, formatters and debuggers |

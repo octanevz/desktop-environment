@@ -8,7 +8,7 @@
 
 -- file       the example
 -- servers    the language servers that have to attach
--- parser     the treesitter parser that has to colour the file
+-- parser     the treesitter parser that has to color the file
 -- formatters the programs that format the file, or else the language server
 --
 -- Rust needs a toolchain for the rest, which is not on the machine.

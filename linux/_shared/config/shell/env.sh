@@ -80,7 +80,7 @@ if [ -x "$HOME/.local/bin/nvim" ]; then
     export EDITOR=nvim
 fi
 
-# bat colours the headings and options of man pages.
+# bat colors the headings and options of man pages.
 if [ -x "$HOME/.local/bin/bat" ]; then
     export MANPAGER='bat -plman'
 fi

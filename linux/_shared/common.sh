@@ -4,7 +4,7 @@
 # Sourced by the numbered setup scripts - not run on its own. It provides:
 # - PATH and the variables of nvm and .NET, see set_user_path
 # - log: prints a green status line, and error a red one
-# - step: prints a colour-ruled header that opens a step of the script
+# - step: prints a color-ruled header that opens a step of the script
 # - sudo_keepalive: asks for the sudo password once, up front, and keeps the
 #   sudo timestamp fresh until the script exits
 # - tmp_dir: creates the script's scratch directory for downloads, TMP_DIR,
@@ -319,11 +319,11 @@ error() {
 }
 
 # A header for each step of a script: a blank line, a rule of "/" in gradient
-# colours, the title in bold white let into a second such rule, the rule
+# colors, the title in bold white let into a second such rule, the rule
 # again, a blank line. The rule is 79 characters, the width the comment rules
 # in the scripts have.
 step() {
-    # A 256-colour gradient from orange through yellow and green to cyan,
+    # A 256-color gradient from orange through yellow and green to cyan,
     # stretched once over the width of the rule.
     local colors=(208 214 220 226 190 154 118 82 46 47 48 49 50 51)
     local i seg rule="" tail=""
@@ -333,7 +333,7 @@ step() {
         rule+="$seg"
         # The title line is the rule with the title in bold white let into
         # it: "// ", the title, a space, then slashes to the right edge in
-        # the colours those columns have in the rule.
+        # the colors those columns have in the rule.
         if [ "$i" -ge $((${#1} + 4)) ]; then
             tail+="$seg"
         fi
@@ -952,7 +952,7 @@ say_stopped() {
 # end. Called with the script's arguments, after setup_begin and before the
 # first question. It starts the script once more under "script", which gives it
 # a terminal of its own: with a plain pipe to tee, questions, progress bars and
-# colours would change. The outer run only waits and passes the exit status on.
+# colors would change. The outer run only waits and passes the exit status on.
 #
 # For the long runs only. The scripts with logins stay out, because one-time
 # codes and account details would be written down. A password for sudo is not
@@ -960,7 +960,7 @@ say_stopped() {
 # no log; the output can simply be redirected then. What another script has
 # started is in the log of that one.
 #
-# The last ten logs of each script are kept. "less -R" shows the colours.
+# The last ten logs of each script are kept. "less -R" shows the colors.
 LOG_KEEP=10
 log_run() {
     local dir="$STATE_DIR/logs" file status=0 old

@@ -81,7 +81,7 @@ end
 -- Installs every parser that the configuration asks for, or that is there
 -- already, unless it is complete and the one that the plugin is made for. With
 -- queries newer than the parser, a file opens with an error and without
--- colours. Returns the names of those that are still not right after two
+-- colors. Returns the names of those that are still not right after two
 -- tries.
 function _G.dev_workstation.install_parsers()
   local plugin = require("lazy.core.config").plugins["nvim-treesitter"]

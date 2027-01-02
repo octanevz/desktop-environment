@@ -2,6 +2,9 @@
 
 From nothing to a fresh, backed-up Linux in VMware Workstation, ready for the setup scripts. Back to the [overview](../README.md).
 
+> [!NOTE]
+> **This guide assumes Windows 11 on the host,** the computer that runs the virtual machine. So the commands for the host are for PowerShell, and the paths are those of Windows. On a Linux host, the steps in VMware Workstation are much the same, but use your own paths and tools for the backup.
+
 ## 1. Download what you need
 
 | What | Where |
@@ -13,10 +16,16 @@ From nothing to a fresh, backed-up Linux in VMware Workstation, ready for the se
 
 ### Check the image
 
-Compare the checksum of the ISO file before you use it. That shows whether the download is complete and unchanged. In PowerShell, with the name of your file:
+Compare the checksum of the ISO file before you use it. That shows whether the download is complete and unchanged. With the name of your file, in PowerShell on Windows:
 
 ```powershell
 Get-FileHash -Algorithm SHA256 "$HOME\Downloads\ubuntu-26.04.1-desktop-amd64.iso"
+```
+
+Or in a terminal on Linux:
+
+```bash
+sha256sum ~/Downloads/ubuntu-26.04.1-desktop-amd64.iso
 ```
 
 The result must be the same as the one next to the file name in the publisher's list; upper and lower case make no difference:
@@ -28,7 +37,7 @@ If it differs, delete the file and download it again.
 
 ## 2. Create the virtual machine
 
-The screenshots show VMware Workstation Pro 26H1 on Windows and an Ubuntu machine with 12 cores, 32 GB of memory and a disk of up to 1 TB. Adapt these numbers to your computer.
+The screenshots show VMware Workstation Pro 26H1 on Windows 11 and an Ubuntu machine with 12 cores, 32 GB of memory and a disk of up to 1 TB. Adapt these numbers to your computer.
 
 Choose **File** > **New Virtual Machine** and go through the wizard:
 
@@ -76,7 +85,7 @@ Choose **Try or Install Ubuntu** in the boot menu. The installer asks for the fo
 2. **Network:** use the wired connection.
 3. **Type of installation:** **Install Ubuntu**, then **Interactive installation**.
 4. **Applications:** the **Default selection** is enough, since the setup scripts install the rest.
-5. **Third-party software:** turn on both options.
+5. **Third-party software:** I turn off both options, because a virtual machine needs none of these drivers, and Chrome brings its own codecs for videos. That is only my preference: choose what you like, the setup scripts work either way.
 6. **Disk setup:** **Erase disk and install Ubuntu**. The scripts work with and without encryption. It protects your keys and logins in the virtual disk and in its backups; if you turn it on, keep the passphrase safe.
 7. **Your account:** choose a name for the computer, a user name and a password. This user gets `sudo` rights.
 8. **Time zone:** choose yours, check the summary and click **Install**.
@@ -130,11 +139,16 @@ When the setup scripts are done and everything works, a second backup saves you 
 > [!WARNING]
 > From now on, the virtual machine holds your SSH keys and logins. Whoever gets the archive can use those that no passphrase protects. So give the archive a password, or keep it on an encrypted drive.
 
-Follow the same steps as above, with two differences. **Give each archive a name of its own,** for example with the date; with the same name, 7-Zip would change the earlier backup. And add `-p`, which asks for a password, and `-mhe=on`, which also hides the names of the files:
+Shut the virtual machine down and close its tab, as above. Then run this in PowerShell, with your own paths. It creates the archive and checks it:
 
 ```powershell
-& "C:\Program Files\7-Zip\7z.exe" a -mx=1 -p -mhe=on "D:\Backup\ubuntu-2604-2026-12-31.7z" "C:\VMware\NZ-UBUNTU-2604"
+$archive = "D:\Backup\ubuntu-2604-$(Get-Date -Format 'yyyy-MM-dd-HHmm').7z"
+& "C:\Program Files\7-Zip\7z.exe" a -mx=1 -p -mhe=on $archive "C:\VMware\NZ-UBUNTU-2604"
+& "C:\Program Files\7-Zip\7z.exe" t $archive
 ```
+
+- **Each archive gets a name of its own,** with the date and time, such as `ubuntu-2604-2026-12-31-1830.7z`. With the same name, 7-Zip would change the earlier backup.
+- `-p` asks for a password, and the check asks for it again. `-mhe=on` also hides the names of the files.
 
 Keep the password somewhere else than in this virtual machine. Without it, the backup is lost.
 
