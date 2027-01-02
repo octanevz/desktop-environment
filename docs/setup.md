@@ -27,7 +27,7 @@ For Ubuntu 26.04 LTS and Debian 13 (Trixie), tested with Ubuntu 26.04.1 and Debi
 - **Lists with two groups:** remove only what is under "Optional". What is under "Needed by other parts" is used by the scripts, the settings or the commit hooks. Without `opencode-ai`, nothing is set up for OpenCode.
 - **Docker images:** the list is `DOCKER_IMAGES` in `setup-02-docker-images.sh`.
 - **Languages and extras of Neovim:** the list is `LAZYVIM_EXTRAS`.
-- **Always installed:** Google Chrome, Visual Studio Code, Orca, JetBrains Toolbox, the GitHub CLI (`gh`), the Azure CLI (`az`), Claude Code and Codex. They are not in `lists.sh`.
+- **Always installed:** Google Chrome, Visual Studio Code, Orca, JetBrains Toolbox, the GitHub CLI (`gh`), the Azure CLI (`az`), the AWS CLI (`aws`), Claude Code and Codex. They are not in `lists.sh`.
 - **What only one system needs** is in its own `packages.sh`, for [Ubuntu](../linux/ubuntu/2604-dev/packages.sh) and [Debian](../linux/debian/13-trixie-dev/packages.sh). None of it is optional.
 
 ## Installation

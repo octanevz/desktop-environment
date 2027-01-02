@@ -17,7 +17,7 @@ set -euo pipefail
 #   version
 # - Updates the global npm packages
 # - Updates uv and the uv tools (Ruff, nbdime, nbstripout, pytest)
-# - Updates csharp-ls and the extensions of the Azure CLI
+# - Updates csharp-ls, the extensions of the Azure CLI, and the AWS CLI
 # - Updates Claude Code and its plugins, and its status line, unless you have
 #   changed it
 # - Updates the agent skills
@@ -394,6 +394,13 @@ for extension in "${AZ_EXTENSIONS[@]}"; do
     run_step "the extension $extension of the Azure CLI" "${AZ_RETRY:-az extension add --upgrade --name $extension}" \
         update_az_extension "$extension"
 done
+
+# -----------------------------------------------------------------------------
+# Update the AWS CLI
+# -----------------------------------------------------------------------------
+# It is in no package source, so this runs the installer of
+# setup-01-devtools.sh. One that is missing is installed.
+run_step "the AWS CLI" "" install_aws_cli
 
 # -----------------------------------------------------------------------------
 # Update Claude Code

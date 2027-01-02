@@ -11,6 +11,7 @@ With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with
 | `setup-agents`, twice, then `check-setup` | In a container of its own that allows sandboxes, without root rights |
 | The read-only sandbox of Codex with the AppArmor profile of Ubuntu for `bwrap` | In an Ubuntu 26.04 Server in QEMU, with Codex and a stand-in for its model |
 | The question of Codex before Docker | With a stand-in for its model |
+| The CLIs of AWS, OVHcloud and Runpod: installation and a second run, for that of AWS also an update, a broken version and a changed download | Only their functions, not the whole `setup-01` |
 | Stopping at a failure, continuing, downloads, unknown releases | `test-failures.sh` |
 | Lists, scripts and guides agree | `test-lists.sh` |
 | Only Debian: the theme, the fonts, the wallpaper and the extensions from Debian's packages; "Open in Terminal" | With screenshots, in a GNOME Shell and a file manager without a real screen |
@@ -50,6 +51,8 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - [x] After the setup, `sh` with the files in `~/.local/state/dev-workstation/gnome-undo/`, from the newest to the oldest, brings back the look, the dock and the extensions from before.
 - [ ] When there is a newer Docker, and a container is running, `update-sys` asks before the update. After `n`, `docker ps` still shows the container, and the packages are updated except for `docker-ce`. After `y`, Docker is updated.
 - [ ] After an update of the kernel, `update-all` says that the system needs a reboot, and no longer after it.
+- [ ] `setup-01-devtools.sh` installs `aws`, `ovhcloud` and `runpodctl`, `check-setup` names their versions, and `update-all` lists them in green.
+- [ ] The icons on the desktop start at the top left.
 
 ### Debian
 
@@ -74,3 +77,5 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - [ ] The desktop looks and works like the one of Ubuntu, see [the list](tools.md#what-debian-gets-to-match-ubuntu). `Ctrl+Alt+T` opens Alacritty, the wallpaper shows, the dock is at the bottom, "Open in Terminal" in the file manager opens Alacritty, the top bar and its menus are readable with the theme Yaru, and the icon of JetBrains Toolbox is in the top bar.
 - [ ] When there is a newer Docker, and a container is running, `update-sys` asks before the update. After `n`, `docker ps` still shows the container, and the packages are updated except for `docker-ce`. After `y`, Docker is updated.
 - [ ] After an update of the kernel, `update-all` says that the system needs a reboot, and no longer after it.
+- [ ] `setup-01-devtools.sh` installs `aws`, `ovhcloud` and `runpodctl`, `check-setup` names their versions, and `update-all` lists them in green.
+- [ ] The icons on the desktop start at the top left.

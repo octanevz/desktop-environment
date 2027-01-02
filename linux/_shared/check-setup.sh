@@ -82,16 +82,11 @@ check_present() {
 }
 
 # check_tools SOLUTION NAME... - each has to be on PATH and to start. The
-# gitleaks of both systems does not know --version; it only says that it has
-# none.
 check_tools() {
     local solution="$1" name output version option
     shift
     for name in "$@"; do
-        option=--version
-        if [ "$name" = "gitleaks" ]; then
-            option=version
-        fi
+        option="$(version_option "$name")"
         if ! command -v "$name" > /dev/null 2>&1; then
             problem "$name is missing" "$solution"
         elif ! output="$(timeout 30 "$name" "$option" 2>&1 < /dev/null)"; then
@@ -318,7 +313,7 @@ for entry in "btop|btop" "xh|xh" "postgresql-client|psql" "pgcli|pgcli"; do
 done
 check "tldr has its pages" "tldr has no pages" "run: tldr --update" tldr --list
 check_tools "setup-01-devtools.sh --force" \
-    nvim code google-chrome gh az "${GITHUB_TOOLS[@]}" \
+    nvim code google-chrome gh az aws "${GITHUB_TOOLS[@]}" \
     node npm pyright tsc typescript-language-server prettier markdownlint-cli2 \
     uv ruff dotnet csharp-ls herdr
 check_optional "setup-01-devtools.sh --force" nbstripout nbstripout "${UV_TOOLS[@]}"

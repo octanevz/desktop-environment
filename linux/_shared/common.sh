@@ -67,14 +67,15 @@
 # - install_apt_key, renew_apt_keys and untrusted_apt_keys: the keys of these
 # - install_github_tool: installs or updates one of the command line tools that
 #   come as a single binary from GitHub
+# - version_option: how a tool is asked for its version
 # - write_completion, has_completion and wanted_completions: the completions of
 #   the tools for Zsh
 # - install_shell_config: sets up Zsh, and PATH for every shell
 # - load_node and need_node: select the default Node.js, and check that it is
 # - install_docker_helper, install_neovim, install_nerd_fonts, install_codex,
 #   install_nvm, allow_npm_scripts, install_node, install_uv_release,
-#   install_dotnet, install_csharp_ls, install_orca and install_az_extension:
-#   the steps the setup scripts share with update-all.sh
+#   install_dotnet, install_csharp_ls, install_orca, install_aws_cli and
+#   install_az_extension: the steps the setup scripts share with update-all.sh
 # - dotnet_releases and install_dotnet_version: the supported versions of .NET,
 #   and the installation of one
 # - setup_arguments: parses the arguments of a setup script, and ends one that
@@ -1818,6 +1819,15 @@ install_docker_helper() {
     log "Installed the helper for the logins of Docker."
 }
 
+# version_option NAME - prints the argument with which a tool names its version.
+# The gitleaks of both systems knows --version, but only says that it has none.
+version_option() {
+    case "$1" in
+        gitleaks | ovhcloud) echo version ;;
+        *) echo --version ;;
+    esac
+}
+
 # Installs the latest release of one of the tools below into /usr/local/bin, or
 # moves the one there to it. Called with the tool's name. Every one of them is
 # a single binary, on its own or in an archive, that neither apt nor the tool
@@ -1828,13 +1838,13 @@ install_docker_helper() {
 # ast-grep also has its short form sg, the name of a command of the system.
 #
 # A tool that is current is left alone, so a run with nothing to do downloads
-# nothing. The installed version is the first number with a dot in what
-# --version prints, which holds for all of them: lazygit names Git's version
-# too, but after its own. One that is missing or does not start has none and is
-# installed again. Asked by the full path, because another copy, such as an
-# older one from the archive, may come first on PATH or be the only one.
+# nothing. The installed version is the first number with a dot in what the
+# tool prints about it, which holds for all of them: lazygit names Git's
+# version too, but after its own. One that is missing or does not start has none
+# and is installed again. Asked by the full path, because another copy, such as
+# an older one from the archive, may come first on PATH or be the only one.
 install_github_tool() {
-    local name="$1" target="/usr/local/bin/$1" repo asset tag="v%s" latest installed
+    local name="$1" target="/usr/local/bin/$1" repo asset tag="v%s" latest installed option
     case "$name" in
         lazygit) repo=jesseduffield/lazygit asset=lazygit_%s_linux_x86_64.tar.gz ;;
         lazydocker) repo=jesseduffield/lazydocker asset=lazydocker_%s_Linux_x86_64.tar.gz ;;
@@ -1844,13 +1854,16 @@ install_github_tool() {
         hadolint) repo=hadolint/hadolint asset=hadolint-linux-x86_64 ;;
         sqlcmd) repo=microsoft/go-sqlcmd asset=sqlcmd-linux-amd64.tar.bz2 ;;
         ast-grep) repo=ast-grep/ast-grep asset=app-x86_64-unknown-linux-gnu.zip tag=%s ;;
+        ovhcloud) repo=ovh/ovhcloud-cli asset=ovhcloud-cli_Linux_x86_64.tar.gz ;;
+        runpodctl) repo=runpod/runpodctl asset=runpodctl-linux-amd64.tar.gz ;;
         *)
             echo "install_github_tool does not know $name." >&2
             return 1
             ;;
     esac
+    option="$(version_option "$name")"
     latest="$(github_latest "$repo")"
-    installed="$("$target" --version 2> /dev/null | grep -Eo '[0-9]+(\.[0-9]+)+' | sed -n 1p || true)"
+    installed="$("$target" "$option" 2> /dev/null | grep -Eo '[0-9]+(\.[0-9]+)+' | sed -n 1p || true)"
     if [ "$installed" = "$latest" ]; then
         log "$name $installed is up to date."
         return
@@ -1873,7 +1886,7 @@ install_github_tool() {
     sudo install -m 0755 "$TMP_DIR/github-tool/$name" "$target"
     rm -rf "$TMP_DIR/github-tool" "${TMP_DIR:?}/$asset"
     # Ends the caller when the new one does not start.
-    "$target" --version > /dev/null
+    "$target" "$option" > /dev/null
 }
 
 # copy_state COPY FILE - prints what became of the COPY that a setup script has
@@ -2523,6 +2536,72 @@ install_orca() {
     # Installed by path so apt pulls in the dependencies itself.
     sudo apt install -y "$TMP_DIR/$deb"
     rm -f "$TMP_DIR/$deb"
+}
+
+# Prints the newest version of the AWS CLI. Its repository has no releases, only
+# tags, which previews and version 1 have as well.
+aws_latest() {
+    local tags version
+    need git
+    tags="$(git ls-remote --tags --refs https://github.com/aws/aws-cli.git 'refs/tags/2.*')" || return 1
+    version="$(sed -nE 's|.*refs/tags/(2\.[0-9]+\.[0-9]+)$|\1|p' <<< "$tags" | sort -V | tail -1)"
+    if [ -z "$version" ]; then
+        echo "Could not find the latest version of the AWS CLI." >&2
+        return 1
+    fi
+    printf '%s\n' "$version"
+}
+
+# Installs the latest AWS CLI, or moves the one there to it, with the installer
+# of AWS. The packages of Ubuntu and Debian are too old for it: a new service
+# needs a new version.
+#
+# The archive is signed. The key is in config/keys, copied from the guide of
+# AWS, "Installing or updating to the latest version of the AWS CLI". Its
+# fingerprint is FB5D B77F D5C1 18B8 0511 ADA8 A631 0ACC 4672 475C. It expires
+# in July 2027, but a signature by it counts after that too, so the file only
+# has to change when AWS takes another key.
+#
+# The installer puts each version into a folder of its own, with about 300 MB,
+# and never deletes one. The one from before is kept, because an "aws" that is
+# still running needs its files.
+install_aws_cli() {
+    local root=/usr/local/aws-cli target=/usr/local/bin/aws dir="$TMP_DIR/aws-cli"
+    local latest installed url result
+    need gpg unzip
+    latest="$(aws_latest)"
+    installed="$("$target" --version 2> /dev/null | sed -nE 's|^aws-cli/([0-9.]+) .*|\1|p' || true)"
+    if [ "$installed" = "$latest" ]; then
+        log "The AWS CLI $installed is up to date."
+        return
+    fi
+
+    log "Installing the AWS CLI $latest (installed: ${installed:-none})..."
+    need_root
+    rm -rf "$dir"
+    mkdir -m 700 "$dir" "$dir/keys"
+    url="https://awscli.amazonaws.com/awscli-exe-linux-x86_64-$latest.zip"
+    download "$url" "$dir/aws.zip"
+    download "$url.sig" "$dir/aws.zip.sig"
+    gpg --homedir "$dir/keys" --batch --quiet --import "$SETUP_DIR/config/keys/aws-cli.asc"
+    result="$(gpg --homedir "$dir/keys" --batch --status-fd 1 \
+        --verify "$dir/aws.zip.sig" "$dir/aws.zip" 2> /dev/null || true)"
+    if ! grep -q '^\[GNUPG:\] VALIDSIG ' <<< "$result"; then
+        rm -rf "$dir"
+        echo "The AWS CLI $latest has no valid signature by AWS, so it is not installed." >&2
+        return 1
+    fi
+    log "  The signature of the AWS CLI is valid."
+    unzip -q "$dir/aws.zip" -d "$dir"
+    # Left over from a run that was cut off, or broken. The installer would
+    # take it for a complete one.
+    sudo rm -rf "${root:?}/v2/$latest"
+    sudo "$dir/aws/install" --install-dir "$root" --bin-dir "${target%/*}" --update
+    rm -rf "$dir"
+    # Ends the caller when the new one does not start.
+    "$target" --version
+    sudo find "$root/v2" -mindepth 1 -maxdepth 1 -type d \
+        ! -name "$latest" ! -name "$installed" -exec rm -rf {} +
 }
 
 # Installs an extension of the Azure CLI, or updates the one that is there. It

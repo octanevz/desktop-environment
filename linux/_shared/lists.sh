@@ -18,7 +18,7 @@
 #
 # Not in this file are the large applications, which are always installed:
 # Google Chrome, Visual Studio Code, Orca, JetBrains Toolbox, the GitHub CLI
-# (gh) and the Azure CLI (az). Nor are Claude Code and Codex, which have
+# (gh), the Azure CLI (az) and the AWS CLI (aws). Nor are Claude Code and Codex, which have
 # installers of their own. The Docker images are in DOCKER_IMAGES of
 # setup-02-docker-images.sh.
 # =============================================================================
@@ -224,6 +224,8 @@ GITHUB_TOOLS=(
     dive
     hadolint
     lazydocker
+    ovhcloud
+    runpodctl
     sqlcmd
 )
 

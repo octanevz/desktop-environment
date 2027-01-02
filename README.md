@@ -29,7 +29,7 @@ The same on Ubuntu 26.04 LTS and Debian 13 (Trixie):
 | **Docker images** (optional) | Jupyter, PyTorch, PostgreSQL |
 | **Languages** | Python (`uv`, Ruff), Node.js LTS, latest .NET; Neovim is set up for these and for Rust and SQL |
 | **AI agents** | Claude Code, Codex, OpenCode and Orca ADE, with plugins and skills |
-| **Git and cloud** | `lazygit`, `delta`, GitHub CLI, Azure CLI, readable notebook diffs |
+| **Git and cloud** | `lazygit`, `delta`, the CLIs of GitHub, Azure, AWS, OVHcloud and Runpod, readable notebook diffs |
 | **Desktop** | GNOME settings, tiling, dock, Google Chrome, GIMP |
 
 [Tools, settings and reasons](docs/tools.md) lists everything the setup installs, how it is configured and why.

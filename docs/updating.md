@@ -7,7 +7,7 @@ The setup scripts register commands that keep the system up to date. Open a new 
 | Command | What it updates |
 |---------|-----------------|
 | `update-sys` | The packages of apt, and on Ubuntu the snaps, which includes Chrome, Visual Studio Code, Docker, the GitHub and Azure CLI, and Orca |
-| `update-all` | The same, plus the dev tools, languages and agents, the shell with its settings and plugins, the plugins of Neovim and the tools it uses. Asks at the start about the Docker images, and about Neovim, Alacritty and the Nerd Fonts when there is a newer version |
+| `update-all` | The same, plus the dev tools, the CLIs of AWS, OVHcloud and Runpod, languages and agents, the shell with its settings and plugins, the plugins of Neovim and the tools it uses. Asks at the start about the Docker images, and about Neovim, Alacritty and the Nerd Fonts when there is a newer version |
 
 When something cannot be updated, both carry on with the rest. At the end they list every step: green is done, red has failed, and what was left out has no colour. Run the command again later, or use the one named behind the dash.
 

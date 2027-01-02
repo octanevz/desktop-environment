@@ -18,6 +18,7 @@ set -euo pipefail
 # - Installs JetBrains Toolbox
 # - Installs GitHub CLI
 # - Installs Azure CLI and its extensions
+# - Installs AWS CLI, OVHcloud CLI and Runpod CLI
 # - Installs sqlcmd, the SQL Server command line client
 # - Installs Codex
 # - Installs Node.js using nvm, which new shells load only when it is used
@@ -542,6 +543,27 @@ attempt "the Azure CLI" install_azure_cli
 for extension in "${AZ_EXTENSIONS[@]}"; do
     attempt "the extension $extension of the Azure CLI" install_az_extension "$extension"
 done
+
+# -----------------------------------------------------------------------------
+# Install AWS CLI
+# -----------------------------------------------------------------------------
+# With the installer of AWS, which apt knows nothing about: update-all.sh runs
+# the same function again. Only installed, like the two below: nothing sets
+# them up or logs in.
+install_aws_cli_step() {
+    step "Install AWS CLI"
+    install_aws_cli
+}
+attempt "the AWS CLI" install_aws_cli_step
+
+# -----------------------------------------------------------------------------
+# Install OVHcloud CLI and Runpod CLI
+# -----------------------------------------------------------------------------
+# Single binaries from their GitHub releases, like lazygit above; update-all.sh
+# refreshes them. Both could also update themselves, but not in /usr/local/bin,
+# which belongs to root.
+attempt "the OVHcloud CLI" install_tool ovhcloud
+attempt "the Runpod CLI" install_tool runpodctl
 
 # -----------------------------------------------------------------------------
 # Install sqlcmd
