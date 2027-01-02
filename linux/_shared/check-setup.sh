@@ -619,9 +619,9 @@ fi
 CLAUDE_SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
 CODEX_SETTINGS="${CODEX_HOME:-$HOME/.codex}/config.toml"
 if [ "$(jq -r '.sandbox.enabled' "$CLAUDE_SETTINGS" 2> /dev/null)" = "true" ]; then
-    note "The sandbox of Claude Code is on, and logins such as those for Git do not work in it. To turn it off: \"enabled\": false under \"sandbox\" in $CLAUDE_SETTINGS"
+    note "The sandbox of Claude Code is turned on in the settings for all projects, and logins such as those for Git do not work in it. Whether it runs, /status in Claude Code shows. To turn it off: \"enabled\": false under \"sandbox\" in $CLAUDE_SETTINGS"
 else
-    ok "The sandbox of Claude Code is off"
+    ok "The sandbox of Claude Code is off in the settings for all projects"
 fi
 case "$(timeout 30 codex doctor --json 2> /dev/null < /dev/null |
     jq -r '.checks["sandbox.helpers"].details["filesystem sandbox"] // empty' 2> /dev/null)" in
@@ -658,8 +658,8 @@ else
     note "Claude Code has no rule to ask before it uses Docker, which gives it the rights of root; setup-agents.sh adds it"
 fi
 case "$(codex_docker_decision docker)" in
-    forbidden) ok "Codex may not use Docker, by a rule of your own" ;;
-    prompt) ok "Codex asks before it uses Docker" ;;
+    forbidden) ok "Codex refuses simple Docker commands, by a rule of your own" ;;
+    prompt) ok "Codex asks before simple Docker commands" ;;
     allow) note "Codex uses Docker without a question, by a rule of your own in ${CODEX_RULES%/*}. That gives it the rights of root" ;;
     *) note "Codex has no rule to ask before it uses Docker, which gives it the rights of root; setup-agents.sh adds it" ;;
 esac

@@ -1924,7 +1924,7 @@ status_line_state() {
     copy_state "$CLAUDE_STATUS_LINE" config/claude/statusline-command.sh
 }
 
-# The same for the rule that has Codex ask before it uses Docker.
+# The same for the rule that has Codex ask before simple Docker commands.
 CODEX_RULES="${CODEX_HOME:-$HOME/.codex}/rules/dev-workstation.rules"
 codex_rules_state() {
     copy_state "$CODEX_RULES" config/codex/dev-workstation.rules

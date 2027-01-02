@@ -10,7 +10,7 @@ With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with
 | `check-setup`, `update-all`, `clean-tmp` | After the setup, `check-setup` also after the updates |
 | `setup-agents`, twice, then `check-setup` | In a container of its own that allows sandboxes, without root rights |
 | The read-only sandbox of Codex with the AppArmor profile of Ubuntu for `bwrap` | In an Ubuntu 26.04 Server in QEMU, with Codex and a stand-in for its model |
-| The question of Codex before Docker | With a stand-in for its model |
+| The question of Codex before simple `docker` commands, and which ones get past it | With stand-ins for its model and for `docker` |
 | The CLIs of AWS, OVHcloud and Runpod: installation and a second run, for that of AWS also an update, a broken version and a changed download | Only their functions, not the whole `setup-01` |
 | Stopping at a failure, continuing, downloads, unknown releases | `test-failures.sh` |
 | Lists, scripts and guides agree | `test-lists.sh` |
@@ -36,7 +36,7 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - [x] Programs started from the dock find `claude`, `codex`, `node` and `dotnet`, for example Claude Code and Codex in Orca. The login shell gives the session its `PATH`, from `~/.zprofile`.
 - [ ] After `setup-agents.sh`, `az account show` works in a new session of Claude Code and of Codex, and so does `gh auth status`. `check-setup` says that both sandboxes are off.
 - [ ] With SSH keys, `git fetch` and `git push` work in Claude Code and in Codex.
-- [ ] Claude Code and Codex ask before `docker ps`, which then works.
+- [ ] Claude Code and Codex ask before `docker ps`, which then works. Before `docker ps > /dev/null`, Claude Code asks too, and Codex runs it without a question.
 - [ ] In `auto` and with `--dangerously-skip-permissions`, `docker ps` and `cd <folder> && docker compose up -d` ask too in Claude Code; with `--permission-mode dontAsk`, `docker ps` is refused. With the rule moved from `ask` to `allow`, as in `docs/setup.md`, it runs without a question.
 - [ ] After the login to GitHub in `setup-services.sh`, which asks nothing about Git or SSH keys: `gh config get git_protocol --host github.com` prints `ssh`, and `git config --get-all credential.https://github.com.helper` names no `gh`. After `setup-ssh.sh`, `gh repo clone` works with a private repository.
 - [ ] SSH: dragging the keys from the host into `~/.ssh` works with Wayland. `setup-ssh.sh` tests both services with real keys, and after a restart, `git fetch` asks for no passphrase. After a login, `SSH_AUTH_SOCK` ends in `/gcr/ssh`.
@@ -61,7 +61,7 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - [ ] Programs started from the dock find `claude`, `codex`, `node` and `dotnet`, for example Claude Code and Codex in Orca. The login shell gives the session its `PATH`, from `~/.zprofile`.
 - [ ] After `setup-agents.sh`, `az account show` works in a new session of Claude Code and of Codex, and so does `gh auth status`. `check-setup` says that both sandboxes are off.
 - [ ] With SSH keys, `git fetch` and `git push` work in Claude Code and in Codex.
-- [ ] Claude Code and Codex ask before `docker ps`, which then works.
+- [ ] Claude Code and Codex ask before `docker ps`, which then works. Before `docker ps > /dev/null`, Claude Code asks too, and Codex runs it without a question.
 - [ ] In `auto` and with `--dangerously-skip-permissions`, `docker ps` and `cd <folder> && docker compose up -d` ask too in Claude Code; with `--permission-mode dontAsk`, `docker ps` is refused. With the rule moved from `ask` to `allow`, as in `docs/setup.md`, it runs without a question.
 - [ ] After the login to GitHub in `setup-services.sh`, which asks nothing about Git or SSH keys: `gh config get git_protocol --host github.com` prints `ssh`, and `git config --get-all credential.https://github.com.helper` names no `gh`. After `setup-ssh.sh`, `gh repo clone` works with a private repository.
 - [ ] SSH: dragging the keys from the host into `~/.ssh` works with Wayland. `setup-ssh.sh` tests both services with real keys, and after a restart, `git fetch` asks for no passphrase. After a login, `SSH_AUTH_SOCK` ends in `/keyring/ssh`.

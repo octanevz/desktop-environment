@@ -10,8 +10,9 @@ set -euo pipefail
 # - Installs the herdr integrations of the three, so that herdr reopens their
 #   conversations after a restart
 # - Leaves OpenCode out when opencode-ai is not in lists.sh
-# - Has Claude Code and Codex ask before they use Docker, and turns off their
-#   sandboxes and their automatic memory, unless you have set that yourself
+# - Has Claude Code ask before it uses Docker, and Codex before simple Docker
+#   commands, and turns off their sandboxes and their automatic memory, unless
+#   you have set that yourself
 # - Gives Claude Code a status line, unless it has one
 # - Checks that the read-only sandbox works, which codex-debate starts Codex in
 # - Stops at the first part that fails
@@ -298,9 +299,11 @@ with open(sys.argv[2], "w", encoding="utf-8", newline="") as file:
 }
 attempt "the settings of Codex" add_codex_settings
 
-# Codex asks before it uses Docker as well, by a rule in a file of its own. The
-# strictest rule wins there, so it is not added for somebody whose own rules
-# allow all of Docker. A copy with changes of your own stays.
+# Codex asks before simple Docker commands, by a rule in a file of its own. One
+# with a redirection, a variable, a wildcard or "$(...)" gets past the rule,
+# because Codex does not take such a command apart. The strictest rule wins
+# there, so it is not added for somebody whose own rules allow all of Docker. A
+# copy with changes of your own stays.
 install_codex_rules() {
     need codex
     case "$(codex_rules_state)" in
