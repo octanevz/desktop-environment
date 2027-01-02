@@ -380,7 +380,7 @@ Both agents have a sandbox that lets commands write only to the project and to f
 - **Claude Code:** `/sandbox`, for one project. It needs the package `socat`. On Ubuntu, it also needs [another AppArmor profile](https://code.claude.com/docs/en/sandbox-troubleshooting), which lifts a protection of the whole system: every program can then get a user namespace with full rights.
 - **Codex:** `sandbox_mode = "workspace-write"` in `~/.codex/config.toml`, in place of the line that is there. Commands can then write only to the project and to the folders for temporary files, and have no network by default. They can still **read every file you can read,** your SSH keys and saved logins included. To limit that too, use [the permissions of Codex](https://learn.chatgpt.com/docs/permissions).
 
-`check-setup` has a note when one of them is on in the settings for all projects. It does not see a sandbox that you have turned on with `/sandbox`, because that only counts for one project: there, `/sandbox` shows the state. The plugin `codex-debate` always starts Codex in a read-only sandbox, whatever these settings say. That is what `bubblewrap` is installed for.
+`check-setup` has a note when one of them is on in the settings for all projects. It does not see a sandbox that you have turned on with `/sandbox`, because that only counts for one project: there, `/sandbox` shows the state. The plugin [`codex-debate`](https://github.com/octanevz/codex-debate) always starts Codex in a read-only sandbox, whatever these settings say. That is what `bubblewrap` is installed for.
 
 ### The agents and Docker
 

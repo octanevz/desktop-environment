@@ -85,7 +85,7 @@ If the secret was real, change it all the same: traces can stay in the files of 
 |------|----------|----------------------|
 | [Neovim](https://github.com/neovim/neovim) with [LazyVim](https://github.com/LazyVim/LazyVim) | Default editor, also for Git | LazyVim defaults plus the extras below; language servers, linters, formatters, debuggers and the parsers for the highlighting are installed right away, so that none is missing without a network. CSV files are shown in columns. Spelling is US English. Git has more time for a slow connection |
 | [`tree-sitter`](https://github.com/tree-sitter/tree-sitter), `build-essential` | Compile the grammars for Neovim | The packaged version of `tree-sitter` is too old for that |
-| [Visual Studio Code](https://github.com/microsoft/vscode) | Editor with a window. **Probably the best choice for Jupyter notebooks at the moment,** and for Dev Containers | No settings: its own Settings Sync brings them, and the extensions. For notebooks, it needs the extensions **Python** and **Jupyter** |
+| [Visual Studio Code](https://github.com/microsoft/vscode) | Development, Jupyter notebooks, Dev Containers | No settings: its own Settings Sync brings them, and the extensions. For notebooks, it needs the extensions **Python** and **Jupyter** |
 | [JetBrains Toolbox](https://www.jetbrains.com/toolbox-app/) | Installs the JetBrains IDEs, and updates them by hand | None |
 
 [The extras of LazyVim](https://www.lazyvim.org/extras), each with the tools it needs. All of them keep their defaults; what they leave open for these languages is in [`languages.lua`](../linux/_shared/config/nvim/languages.lua).
@@ -150,9 +150,9 @@ Only what editors and agents need runs on the machine itself.
 | [OpenCode](https://github.com/anomalyco/opencode) (`opencode-ai`) | Coding agent | Defaults. Without `opencode-ai` in the list, nothing is set up for it |
 | [Orca ADE](https://github.com/stablyai/orca) | Several agents side by side, each in its own copy of the project | Its skills are installed for all agents: `orca-cli` lets them use its terminals and copies, `orchestration` hand work to each other, and `orca-computer-use` operate windows |
 | [`find-skills`](https://github.com/vercel-labs/skills) | Lets the agents find and install more skills | |
-| [`bubblewrap`](https://github.com/containers/bubblewrap) | Makes the read-only sandbox in which `codex-debate` starts Codex | On Ubuntu, its own AppArmor profile for `bwrap` is enough for that |
+| [`bubblewrap`](https://github.com/containers/bubblewrap) | Makes the read-only sandbox in which [`codex-debate`](https://github.com/octanevz/codex-debate) starts Codex | On Ubuntu, its own AppArmor profile for `bwrap` is enough for that |
 
-The plugins of Claude Code are [the official ones](https://github.com/anthropics/claude-plugins-official), except for `codex-debate`, which is my own. They keep their defaults:
+The plugins of Claude Code are [the official ones](https://github.com/anthropics/claude-plugins-official), except for [`codex-debate`](https://github.com/octanevz/codex-debate), which is my own. They keep their defaults:
 
 | Plugin | What for |
 |--------|----------|
