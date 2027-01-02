@@ -41,7 +41,7 @@
 # - fetch, fetch_text, download, verify_checksum and run_installer: downloads
 # - clone_into: clones a repository, all of it or nothing
 # - check_link: whether a link leads into the folder it should
-# - move_aside: renames something to its backup
+# - move_aside and back_up: keep what is replaced or changed as a backup
 # - replace_file: writes a configuration file in one step
 # - config_file: finds a file of config/, for this release or for all
 # - set_dconf, apply_dconf_file, read_dconf_file and say_dconf_undo: change
@@ -1157,13 +1157,32 @@ pull_clone() {
     fi
 }
 
+# backup_name PATH - what a backup of it is called. clean-tmp.sh finds the
+# backups by this ending.
+backup_name() {
+    printf '%s\n' "$1.bak-$(date +%Y%m%d%H%M%S)"
+}
+
 # move_aside PATH [FOLDER] - keeps something that is replaced, under a new
 # name, next to it or in FOLDER.
 move_aside() {
     local backup
-    backup="${2:-$(dirname "$1")}/$(basename "$1").bak-$(date +%Y%m%d%H%M%S)"
+    backup="$(backup_name "${2:-$(dirname "$1")}/$(basename "$1")")"
     mv -T "$1" "$backup"
     log "  Moved $1 -> $backup"
+}
+
+# back_up [--root] FILE - keeps a copy of a file that is about to be changed,
+# next to it and with the same permissions.
+back_up() {
+    local as=() backup
+    if [ "$1" = "--root" ]; then
+        as=(sudo)
+        shift
+    fi
+    backup="$(backup_name "$1")"
+    "${as[@]}" cp -p "$1" "$backup"
+    log "  Backed up $1 -> $backup"
 }
 
 # check_link LINK ROOT NAME - whether a link in ~/.local/bin may be written: it

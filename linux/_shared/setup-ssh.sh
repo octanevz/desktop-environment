@@ -128,13 +128,6 @@ fi
 
 stop_at_failure
 
-# fail_later WHAT - for something that failed and nothing after it needs. The
-# script goes on, and ends with 1.
-fail_later() {
-    printf 'failed|%s\n' "$1" >> "$RESULTS"
-    error "This failed: $1"
-}
-
 # -----------------------------------------------------------------------------
 # Find the keys
 # -----------------------------------------------------------------------------
@@ -512,23 +505,17 @@ CONFIGURED=0
 if [ -n "$GITHUB_KEY$AZURE_KEY" ]; then
     step "Write the configuration"
     BLOCKS=()
-    UNWRITABLE=""
     for entry in "github.com:$GITHUB_KEY" "ssh.dev.azure.com:$AZURE_KEY"; do
         if [ -z "${entry#*:}" ]; then
             continue
         fi
-        if block="$(config_block "${entry%%:*}" "${entry#*:}")"; then
-            BLOCKS+=("$block")
-        else
-            UNWRITABLE="${SSH_KEYS[${entry#*:}]}"
+        if ! block="$(config_block "${entry%%:*}" "${entry#*:}")"; then
+            failed "$CONFIG: the name $(quoted "${SSH_KEYS[${entry#*:}]}") has a character that SSH does not take there. Give the key and its .pub file another name and run this again"
         fi
+        BLOCKS+=("$block")
     done
-    if [ ${#BLOCKS[@]} -gt 0 ]; then
-        printf '%s\n\n' "${BLOCKS[@]}" | sed '$d' > "$TMP_DIR/config"
-    fi
-    if [ -n "$UNWRITABLE" ]; then
-        fail_later "$CONFIG: the name $(quoted "$UNWRITABLE") has a character that SSH does not take there. Give the key and its .pub file another name and run this again"
-    elif cmp -s "$TMP_DIR/config" "$CONFIG"; then
+    printf '%s\n\n' "${BLOCKS[@]}" | sed '$d' > "$TMP_DIR/config"
+    if cmp -s "$TMP_DIR/config" "$CONFIG"; then
         CONFIGURED=1
         log "$CONFIG already has these settings."
     elif [ -e "$CONFIG" ] || [ -L "$CONFIG" ]; then
@@ -560,7 +547,8 @@ fi
 # -----------------------------------------------------------------------------
 # Here the settings of Git count, unlike in the tests: Git has to connect in
 # the way that was tested, now and later. Sets ORIGIN to the new address, or
-# WHY to the reason why the old one stays.
+# WHY to the reason why the old one stays. One that cannot be reached is a
+# failure.
 find_origin() {
     local addresses key value
     ORIGIN=""
@@ -597,14 +585,11 @@ find_origin() {
         git -C "$CLONE" ls-remote -- "$ORIGIN"
     if [ "$STATUS" -ne 0 ]; then
         printf '%s\n' "$ANSWER" >&2
-        WHY="$ORIGIN cannot be reached, see above"
-        ORIGIN=""
-        UNREACHABLE=1
+        failed "the address of $CLONE, which stays: $ORIGIN cannot be reached, see above"
     fi
 }
 if [ -n "$GITHUB_KEY" ]; then
     step "Switch this clone to SSH"
-    UNREACHABLE=0
     find_origin
     if [ -n "$ORIGIN" ]; then
         git -C "$CLONE" remote set-url origin "$ORIGIN"
@@ -612,8 +597,6 @@ if [ -n "$GITHUB_KEY" ]; then
         printf 'done|%s\n' "this clone uses SSH" >> "$RESULTS"
     elif [ "$WHY" = "it uses SSH already" ]; then
         log "$CLONE uses SSH already."
-    elif [ "$UNREACHABLE" = "1" ]; then
-        fail_later "the address of $CLONE, which stays: $WHY"
     else
         left_out "the address of $CLONE, which stays: $WHY"
     fi
@@ -647,10 +630,4 @@ for file in "${UNREAD[@]}"; do
     left_out "$(quoted "$file"), which you may not read, so there may be copies of your private keys left"
 done
 
-if ! show_results; then
-    # Not the message of common_cleanup: nothing was skipped.
-    ON_FAILURE=""
-    echo "The errors are further up. Run this again once the cause is gone:" >&2
-    echo "  $(own_command)" >&2
-    exit 1
-fi
+show_results

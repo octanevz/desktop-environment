@@ -15,7 +15,8 @@ set -euo pipefail
 # something is missing.
 #
 # When languages.lua or LAZYVIM_EXTRAS in lists.sh changes, change the
-# list and the files, too.
+# list and the files, too. Neovim reads its installed configuration, so install
+# the change before you run this.
 # =============================================================================
 
 # shellcheck source=common.sh
@@ -31,6 +32,14 @@ if ! is_there nvim || [ ! -f "$NVIM_CONFIG/lazyvim.json" ] || [ -e "$NVIM_CONFIG
     exit 1
 fi
 
+# Called at the end, whatever the result is.
+name_difference() {
+    if [ "$(languages_state)" != "current" ]; then
+        echo "Neovim has another languages.lua, or none. So this one was not tested:"
+        echo "  $SETUP_DIR/config/nvim/languages.lua"
+    fi
+}
+
 step "Test the languages of Neovim"
 cp -r "$SETUP_DIR/test-languages" "$TMP_DIR/languages"
 cd "$TMP_DIR/languages"
@@ -42,6 +51,8 @@ if ! timeout --kill-after=10 90 nvim --headless -n -i NONE \
     tail -n 20 "$TMP_DIR/messages" >&2
     echo "Something is missing or does not start. update-all installs what is missing;" >&2
     echo ":LspInfo, :ConformInfo and :InspectTree in the file say more." >&2
+    name_difference >&2
     exit 1
 fi
 log "Neovim supports all of them."
+name_difference

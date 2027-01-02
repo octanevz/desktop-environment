@@ -48,8 +48,6 @@ ALACRITTY_THEME_REPO="https://github.com/alacritty/alacritty-theme.git"
 # Neovim one. Alacritty, herdr and xdg-terminal-exec all look there first.
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 
-TIMESTAMP="$(date +%Y%m%d%H%M%S)"
-
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 setup_begin "$@"
@@ -105,8 +103,7 @@ install_config() {
             log "  $target is already up to date."
             return
         fi
-        mv "$target" "$target.bak-$TIMESTAMP"
-        log "  Backed up $target -> $target.bak-$TIMESTAMP"
+        move_aside "$target"
     fi
 
     cp "$source" "$target"
@@ -231,8 +228,7 @@ set_default_browser() {
         return
     fi
     if [ -f "$CONFIG_HOME/mimeapps.list" ]; then
-        cp -p "$CONFIG_HOME/mimeapps.list" "$CONFIG_HOME/mimeapps.list.bak-$TIMESTAMP"
-        log "  Backed up mimeapps.list -> $CONFIG_HOME/mimeapps.list.bak-$TIMESTAMP"
+        back_up "$CONFIG_HOME/mimeapps.list"
     fi
     mkdir -p "$CONFIG_HOME"
     xdg-mime default google-chrome.desktop "${BROWSER_CHANGES[@]}"

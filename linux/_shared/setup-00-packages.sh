@@ -116,9 +116,11 @@ attempt "the AppArmor profile for bwrap" restore_bwrap_profile
 #
 # Know one side effect before keeping LC_NUMERIC: a comma becomes the decimal
 # separator for every program in the session, so "printf '%.2f' 1234.56" fails
-# and tools that parse numbers in the C format can misread them. Remove
-# LC_NUMERIC from the list if that gets in the way; nothing else here depends
-# on it.
+# and tools that parse numbers in the C format can misread them. If that gets
+# in the way, put "export LC_NUMERIC=C" at the end of ~/.zshrc, for the
+# terminal, or LC_NUMERIC=C in front of a single command. Taking LC_NUMERIC off
+# the list is not enough: GNOME still sets it from its region, and a line that
+# is in /etc/locale.conf already stays there.
 configure_locale() {
     step "Configure the locale"
     log "Configuring the locale ($UI_LOCALE interface, $FORMATS_LOCALE formats)..."

@@ -18,8 +18,9 @@ Run these after changing the files they cover:
   runs in a throwaway container for each release, needs Docker and takes half a
   minute
 - `languages.lua` or the extras of LazyVim: `test-languages.sh` in the same
-  directory, where Neovim is set up. It opens example files, installs nothing
-  and takes less than a minute
+  directory, where Neovim is set up. It tests the installed configuration, so
+  install the change first. It opens example files, installs nothing and takes
+  less than a minute
 - Markdown: `markdownlint-cli2 <file>`; the config is `.markdownlint-cli2.yaml`
 
 ## Rules

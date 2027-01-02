@@ -176,9 +176,7 @@ limit_container_logs() {
         if sudo test -e "$DAEMON_JSON"; then
             # It may hold the password of a proxy or registry, so it keeps its
             # permissions, and so does the copy.
-            DAEMON_BACKUP="$DAEMON_JSON.bak-$(date +%Y%m%d%H%M%S)"
-            sudo cp -p "$DAEMON_JSON" "$DAEMON_BACKUP"
-            log "  Backed up $DAEMON_JSON -> $DAEMON_BACKUP"
+            back_up --root "$DAEMON_JSON"
         fi
         sudo mkdir -p "${DAEMON_JSON%/*}"
         replace_file --root "$DAEMON_JSON" < "$TMP_DIR/daemon.json"
@@ -194,7 +192,7 @@ attempt "the size limit for the container logs" limit_container_logs
 # A file that already names a place is left alone. So is one with logins in it:
 # Docker would no longer find those, and they would stay in the file.
 store_docker_logins() {
-    local config="${DOCKER_CONFIG:-$HOME/.docker}/config.json" content='{}' logins backup
+    local config="${DOCKER_CONFIG:-$HOME/.docker}/config.json" content='{}' logins
     need docker-credential-secretservice jq
     log "Keeping the logins of Docker in the keyring..."
     install_docker_helper
@@ -213,9 +211,7 @@ store_docker_logins() {
         return
     fi
     if [ -s "$config" ]; then
-        backup="$config.bak-$(date +%Y%m%d%H%M%S)"
-        cp -p "$config" "$backup"
-        log "  Backed up $config -> $backup"
+        back_up "$config"
     else
         install -d -m 700 "${config%/*}"
     fi

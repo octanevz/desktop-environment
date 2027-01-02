@@ -7,9 +7,9 @@ set -euo pipefail
 # - GitHub, for gh only: Git uses the SSH keys
 # - Azure
 #
-# Every login is optional and opens the browser. One that fails does not keep
-# the script from asking about the next. With no terminal to ask on, it logs
-# in to nothing.
+# Every login is optional and opens the browser. One that fails stops the
+# script; the next run asks about it again, and a no goes on to the next. With
+# no terminal to ask on, it logs in to nothing.
 #
 # Not part of the numbered sequence: it can be run at any time after
 # setup-01-devtools.sh, which installs the command line tools, and it leaves no
@@ -30,7 +30,7 @@ refuse_git_variables
 refuse_other_system
 need_from setup-00-packages git
 need_from setup-01-devtools az gh
-collect_failures
+stop_at_failure
 
 # offer_login NAME CHECK COMMAND... - asks whether to log in and runs the
 # command, unless CHECK succeeds already. Whether the login went through is
@@ -110,7 +110,7 @@ attempt "the login to Azure" azure
 # -----------------------------------------------------------------------------
 # Show the result
 # -----------------------------------------------------------------------------
-show_results || exit 1
+show_results
 if [ -n "$(results left)" ]; then
     log "For what was left out, run this again: $(own_command)"
 fi

@@ -260,7 +260,7 @@ if [ ! -s "$ATUIN_CONFIG" ] || [ "$(atuin default-config 2> /dev/null)" = "$(cat
 elif ! grep -qE '^[[:space:]]*history_filter[[:space:]]*=' "$ATUIN_CONFIG"; then
     note "$ATUIN_CONFIG has no history_filter, so passwords on the command line get into the history"
 else
-    ok "atuin keeps commands with passwords out of the history"
+    ok "atuin has a history_filter. Passwords can still get into the history of the shell, see docs/tools.md"
 fi
 if [[ "$(state files)" == *fzf* ]]; then
     ok "Ctrl+T opens fzf"

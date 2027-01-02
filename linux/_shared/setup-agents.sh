@@ -204,14 +204,6 @@ attempt "the status line of Claude Code" install_status_line
 # Otherwise only what is missing is added to the settings: a value that is
 # there wins, such as a status line of your own, and the list under "ask" is
 # joined with the one that is there.
-back_up_settings() {
-    local backup
-    if [ -s "$1" ]; then
-        backup="$1.bak-$(date +%Y%m%d%H%M%S)"
-        cp -p "$1" "$backup"
-        log "Backed up $1 -> $backup"
-    fi
-}
 add_claude_settings() {
     step "Add the settings of Claude Code"
     need jq
@@ -251,7 +243,9 @@ add_claude_settings() {
     elif [ "$(jq -S . <<< "$CLAUDE_MERGED")" = "$(jq -S . "$TMP_DIR/claude-old.json")" ]; then
         log "$CLAUDE_SETTINGS already has these settings."
     else
-        back_up_settings "$CLAUDE_SETTINGS"
+        if [ -s "$CLAUDE_SETTINGS" ]; then
+            back_up "$CLAUDE_SETTINGS"
+        fi
         replace_file "$CLAUDE_SETTINGS" <<< "$CLAUDE_MERGED"
         log "Added what was missing of these to $CLAUDE_SETTINGS: the rule for Docker, automatic memory off, the status line."
         if [ "$(jq -S .sandbox <<< "$CLAUDE_MERGED")" != "$(jq -S .sandbox "$TMP_DIR/claude-old.json")" ]; then
@@ -313,7 +307,9 @@ with open(sys.argv[2], "w", encoding="utf-8", newline="") as file:
     elif cmp -s "$TMP_DIR/codex-old.toml" "$TMP_DIR/codex-new.toml"; then
         log "$config already has these settings."
     else
-        back_up_settings "$config"
+        if [ -s "$config" ]; then
+            back_up "$config"
+        fi
         replace_file "$config" 600 < "$TMP_DIR/codex-new.toml"
         log "Added what was missing of these to $config: sandbox off, automatic memory off."
     fi

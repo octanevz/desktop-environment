@@ -55,6 +55,8 @@ Then put a link to the cheatsheet on the desktop:
 ln -sf ~/github/octanevz/dev-workstation/cheatsheet.html "$(xdg-user-dir DESKTOP)/"
 ```
 
+Now, before the first script, is the time to change the [language, formats and keyboard](#before-you-start) and to [choose what gets installed](#choose-what-gets-installed).
+
 ### 2. Install the packages and the VMware guest tools
 
 This updates the system, installs the packages and sets up the shell. In a VMware virtual machine, it also installs the guest tools for the desktop (`open-vm-tools-desktop`), which adapt the resolution to the window and share the clipboard with the host. **Reboot when the script asks for it.**
@@ -236,7 +238,9 @@ The language servers of Neovim run on the machine and only see libraries on its 
 VS Code avoids the question with its Dev Containers extension, which works entirely inside the container. From a terminal, and for the agents, `devcontainer up` and `devcontainer exec` use the same `devcontainer.json`. The command `devcontainer` comes from the npm package `@devcontainers/cli`, which is optional in `lists.sh`; the example below needs it.
 
 > [!WARNING]
-> VS Code [forwards your SSH agent](https://code.visualstudio.com/remote/advancedcontainers/sharing-git-credentials) into the containers it opens. Programs there cannot read the keys, but as long as VS Code is connected, they can use them, for example to push to every repository the keys reach. So open only projects you trust that way. For agents and for code you do not trust, use `devcontainer up` and `devcontainer exec`, which do not forward it, or [a container for agents](#agents-in-a-container).
+> VS Code [forwards your SSH agent](https://code.visualstudio.com/remote/advancedcontainers/sharing-git-credentials) into the containers it opens. Programs there cannot read the keys, but as long as VS Code is connected, they can use them, for example to push to every repository the keys reach. So open only projects you trust that way.
+>
+> `devcontainer up` and `devcontainer exec` do not forward it, but they are for projects you trust as well: a `devcontainer.json` can run commands on this machine, before there is a container. They also do not isolate an agent, which can change the project folder with its `.git` and so run commands on this machine. Where that matters, use [a container for agents](#agents-in-a-container), and for code you do not trust, [one without logins and folders](#a-repository-you-do-not-trust).
 
 Optionally, limit what VS Code shares of the logins for HTTPS, with `"dev.containers.gitCredentialHelperConfigLocation": "none"` and `"github.gitAuthentication": false` in its settings. The second one also ends its automatic login to GitHub for Git on this machine. Neither stops the SSH agent.
 
@@ -305,12 +309,14 @@ An agent can also do the whole work in a container: write the code, run it, push
 
 ```bash
 gh repo clone https://github.com/OWNER/PROJECT.git ~/agents/PROJECT-1 &&
-  cd ~/agents/PROJECT-1 &&
   docker run -it --rm --env-file ~/.config/agents.env \
-    -v "$PWD":/work/PROJECT-1 -w /work/PROJECT-1 \
+    -v ~/agents/PROJECT-1:/work/PROJECT-1 -w /work/PROJECT-1 \
     -v codex-login:/home/USER/.codex \
     YOUR-IMAGE bash
 ```
+
+> [!WARNING]
+> **The clone is for the container alone.** On this machine, do not `cd` into it, and do not use Git or an editor there. A program in the container can change the `.git` of the clone so that Git runs a command of its choice, and the prompt of Zsh already calls Git after a `cd`. That command would run as you, with your files, logins and keys. Get the result through the pull request.
 
 `USER` is the user of the image. Give each clone a folder of its own in the container too, as here `/work/PROJECT-1`: all containers share the conversations of Codex in the volume, and `codex resume --last` picks the last one of the current folder.
 
@@ -345,7 +351,17 @@ The virtual machine protects the host, but not everything:
 - **Shared folders of VMware** are files of the host. Turn them off when you do not need them, or make them read-only.
 - **What has left the machine stays out:** an agent that is misled can send files or keys elsewhere.
 
-For a repository you do not trust, use [a container](#agents-in-a-container) without any login: start it without `--env-file` and without the volume `codex-login`, and leave out the login commands. An agent that needs a login there belongs into a virtual machine of its own. That protects this machine, but the code can still read the logins you make in that virtual machine.
+### A repository you do not trust
+
+Use a container without any login and without a folder of this machine, and clone the repository inside it. `YOUR-IMAGE` is the one for [the agents](#agents-in-a-container), but leave out their login commands:
+
+```bash
+docker run -it --rm YOUR-IMAGE bash
+```
+
+A folder that the container can write to would not be safe: a program in there could change its `.git`, and with that [run commands on this machine](#agents-in-a-container). If the clone needs a login, make it on this machine, mount it read-only with `-v ~/agents/PROJECT-1:/mnt/PROJECT-1:ro`, and copy it inside the container with `cp -r /mnt/PROJECT-1 ~/`.
+
+An agent that needs a login there belongs into a virtual machine of its own. That protects this machine, but the code can still read the logins you make in that virtual machine.
 
 ### Why the sandboxes are off
 

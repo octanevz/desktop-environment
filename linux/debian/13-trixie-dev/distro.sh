@@ -29,7 +29,7 @@ DOCKER_CONFLICTS=(docker.io docker-doc docker-compose podman-docker containerd r
 
 # What to do when the sandbox for the debates with Codex does not work. Debian
 # allows it to every user, unless somebody has turned that off.
-SANDBOX_ADVICE="check that these print 1 and not 0: sysctl kernel.unprivileged_userns_clone user.max_user_namespaces"
+SANDBOX_ADVICE="check that the first value is 1 and the second more than 0: /usr/sbin/sysctl kernel.unprivileged_userns_clone user.max_user_namespaces"
 
 # Nothing to do: all packages are in main, which every installation has.
 prepare_package_sources() {
