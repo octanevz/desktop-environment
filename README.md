@@ -2,7 +2,7 @@
 
 An opinionated setup that turns a fresh Ubuntu or Debian installation into a complete development workstation, with as little manual work as possible.
 
-**Tested with Ubuntu 26.04.1 LTS in a virtual machine, and with Debian 13.8 in containers.** [What was tested, and how](docs/testing.md).
+**Tested with Ubuntu 26.04.1 LTS and Debian 13.8 in containers, and an earlier state with Ubuntu in a virtual machine.** [What was tested, and how](docs/testing.md).
 
 ## Is this for you?
 
@@ -12,7 +12,7 @@ Different folks, different needs. These scripts install the tools one developer 
 - **Build your own** and use this one as inspiration.
 
 > [!WARNING]
-> The scripts have been tested in containers, and on Ubuntu also in a virtual machine, with everything except the SSH keys. For Debian, that run is still open. They have never run on a PC or laptop that runs Linux directly. A virtual machine is the recommended way to use them: if something goes wrong, you go back to a backup and nothing else is affected.
+> The scripts have been tested in containers. On Ubuntu, their state of 2027-01-01 also had a run in a virtual machine, with everything except the SSH keys. Later changes, such as the agents without sandboxes and the question before an update of Docker, were not part of it: [what is still open](docs/testing.md#checks-in-a-real-virtual-machine). For Debian, the whole run is. They have never run on a PC or laptop that runs Linux directly. A virtual machine is the recommended way to use them: if something goes wrong, you go back to a backup and nothing else is affected.
 
 **Which tools do you use?** I'd be happy to hear what works for you and what is worth adding here, whether tools, settings or anything else. [Open an issue](https://github.com/octanevz/dev-workstation/issues) and tell me.
 

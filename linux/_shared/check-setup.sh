@@ -910,14 +910,8 @@ if [[ "$(gh auth status --help 2> /dev/null)" == *--no-refresh* ]]; then
 fi
 if timeout 30 "${GH_STATUS[@]}" > /dev/null 2>&1 < /dev/null; then
     ok "GitHub"
-    # Written by the login, unless the answer to its question about Git was no.
-    if git_config --get-all credential.https://github.com.helper 2> /dev/null | grep -q 'gh auth git-credential'; then
-        ok "Git uses the login to GitHub"
-    else
-        note "Git does not use the login to GitHub. If it should, for HTTPS remotes, run: gh auth setup-git --hostname github.com"
-    fi
 else
-    note "GitHub: cannot be reached, or the login is missing or has expired. \"gh auth status\" says more, and renews the login if that is possible. Check the connection before you log in again with \"gh auth login\": gh also calls a login invalid when GitHub has a fault"
+    note "GitHub: cannot be reached, or the login is missing or has expired. \"gh auth status\" says more, and renews the login if that is possible. Check the connection before you log in again with setup-services.sh: gh also calls a login invalid when GitHub has a fault"
 fi
 login Azure "az login" az account get-access-token --output none
 login "Claude Code" "claude auth login" bash -c 'claude auth status | grep "\"loggedIn\": *true"'

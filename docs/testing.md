@@ -2,7 +2,7 @@
 
 ## What was tested, and how
 
-With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with the same steps on both. Ubuntu also had a run in a real virtual machine, complete except for the SSH keys. What is still open for both is in the last section.
+With Ubuntu 26.04.1 LTS and Debian 13.8, in throwaway Docker containers and with the same steps on both. Ubuntu also had a run in a real virtual machine, complete except for the SSH keys. It covered the state of 2027-01-01, before the question about an update of Docker, the agents without sandboxes, their question before Docker, and the return of Ubuntu's AppArmor profile. What is open since then, and everything open for Debian, is in [the last section](#checks-in-a-real-virtual-machine).
 
 | What | How |
 | --- | --- |
@@ -37,11 +37,12 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - [ ] With SSH keys, `git fetch` and `git push` work in Claude Code and in Codex.
 - [ ] Claude Code and Codex ask before `docker ps`, which then works.
 - [ ] In `auto` and with `--dangerously-skip-permissions`, `docker ps` and `cd <folder> && docker compose up -d` ask too in Claude Code; with `--permission-mode dontAsk`, `docker ps` is refused. With the rule moved from `ask` to `allow`, as in `docs/setup.md`, it runs without a question.
-- [ ] After the login to GitHub in `setup-services.sh`, and before there are SSH keys: `gh config get git_protocol --host github.com` prints `https`, and `gh repo clone` works with a private repository. `git config --get-all credential.https://github.com.helper` names `gh` after pressing Enter at the question about Git, and prints nothing after `n` in a login without that setting.
+- [ ] After the login to GitHub in `setup-services.sh`, which asks nothing about Git or SSH keys: `gh config get git_protocol --host github.com` prints `ssh`, and `git config --get-all credential.https://github.com.helper` names no `gh`. After `setup-ssh.sh`, `gh repo clone` works with a private repository.
 - [ ] SSH: dragging the keys from the host into `~/.ssh` works with Wayland. `setup-ssh.sh` tests both services with real keys, and after a restart, `git fetch` asks for no passphrase. After a login, `SSH_AUTH_SOCK` ends in `/gcr/ssh`.
 - [x] A shared folder of VMware for the SSH keys: the steps in `docs/setup.md` are enough to copy them. Expected: `/mnt/hgfs` does not exist or is empty before the `mount` command, because the system does not mount shared folders by itself. If it does, that command is not needed.
 - [x] Claude Code shows its status line: the model, the version and the context, after the first answer the weekly limit, and in a repository a second line with the branch.
 - [ ] The steps under "Agents in a container" in `docs/setup.md` are enough: in a container started that way, Claude Code and Codex each push a branch to a test repository and create a pull request. A push to `main` is refused. A second container with the same volume needs no new login to Codex.
+- [ ] In VS Code, `ssh-add -l` in the terminal of a container opened with Dev Containers lists the keys of the machine. Run it in a running container that VS Code is attached to as well, and note what it shows. The image needs `ssh-add`.
 - [ ] Where an earlier version of this setup has replaced the AppArmor profile for `bwrap`: after `setup-agents.sh`, `setup-00-packages.sh --force` and a restart, `/etc/apparmor.d/bwrap` and the link in `/etc/apparmor.d/disable/` are gone, `sudo aa-status` lists `unpriv_bwrap`, and `check-setup` has no note about it.
 - [ ] A debate with Codex works: in a new session of Claude Code, "ask Codex whether 7 is prime". `check-setup` says that its sandbox works, also after a restart.
 - [x] After `az login`, `az repos pr create` creates a pull request in a clone from Azure DevOps whose branch has been pushed, without asking for the organization.
@@ -60,11 +61,12 @@ After a complete run in a new virtual machine, `check-setup` says what does not 
 - [ ] With SSH keys, `git fetch` and `git push` work in Claude Code and in Codex.
 - [ ] Claude Code and Codex ask before `docker ps`, which then works.
 - [ ] In `auto` and with `--dangerously-skip-permissions`, `docker ps` and `cd <folder> && docker compose up -d` ask too in Claude Code; with `--permission-mode dontAsk`, `docker ps` is refused. With the rule moved from `ask` to `allow`, as in `docs/setup.md`, it runs without a question.
-- [ ] After the login to GitHub in `setup-services.sh`, and before there are SSH keys: `gh config get git_protocol --host github.com` prints `https`, and `gh repo clone` works with a private repository. `git config --get-all credential.https://github.com.helper` names `gh` after pressing Enter at the question about Git, and prints nothing after `n` in a login without that setting.
+- [ ] After the login to GitHub in `setup-services.sh`, which asks nothing about Git or SSH keys: `gh config get git_protocol --host github.com` prints `ssh`, and `git config --get-all credential.https://github.com.helper` names no `gh`. After `setup-ssh.sh`, `gh repo clone` works with a private repository.
 - [ ] SSH: dragging the keys from the host into `~/.ssh` works with Wayland. `setup-ssh.sh` tests both services with real keys, and after a restart, `git fetch` asks for no passphrase. After a login, `SSH_AUTH_SOCK` ends in `/keyring/ssh`.
 - [ ] A shared folder of VMware for the SSH keys: the steps in `docs/setup.md` are enough to copy them. Expected: `/mnt/hgfs` does not exist or is empty before the `mount` command, because the system does not mount shared folders by itself. If it does, that command is not needed.
 - [ ] Claude Code shows its status line: the model, the version and the context, after the first answer the weekly limit, and in a repository a second line with the branch.
 - [ ] The steps under "Agents in a container" in `docs/setup.md` are enough: in a container started that way, Claude Code and Codex each push a branch to a test repository and create a pull request. A push to `main` is refused. A second container with the same volume needs no new login to Codex.
+- [ ] In VS Code, `ssh-add -l` in the terminal of a container opened with Dev Containers lists the keys of the machine. Run it in a running container that VS Code is attached to as well, and note what it shows. The image needs `ssh-add`.
 - [ ] A debate with Codex works: in a new session of Claude Code, "ask Codex whether 7 is prime". `check-setup` says that its sandbox works, also after a restart.
 - [ ] After `az login`, `az repos pr create` creates a pull request in a clone from Azure DevOps whose branch has been pushed, without asking for the organization.
 - [ ] `check-setup` says that all six GNOME extensions run, and reports one that is switched off in Extension Manager.

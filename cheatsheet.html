@@ -653,7 +653,7 @@ const data = [
       ]},
       { title: 'Logins', label: 'once per machine', rows: [
         ['GitHub and Azure: asks for each that is not logged in', '`./setup-services.sh`'],
-        ['GitHub', '`gh auth login`', '$ gh auth login --hostname github.com --git-protocol https --web\n# optional: Git uses the login too, if you said no to that\n$ gh auth setup-git --hostname github.com'],
+        ['GitHub', '`gh auth login`', '$ gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web\n# only for HTTPS addresses: Git uses the login too\n$ gh auth setup-git --hostname github.com'],
         ['Azure', '`az login`', '# no browser? az login --use-device-code'],
         ['Set up the SSH keys in ~/.ssh', '`./setup-ssh.sh`', '# again after you have added one'],
         ['Test the SSH key for GitHub', '`ssh -T git@github.com`'],
@@ -1125,7 +1125,7 @@ const data = [
         ['List / remove', '`docker images` · `docker rmi app`'],
         ['Known vulnerabilities in an image', '`grype`', '$ docker save app -o app.tar\n$ docker run --rm -v grype-db:/.cache/grype \\\n    -v "$PWD/app.tar:/app.tar:ro" \\\n    anchore/grype docker-archive:/app.tar\n# --only-fixed shows only what an update solves\n# its database takes 4 GB; to remove it: docker volume rm grype-db'],
         ['Get the newest version', '`docker pull image`'],
-        ['Push to GitHub', '', '$ docker login ghcr.io   # the password goes into the keyring\n$ docker tag app ghcr.io/user/app:1.0\n$ docker push ghcr.io/user/app:1.0'],
+        ['Push to GitHub', '', '# user name of GitHub, and as the password a classic token with\n# write:packages (read:packages to pull); it goes into the keyring\n$ docker login ghcr.io\n$ docker tag app ghcr.io/user/app:1.0\n$ docker push ghcr.io/user/app:1.0'],
       ]},
       { title: 'Compose', label: 'several containers', rows: [
         ['Start / rebuild and start', '`docker compose up -d` · `--build`'],

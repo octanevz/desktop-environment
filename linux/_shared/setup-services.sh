@@ -4,7 +4,7 @@ set -euo pipefail
 # =============================================================================
 # This script asks for each of these services whether to log in, unless you
 # already are:
-# - GitHub, where you also choose whether Git may use the login
+# - GitHub, for gh only: Git uses the SSH keys
 # - Azure
 #
 # Every login is optional and opens the browser. One that fails does not keep
@@ -62,22 +62,17 @@ offer_login() {
 # github.com being unauthenticated. --active leaves out a second account there,
 # which may have expired.
 #
-# The login names the choices the wizard would otherwise ask about, except for
-# one that has no option: whether Git may use the login. After a yes, gh
-# registers itself as the credential helper of Git, so that an HTTPS remote
-# works without a password prompt or a personal access token in a file. After a
-# no, nothing here may do that: who uses SSH has a reason to refuse it, and
-# Visual Studio Code offers the login of Git inside dev containers too.
-#
-# --git-protocol https, because "gh repo clone" goes by it, and there is no SSH
-# key yet, or never. Who has one can switch gh to SSH later, see docs/setup.md.
+# The login is for gh, such as pull requests and issues. Git does not get it: it
+# uses the SSH keys from setup-ssh.sh, and Visual Studio Code would offer a
+# login of Git inside dev containers too. --git-protocol ssh makes "gh repo
+# clone" use the keys as well, and keeps gh from asking whether Git may use the
+# login. --skip-ssh-key, because setup-ssh.sh takes care of the keys. Who wants
+# no keys can give Git the login afterwards, see docs/setup.md.
 github_logged_in() {
     gh auth status --active --hostname github.com > /dev/null 2>&1
 }
 github_login() {
-    log "When it asks about Git and your credentials, press Enter to let Git use"
-    log "the login for HTTPS remotes. With n, Git does not get it."
-    gh auth login --hostname github.com --git-protocol https --web
+    gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web
 }
 step "Log in to GitHub (optional)"
 attempt "the login to GitHub" offer_login GitHub github_logged_in github_login

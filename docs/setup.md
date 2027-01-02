@@ -94,7 +94,12 @@ cd ~/github/octanevz/dev-workstation/linux/_shared &&
   ./setup-07-git.sh && ./setup-services.sh
 ```
 
-GitHub also asks whether Git may use the login. Press Enter for yes, which is selected: `git clone`, `git fetch` and `git push` then work with HTTPS addresses. If you only use SSH for Git, you can answer `n`. To allow it later, run `gh auth setup-git --hostname github.com`.
+The login to GitHub is for `gh`, for example for pull requests and issues. Git does not get it: Git and `gh repo clone` reach your private repositories with the [SSH keys](#1-ssh-keys), so only after `setup-ssh.sh`. If you want no keys, let Git use the login with HTTPS addresses instead:
+
+```bash
+gh auth setup-git --hostname github.com &&
+  gh config set git_protocol https --host github.com
+```
 
 To log in later, run `./setup-services.sh` again. It only asks about the services you are not logged in to.
 
@@ -145,8 +150,6 @@ Now run this in a terminal on the desktop:
 
 Run it again whenever you add a key; GNOME then only asks for the new one.
 
-`gh repo clone` uses HTTPS and the login to GitHub, which needs no key. To have it clone with SSH instead: `gh config set git_protocol ssh --host github.com`.
-
 The passphrases are in the GNOME keyring, encrypted with your login password. It opens when you log in with that password. With automatic login, GNOME asks for it instead. While you are logged in, every program you start can use the keys.
 
 ### 2. Google Chrome
@@ -179,7 +182,7 @@ If the icon of Toolbox is missing in the dock, open it from the application list
 | OpenCode, if you kept it | `opencode auth login` |
 | GitHub Copilot in Neovim | `nvim`, then `:Copilot auth` |
 | GitHub and Azure, if you skipped them | `~/github/octanevz/dev-workstation/linux/_shared/setup-services.sh` |
-| Docker Hub or another registry, for private images | `docker login`, for example `docker login ghcr.io` |
+| Docker Hub or another registry, for private images | `docker login`, for example `docker login ghcr.io`. GitHub wants your user name there, and as the password [a classic token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) with `read:packages` to pull, or `write:packages` to push |
 
 `setup-agents.sh` adds a hook to Codex with which herdr reopens its conversations after a restart. Codex only runs it once you have approved it under `/hooks`. After an update has changed the hook, it can ask again.
 
@@ -195,7 +198,7 @@ Then start a new session and ask for it, for example: "Open localhost:5173 and c
 
 - **Each session gets a browser of its own,** without a window and without the logins of your Chrome. So several sessions can use it in the same folder, which the official plugin `playwright` cannot do.
 - **`npx` always fetches its latest version.** Claude Code asks before it uses it, depending on the permission mode.
-- **Screenshots and logs** go into the folder `.playwright-mcp` of the project, which Git ignores by itself. You can delete it at any time.
+- **Screenshots and logs** without a name of their own go into the folder `.playwright-mcp` of the project, which Git ignores by itself. You can delete it at any time. A file with a name goes into the project, where the next commit can pick it up. So ask for names such as `.playwright-mcp/dashboard.png`.
 
 To remove it: `claude mcp remove --scope user playwright`.
 
@@ -227,10 +230,15 @@ The language servers of Neovim run on the machine and only see libraries on its 
 
 - **JavaScript and TypeScript:** keep `node_modules` in the project folder.
 - **Python:** keep the environment in the project folder as `.venv` and add a `pyrightconfig.json` with `{ "venvPath": ".", "venv": ".venv" }`.
-- **C#:** projects for older .NET versions can be edited and built here, but only run in a container that has their version.
+- **C#:** a project that only targets an older .NET version can be edited and built here, but only runs in a container that has that version. With a `global.json`, it builds here if an installed SDK fits its `version` and `rollForward`; `latestFeature` stays within the major version. If none fits, build it in its container too.
 - **Rust:** you get highlighting and crate versions. For everything else, run Neovim [in a container](#neovim-in-a-development-container) that has `rust-analyzer`; the configuration turns the rest on by itself.
 
 VS Code avoids the question with its Dev Containers extension, which works entirely inside the container. From a terminal, and for the agents, `devcontainer up` and `devcontainer exec` use the same `devcontainer.json`. The command `devcontainer` comes from the npm package `@devcontainers/cli`, which is optional in `lists.sh`; the example below needs it.
+
+> [!WARNING]
+> VS Code [forwards your SSH agent](https://code.visualstudio.com/remote/advancedcontainers/sharing-git-credentials) into the containers it opens. Programs there cannot read the keys, but as long as VS Code is connected, they can use them, for example to push to every repository the keys reach. So open only projects you trust that way. For agents and for code you do not trust, use `devcontainer up` and `devcontainer exec`, which do not forward it, or [a container for agents](#agents-in-a-container).
+
+Optionally, limit what VS Code shares of the logins for HTTPS, with `"dev.containers.gitCredentialHelperConfigLocation": "none"` and `"github.gitAuthentication": false` in its settings. The second one also ends its automatic login to GitHub for Git on this machine. Neither stops the SSH agent.
 
 ### Neovim in a development container
 
@@ -266,7 +274,7 @@ The first start takes a few minutes, because the plugins and tools are downloade
 
 ### Agents in a container
 
-An agent can also do the whole work in a container: write the code, run it, push it and create the pull request. That suits projects that only run there, such as machine learning. The container has none of the logins of this machine, so it gets its own. You need an image with `git`, `gh`, the agents, and a user with the same number as yours, which `id -u` prints. That user has to own a folder `~/.codex` in the image, or the volume below belongs to root.
+An agent can also do the whole work in a container: write the code, run it, push it and create the pull request. That suits projects that only run there, such as machine learning. A container started with the command below has none of the logins of this machine, so it gets its own. Do not open it with VS Code or attach VS Code to it, because that [can bring your SSH agent in](#developing-in-containers). You need an image with `git`, `gh`, the agents, and a user with the same number as yours, which `id -u` prints. That user has to own a folder `~/.codex` in the image, or the volume below belongs to root.
 
 **Once:**
 
@@ -293,27 +301,31 @@ An agent can also do the whole work in a container: write the code, run it, push
 4. On GitHub, add a [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) to each repository that lets changes into `main` only through a pull request, because the token could push there. For private repositories, this needs a paid plan. The pull requests come from your account, so you cannot approve them yourself there.
 5. For Codex, turn on the login with a device code in the security settings of ChatGPT.
 
-**For each agent,** make a clone of its own, with an HTTPS address, because the token does not work with SSH. A worktree is not enough: its `.git` only names a folder of the main clone, which the container does not see.
+**For each agent,** make a clone of its own, with a full HTTPS address as below, because the token does not work with SSH. `gh` lends Git its login for this one command. A worktree is not enough: its `.git` only names a folder of the main clone, which the container does not see.
 
 ```bash
-git clone https://github.com/OWNER/PROJECT.git ~/agents/PROJECT-1 &&
+gh repo clone https://github.com/OWNER/PROJECT.git ~/agents/PROJECT-1 &&
   cd ~/agents/PROJECT-1 &&
   docker run -it --rm --env-file ~/.config/agents.env \
-    -v "$PWD":/work -w /work \
+    -v "$PWD":/work/PROJECT-1 -w /work/PROJECT-1 \
     -v codex-login:/home/USER/.codex \
     YOUR-IMAGE bash
 ```
 
-`USER` is the user of the image. Then, in the container:
+`USER` is the user of the image. Give each clone a folder of its own in the container too, as here `/work/PROJECT-1`: all containers share the conversations of Codex in the volume, and `codex resume --last` picks the last one of the current folder.
+
+Then, in the container:
 
 ```bash
 gh auth setup-git
+[ -e ~/.claude.json ] || echo '{"hasCompletedOnboarding":true}' > ~/.claude.json
 codex login --device-auth
 ```
 
-The first command has Git use the token, and is needed in every new container. The second one shows a code to enter in the browser, and is only needed once, because the volume `codex-login` keeps the login. Start `claude` or `codex` after that, and have each agent work on a branch of its own.
+The first two are needed in every new container. The first has Git use the token. The second skips the login menu of Claude Code, which would otherwise come in spite of the token; do not log in there, or the container gets your full login. Anthropic does not document this setting, so it can change. The third command shows a code to enter in the browser, and is only needed once, because the volume `codex-login` keeps the login. Start `claude` or `codex` after that, and have each agent work on a branch of its own.
 
-- **Every program in the container can read the tokens,** and send them elsewhere. That is why they should reach as little as possible. If one gets out, delete it on GitHub, and create a new one for Claude Code.
+- **Every program in the container can read the tokens,** and the login of Codex in the volume, and send them elsewhere. That is why they should reach as little as possible.
+- **If a token gets out,** a new one alone is not enough, because the old one stays valid. Delete the one of GitHub in [its settings](https://github.com/settings/personal-access-tokens), and revoke the one of Claude Code at <https://claude.ai/settings/claude-code>. Then write new ones into `~/.config/agents.env` and start the containers again.
 - **The settings of this setup do not apply there.** The agents have their defaults, without the status line, the plugins and the question before Docker. The sandbox of Codex usually cannot start in a container. There, the container itself is the limit: `codex --sandbox danger-full-access` starts it without one.
 - **No Docker socket in the container,** because that would give the agent the rights of root on this machine.
 
@@ -333,18 +345,18 @@ The virtual machine protects the host, but not everything:
 - **Shared folders of VMware** are files of the host. Turn them off when you do not need them, or make them read-only.
 - **What has left the machine stays out:** an agent that is misled can send files or keys elsewhere.
 
-For a repository you do not trust, use [a container](#agents-in-a-container) without your tokens, or a virtual machine of its own.
+For a repository you do not trust, use [a container](#agents-in-a-container) without any login: start it without `--env-file` and without the volume `codex-login`, and leave out the login commands. An agent that needs a login there belongs into a virtual machine of its own. That protects this machine, but the code can still read the logins you make in that virtual machine.
 
 ### Why the sandboxes are off
 
-Both agents have a sandbox that lets commands write only to the project. Logins do not work in it: it hides `~/.ssh` and `~/.azure` and blocks the SSH agent and the keyring, so `git push`, `gh` and `az` fail there, and so does Docker. That of Claude Code is off by default. `setup-agents.sh` turns off that of Codex, unless you have set `sandbox_mode` or `default_permissions` yourself.
+Both agents have a sandbox that lets commands write only to the project and to folders for temporary files. Logins do not work in it, so `git push`, `gh` and `az` fail there, and so does Docker. That of Claude Code hides `~/.ssh` and `~/.azure`, and blocks the SSH agent and the keyring. That of Codex hides no files, but has no network. That of Claude Code is off by default. `setup-agents.sh` turns off that of Codex, unless you have set `sandbox_mode` or `default_permissions` yourself.
 
 **To turn them on,** which `setup-agents.sh` leaves that way:
 
 - **Claude Code:** `/sandbox`, for one project. It needs the package `socat`. On Ubuntu, it also needs [another AppArmor profile](https://code.claude.com/docs/en/sandbox-troubleshooting), which lifts a protection of the whole system: every program can then get a user namespace with full rights.
-- **Codex:** `sandbox_mode = "workspace-write"` in `~/.codex/config.toml`, in place of the line that is there.
+- **Codex:** `sandbox_mode = "workspace-write"` in `~/.codex/config.toml`, in place of the line that is there. Commands can then write only to the project and to the folders for temporary files, and have no network by default. They can still **read every file you can read,** your SSH keys and saved logins included. To limit that too, use [the permissions of Codex](https://learn.chatgpt.com/docs/permissions).
 
-`check-setup` has a note as long as one of them is on. The plugin `codex-debate` always starts Codex in a read-only sandbox, whatever these settings say. That is what `bubblewrap` is installed for.
+`check-setup` has a note when one of them is on in the settings for all projects. It does not see a sandbox that you have turned on with `/sandbox`, because that only counts for one project: there, `/sandbox` shows the state. The plugin `codex-debate` always starts Codex in a read-only sandbox, whatever these settings say. That is what `bubblewrap` is installed for.
 
 ### The agents and Docker
 
@@ -399,7 +411,7 @@ The comments at the top of each script describe in detail what it does and why. 
 | `setup-06-configs.sh` | Deploys `config/`: Alacritty, herdr, lazygit, GNOME settings and the dock; makes Chrome the default browser |
 | `run-setup.sh` | Runs 02 to 06 one after the other and stops when one fails; hands `--force` on to them |
 | `setup-07-git.sh` | Git identity, defaults, `delta`, notebook diffs and LFS |
-| `setup-services.sh` | Asks for GitHub and Azure whether to log in; GitHub asks whether Git may use its login; can be repeated at any time |
+| `setup-services.sh` | Asks for GitHub and Azure whether to log in; can be repeated at any time |
 | `setup-agents.sh` | Plugins, skills and herdr integrations for Claude Code, Codex and OpenCode; for the first two also the question before Docker, no sandbox and no automatic memory, and the status line of Claude Code; can be repeated at any time |
 | `setup-ssh.sh` | Permissions, passphrases, configuration and test of the SSH keys in `~/.ssh`, and SSH for this clone; can be repeated at any time |
 | `check-setup.sh` | Checks whether everything works; changes no settings |

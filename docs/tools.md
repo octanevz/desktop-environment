@@ -30,7 +30,28 @@ Passwords and tokens do not belong on the command line. What you type there is k
 - `atuin` does not record what matches its filters: `curl` and `xh` with a word such as `token`, `password` or `authorization`, variables whose name has such a word in it, options such as `--password` and `--token`, and the usual tokens of GitHub, AWS and some others. Everything else is recorded, for example `tool login -p secret`. The filters are in `~/.config/atuin/config.toml`.
 - `~/.zsh_history` has no filters: it keeps those commands as well. Histories from before the setup are imported into `atuin`.
 - A space before the command keeps it out of both.
-- To delete an entry, run `atuin search --delete '<text>'`, which deletes every command that matches, and remove the line from `~/.zsh_history` in an editor. If the secret was real, change it.
+
+To delete a command with a secret, start each of these commands **with a space** too, as shown. Otherwise, the secret in them is stored again.
+
+1. Search for a part of the secret that only has letters and digits, because some other characters have a meaning of their own here. Look whether the list has only what has to go:
+
+   ```bash
+    atuin search --search-mode full-text 'PART'
+   ```
+
+2. Delete what it has listed:
+
+   ```bash
+    atuin search --search-mode full-text --delete 'PART'
+   ```
+
+3. Delete the line in the other history. `--clean -n` keeps Neovim from saving a copy of it:
+
+   ```bash
+    nvim --clean -n ~/.zsh_history
+   ```
+
+If the secret was real, change it all the same: traces can stay in the files of `atuin` and in backups.
 
 ## Terminal
 
@@ -117,7 +138,7 @@ Only what editors and agents need runs on the machine itself.
 | `ruff` | Checks and formats Python | A `uv` tool, so that editors find it |
 | `pytest` | Runs Python tests outside of a project | A `uv` tool with an environment of its own, so it does not find the packages of a project. There, `uv run pytest` runs the one of the project |
 | `nbdime`, `nbstripout` | Readable diffs of notebooks, commits without their outputs | `nbstripout` does nothing until you turn it on in a repository |
-| .NET SDK, `csharp-ls` | Language server for C# | One SDK, the newest, straight from Microsoft, because the server needs it. When a new major version comes out, the older one stays, because a project may need it. `update-all` updates it too, as long as Microsoft supports it, and then names it with the command that deletes it. Only the latest SDK of each major version is kept, so a project that pins one in `global.json` needs `"rollForward": "latestFeature"` there. Usage data is turned off |
+| .NET SDK, `csharp-ls` | Language server for C# | One SDK, the newest, straight from Microsoft, because the server needs it. When a new major version comes out, the older one stays, because a project may need it. `update-all` updates it too, as long as Microsoft supports it, and then names it with the command that deletes it. Only the latest SDK of each major version is kept, so a project that pins one in `global.json` needs `"rollForward": "latestFeature"` there. That needs an installed SDK of the same major version: if there is none, build the project in its container. A project that only targets an older version, without a `global.json`, builds here. Usage data is turned off |
 | `build-essential`, `pkg-config`, `cmake`, `python3-venv`, and the libraries `lib*` | Build and run other tools | From apt |
 
 ## AI agents

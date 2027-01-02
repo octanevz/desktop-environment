@@ -37,6 +37,7 @@ For a new release, such as Debian 14 (forky):
 ## Decisions
 
 - **Zsh is the shell to work in, Bash only runs scripts.** So Bash gets the `PATH` and the variables, but no aliases, completions or history.
+- **Git uses SSH keys, and never gets the login to GitHub.** That login is for `gh` alone, so the setup does not ask about it, and `check-setup` does not mention it. Otherwise, Visual Studio Code would offer it in dev containers too. Who wants no keys finds the two commands in the guide.
 - **Claude Code asks before it uses Docker,** in every permission mode, because Docker gives it the rights of root, see [the guide](../docs/setup.md#the-agents-and-docker). So does Codex, by a rule of its own.
 - **The sandboxes of Claude Code and Codex are off,** because logins do not work in them: exceptions only held for commands that stood alone, and programs with a login in the keyring failed. The virtual machine is the protection layer instead, with regular backups; inside it, only the questions of the agents are left. So Ubuntu also keeps its own AppArmor profile for `bwrap`, which the sandbox of Claude Code does not work with. `codex-debate` starts Codex in a read-only sandbox, for which that profile is enough.
 - **The agents have no automatic memory.** What they should know is in `CLAUDE.md` or `AGENTS.md`, where it can be seen.
