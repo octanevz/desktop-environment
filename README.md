@@ -41,7 +41,7 @@ The same on Ubuntu 26.04 LTS and Debian 13 (Trixie):
 
 ## What you need, and what changes
 
-- **A 64-bit PC with an Intel or AMD processor** (x86-64). ARM does not work.
+- **A 64-bit PC with an Intel or AMD processor** (x86-64). ARM is currently not supported.
 - **A fresh installation with the GNOME desktop** and a user with `sudo` rights.
 - **Disk space:** plan for at least 60 GB, and more for your own Docker images.
 - **An internet connection:** several gigabytes are downloaded.
