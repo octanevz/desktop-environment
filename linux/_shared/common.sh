@@ -28,6 +28,8 @@
 #   list of what became of the parts
 # - need_root and as_root: the same for the password of sudo
 # - listed: whether something is still on its list
+# - herdr_agents and installed_integrations: the integrations of herdr, those
+#   wanted and those there
 # - need_from, need_docker_daemon and need_desktop: check at the start of a
 #   script what it needs from an earlier script, and that Docker answers or
 #   that there is a desktop session
@@ -764,6 +766,13 @@ herdr_agents() {
             printf '%s\n' "$agent"
         fi
     done
+}
+
+# installed_integrations - reads what "herdr integration status" prints, and
+# prints the agents whose integration is installed, a line each. It reads stdin,
+# because each script handles a herdr that fails or hangs in its own way.
+installed_integrations() {
+    awk -F: '!/: not installed/ { print $1 }'
 }
 
 # The command that shows whether the read-only sandbox works in which

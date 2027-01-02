@@ -284,11 +284,11 @@ An agent can also do the whole work in a container: write the code, run it, push
 
 1. Create a [fine-grained token](https://github.com/settings/personal-access-tokens) on GitHub, for **only the repositories in question** and with an end date. Give it read and write access to **Contents** and **Pull requests**, and to **Workflows** if the agents may change GitHub Actions. Do not use the login of `gh` on this machine, which reaches all your repositories.
 2. Run `claude setup-token`. It prints a token for Claude Code that is valid for a year, and needs a paid plan of Claude.
-3. Write both into a file outside of every project, which only you can read:
+3. Write both into a file outside of every project, which only you can read. With `--clean -n`, Neovim starts without Copilot, which could send the tokens along, and keeps neither an undo history nor a swap file with them:
 
    ```bash
    install -m 600 /dev/null ~/.config/agents.env
-   nvim ~/.config/agents.env
+   nvim --clean -n ~/.config/agents.env
    ```
 
    Docker takes the values as they are, so write them **without quotes**, also the name with its space:
@@ -331,7 +331,7 @@ codex login --device-auth
 The first two are needed in every new container. The first has Git use the token. The second skips the login menu of Claude Code, which would otherwise come in spite of the token; do not log in there, or the container gets your full login. Anthropic does not document this setting, so it can change. The third command shows a code to enter in the browser, and is only needed once, because the volume `codex-login` keeps the login. Start `claude` or `codex` after that, and have each agent work on a branch of its own.
 
 - **Every program in the container can read the tokens,** and the login of Codex in the volume, and send them elsewhere. That is why they should reach as little as possible.
-- **If a token gets out,** a new one alone is not enough, because the old one stays valid. Delete the one of GitHub in [its settings](https://github.com/settings/personal-access-tokens), and revoke the one of Claude Code at <https://claude.ai/settings/claude-code>. Then write new ones into `~/.config/agents.env` and start the containers again.
+- **If a token gets out,** a new one alone is not enough, because the old one stays valid. Delete the one of GitHub in [its settings](https://github.com/settings/personal-access-tokens), and revoke the one of Claude Code at <https://claude.ai/settings/claude-code>. Then write the new ones into the file with `nvim --clean -n ~/.config/agents.env`, and start the containers again.
 - **The settings of this setup do not apply there.** The agents have their defaults, without the status line, the plugins and the question before Docker. The sandbox of Codex usually cannot start in a container. There, the container itself is the limit: `codex --sandbox danger-full-access` starts it without one.
 - **No Docker socket in the container,** because that would give the agent the rights of root on this machine.
 

@@ -1,5 +1,6 @@
 -- What the LazyVim extras enabled by setup-04-lazyvim.sh leave open for the
--- languages used here. Installed as lua/plugins/languages.lua.
+-- languages used here, and which files Copilot leaves out. Installed as
+-- lua/plugins/languages.lua.
 
 -- Compose files get their own language server in addition to the YAML one,
 -- which goes by this file type.
@@ -127,6 +128,24 @@ return {
           },
         },
       },
+    },
+  },
+
+  -- Copilot sends the content of a file along as context, so it stays out of
+  -- those that hold passwords and keys: .env, .env.local, .envrc, prod.env. By
+  -- the name it is given and not by the current buffer, because it decides
+  -- later, nor by the file type, which can be "sh" for .env.local.
+  {
+    "zbirenbaum/copilot.lua",
+    optional = true,
+    opts = {
+      should_attach = function(buf, name)
+        local file = vim.fs.basename(name)
+        if vim.startswith(file, ".env") or vim.endswith(file, ".env") then
+          return false
+        end
+        return require("copilot.config.should_attach").default(buf, name)
+      end,
     },
   },
 

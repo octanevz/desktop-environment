@@ -99,7 +99,7 @@ The extras of LazyVim, each with the tools it needs. All of them keep their defa
 | `lang.docker`, `lang.json`, `lang.yaml`, `lang.toml`, `lang.markdown`, `util.dot` | Data and configuration files, with schemas for the well-known ones, and a preview for Markdown |
 | `formatting.prettier` | Formats web files, JSON and YAML the way the projects do |
 | `dap.core`, `test.core` | Debugger and tests, with the same keys in every language |
-| `ai.copilot` | Suggestions of GitHub Copilot, after a login |
+| `ai.copilot` | Suggestions of GitHub Copilot, after a login. It leaves out files such as `.env`, `.env.local`, `.envrc` and `prod.env`, because it sends the content of a file along and these often hold passwords and keys |
 | `coding.yanky`, `editor.dial`, `editor.inc-rename` | A history for copied text, counting up dates and versions, renaming with a preview |
 | `editor.snacks_explorer`, `editor.snacks_picker` | Explorer and search. They are the default; naming them keeps it that way |
 | `util.mini-hipatterns` | Shows colour codes in their colour |

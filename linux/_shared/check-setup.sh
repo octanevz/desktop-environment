@@ -608,7 +608,7 @@ check_list "Claude Code finds the skills" "Skills that Claude Code does not find
     "$(find -L "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills" -mindepth 2 -maxdepth 2 -name SKILL.md -size +0 -printf '%h\n' 2> /dev/null | sed 's|.*/||')"
 check_list "The herdr integrations are installed" "Missing herdr integrations" "setup-agents.sh" \
     "$(herdr_agents)" \
-    "$(timeout 30 herdr integration status 2> /dev/null < /dev/null | awk -F: '!/: not installed/ { print $1 }')"
+    "$(timeout 30 herdr integration status 2> /dev/null < /dev/null | installed_integrations)"
 # codex-debate starts Codex in a read-only sandbox.
 if listed codex-debate@octanevz "${CLAUDE_PLUGINS[@]}"; then
     if PROBE_ERROR="$(timeout 30 "${DEBATE_PROBE[@]}" 2>&1 < /dev/null)"; then

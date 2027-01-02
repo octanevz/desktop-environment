@@ -486,7 +486,7 @@ update_herdr() {
 }
 list_integrations() {
     need herdr
-    herdr integration status | awk -F: '!/: not installed/ { print $1 }'
+    herdr integration status | installed_integrations
 }
 if [ "${HERDR_ENV:-}" = "1" ]; then
     left_out "herdr, which cannot be updated from inside. Start update-all in a terminal outside of herdr for it"

@@ -111,7 +111,7 @@ Log out and in again for the extensions.
 
 When `check-setup` only notes that a configuration file differs, compare it with the one in `config/` and take over by hand what you like.
 
-**`languages.lua` of Neovim** has the settings for the languages. As long as you have not changed your copy, `update-all` replaces it with the current version and installs the language servers and the parsers for the colours that are new in it. A copy you have changed stays as it is, and `update-all` says so at the end. Then:
+**`languages.lua` of Neovim** has the settings for the languages, and keeps Copilot out of `.env` files. As long as you have not changed your copy, `update-all` replaces it with the current version and installs the language servers and the parsers for the colours that are new in it. A copy you have changed stays as it is, and `update-all` says so at the end. Then:
 
 1. Compare the two, in the folder of the scripts:
 
